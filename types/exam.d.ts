@@ -11,6 +11,8 @@ interface ExamTaskBase {
   fact?: string;
   /** Id of the learning item the task trains (e.g. a word): one draw avoids tasks with the same key while others exist. */
   key?: string;
+  /** Optional stable id of the task for the mistake log (`/^[a-z0-9][a-z0-9-]{0,23}$/`, unique in its station); without it KFExam.taskId hashes the task. */
+  id?: string;
   /** A short text the engine shows between the question and the work area, for every task type (built-in or the unit's own):
    *  `\n` starts a new paragraph, `[x]` highlights x (a word, or a single `.` to point at a full stop). Brackets balanced,
    *  not nested; no Cyrillic (written in ExamUnit.contentLang). Keep it to a sentence or two: it takes room from the work area. */
@@ -202,6 +204,12 @@ interface ExamUnit {
   readFirst?: boolean;
   /** Opt-in: coin option of KF.answer in station rounds (0 < x <= 1, e.g. 0.5 = every 2nd right answer; default 1). */
   practiceCoin?: number;
+  /** Opt-in: three strikes in station rounds + the mistake log (KF.mistake). A station round ends at the `strikes`-th wrong answer
+   *  (integer 2..5): cards in the play head, feedback with the exam's yellow/yellowLeft/red/redOff texts, then #finish[data-sendoff="1"]
+   *  (no coins, no perfect bonus; best/stars/plays unchanged; «Repasar el tema» when the station has a text or a uk glossary).
+   *  Coins are held: every answer calls KF.answer(slug, ok, { coin: 0 }) and a round finished without the last strike pays
+   *  KF.earn(slug, score * (practiceCoin ?? 1)) once. The exam is unchanged (sendOff / VAR as configured). Strings: introStrikes, stationOffText. */
+  practice?: { strikes: number };
   /** Station id → tile colour. */
   hues?: Record<string, string>;
   sampling?: ExamSampling;
@@ -287,7 +295,12 @@ interface ExamRendererCtx {
 
 /** Draws the task into `work`, sets its keys with ctx.setKeys and reports with ctx.resolve. */
 /** `preset` is only for the choice renderer (ctx.fallback): ready-made options, shown in the given order. */
-type ExamRenderer<T = ExamTask> = (task: T, work: HTMLElement, ctx: ExamRendererCtx, preset?: ExamChoiceOption[]) => void;
+type ExamRenderer<T = ExamTask> = ((task: T, work: HTMLElement, ctx: ExamRendererCtx, preset?: ExamChoiceOption[]) => void) & {
+  /** Optional short plain-text summary of a task of this type for the mistakes page (KFExam.describe merges it over the generic one).
+   *  Only what the renderer alone knows: `a` = the right answer, `ctx` = context (`''` = none), `q` rarely. `T` = the engine's texts
+   *  (may be missing: then Spanish defaults). Pure, no DOM; KFExam.describe cuts every field to 160 characters and strips `[x]` marks. */
+  describe?: (task: T, T?: KFT) => Partial<ExamDescription>;
+};
 
 type ExamRenderers = Record<string, ExamRenderer<any>>;
 
@@ -360,7 +373,7 @@ interface ExamSession {
   index: number;
   score: number;
   results: boolean[];
-  /** Mistakes made in the exam. */
+  /** Mistakes made in the exam, or strikes of a practice station round (ExamUnit.practice). */
   cards: number;
   byStation: Record<string, { right: number; total: number }>;
   startCoins: number;
@@ -368,6 +381,8 @@ interface ExamSession {
   answered?: boolean;
   /** ExamConfig.sendOff: the red card was shown, the next «Siguiente» ends the exam with the send-off screen. */
   sentOff?: boolean;
+  /** ExamUnit.practice: the held coins of this station round were paid (once). */
+  paid?: boolean;
   /** ExamConfig.var: the VAR was used in this exam. */
   varUsed?: boolean;
 }
@@ -397,11 +412,29 @@ interface ExamMountOptions {
   onAnswer?: (task: ExamSessionTask, correct: boolean) => void;
 }
 
+/** A task as short plain text (KFExam.describe): no markup, `[x]` marks removed, each field at most 160 characters («…» when cut). */
+interface ExamDescription {
+  /** The question. */
+  q: string;
+  /** Text the question refers to: passage, listen sentence or the task's own text. */
+  ctx?: string;
+  /** The right answer; missing when no short one exists (label, paint, …). */
+  a?: string;
+}
+
 interface KFExamAPI {
   /** Renders the hub, the rounds, the exam and the dialogs of the unit into the root and wires the keyboard. */
   mount(unit: ExamUnit | undefined, opts?: ExamMountOptions): void;
   /** Checks a unit for what tsc can't: answers in range, sort bins, pairs, order items, exam stations, unique ids, renderers. */
   validate(unit: ExamUnit, types?: ExamRenderers): string[];
+  /** Id of a task in the mistake log: `<stationId>/<task.id>` or `<stationId>/<hash of the authored task>` (base36 FNV-1a).
+   *  Pure; ignores the engine-added `station` key and key order. */
+  taskId(task: ExamTask, stationId: string): string;
+  /** A task as short plain text for the mistakes page. q = task.q; ctx = passage / listen / text; a = the right answer by type
+   *  (choice: label or option; tf: T('true'|'false'); fill: answer; pick: the [asked] words «, »; order: items « → »; sort: «bin: items; …»;
+   *  pairs: «a – b; …»; label: none), then the own type's `renderers[type].describe(task, T)` merged over it (an own renderer of a generic
+   *  type name skips the generic part). `T` = the mount's engine texts for tf; without it the Spanish defaults. Pure, never throws. */
+  describe(task: ExamTask, renderers?: ExamRenderers, T?: KFT): ExamDescription;
   /** The generic renderers (choice, tf, sort, order, pairs, label, fill, pick), set by shared/exam/types.js. */
   types: ExamRenderers;
   /** The word builder (tiles / keys → slots, check, one retry), set by shared/exam/types.js. */

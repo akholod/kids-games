@@ -6,6 +6,7 @@
 <meta name="theme-color" content="#174d37">
 <title>Examen de mates — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="stylesheet" href="../../shared/mistakes.css">
 <style>
 .game-shell{max-width:900px;margin:0 auto;padding:17px 0 56px}
 /* During a task the page chrome is compact: prompt + work + keypad + feedback fit a laptop screen. */
@@ -291,7 +292,7 @@ dialog::backdrop{background:#0a2a1d99}
         <div><strong>⚽ Partido-examen</strong><p data-i18n="examInfo">12 завдань з усіх тем, як справжня контрольна. Перша помилка — 🟨 жовта картка, друга — 🟥 червона, і матч починається знову.</p></div>
         <button class="btn" type="button" id="exam-btn" data-i18n="examStart">Почати іспит</button>
       </div>
-      <div class="hub-tools"><button class="btn btn-light" type="button" id="gloss-btn" data-i18n="glossBtn">📖 Слова для іспиту</button></div>
+      <div class="hub-tools"><button class="btn btn-light" type="button" id="gloss-btn" data-i18n="glossBtn">📖 Слова для іспиту</button><button class="btn btn-light" type="button" id="mistakes-btn" hidden></button></div>
       <div class="report" id="report" hidden><h2 data-i18n="reportTitle">Для батьків: точність за темами</h2><div id="report-rows"></div></div>
     </section>
 
@@ -312,6 +313,8 @@ dialog::backdrop{background:#0a2a1d99}
       <div class="report" id="finish-report" hidden></div>
       <div class="actions"><button class="btn btn-dark" type="button" id="again-btn" data-i18n="again">Ще раз</button><button class="btn btn-light" type="button" id="hub-btn" data-i18n="toStations">До станцій</button></div>
     </section>
+
+    <section class="kfm" id="mistakes" hidden></section>
   </div>
 </main>
 
@@ -324,6 +327,7 @@ dialog::backdrop{background:#0a2a1d99}
 </dialog>
 
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
+<script src="../../shared/mistakes.js"></script>
 <script src="../../shared/kf-ui.js"></script>
 <script src="../../shared/kf-game.js"></script>
 <script src="engine.js"></script>

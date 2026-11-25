@@ -1,5 +1,5 @@
 import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
-import { playMathSession } from './drivers.mjs';
+import { playMathSession, solveMathTask } from './drivers.mjs';
 
 const SLUG = 'math-exam';
 
@@ -42,3 +42,180 @@ for (const lang of [undefined, 'es']) {
     expect(await record(page, SLUG)).toMatchObject({ plays: 1 });
   });
 }
+
+// ---------- Phase 3 (.pi/plan-exam-mistakes.md «Phase 3 contract»): strikes in station rounds, held coins, mistake log ----------
+
+const mathTask = (page) => page.evaluate(() => __mathExam.session.task);
+const mathData = (page) => page.evaluate((s) => KF.gameData(s), SLUG);
+const utcDay = (page) => page.evaluate(() => new Date().toISOString().slice(0, 10));
+
+// Answers a «valor 1» choice task by its number key (right or a wrong option) and waits for the feedback.
+const answerChoice = async (page, wrong = false) => {
+  const t = await mathTask(page);
+  expect(t.kind).toBe('choice');
+  const right = t.choices.findIndex((c) => c.value === t.answer);
+  await page.keyboard.press(String(wrong ? ((right + 1) % t.choices.length) + 1 : right + 1));
+  await expect(page.locator(`#feedback .fb-box.${wrong ? 'miss' : 'ok'}`)).toBeVisible();
+};
+const startValor1 = async (page, tap) => {
+  await tap(page.locator('#stations .station').first().locator('.level').first());
+  await expect(page.locator('#play')).toBeVisible();
+};
+
+test('math-exam station: 1st/2nd mistake = yellow + strikes left, the 3rd = red and a sent-off finish (no coins, levels kept); «Ще раз» restarts', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  await startValor1(page, tap);
+  const c0 = await coins(page);
+  const before = await mathData(page);
+
+  await answerChoice(page, true);
+  await expect(page.locator('#cards i.yellow')).toHaveCount(1);
+  await expect(page.locator('#feedback .ref-card.yellow')).toBeVisible();
+  await expect(page.locator('#feedback .ref p').last()).toHaveText('Обережно! Залишилось помилок: 2.');
+  await page.keyboard.press('Enter');
+  await answerChoice(page);
+  expect(await coins(page)).toBe(c0); // held
+  await page.keyboard.press('Enter');
+  await answerChoice(page, true);
+  await expect(page.locator('#cards i.yellow')).toHaveCount(2);
+  await expect(page.locator('#feedback .ref p').last()).toHaveText('Обережно! Залишилось помилок: 1.');
+  await page.keyboard.press('Enter');
+  await answerChoice(page, true); // task 4 of 8
+  await expect(page.locator('#cards i')).toHaveCount(3);
+  await expect(page.locator('#cards i.red')).toHaveCount(1);
+  await expect(page.locator('#feedback .ref-card.red')).toBeVisible();
+  await expect(page.locator('#feedback .ref .fb-title')).toHaveText('Червона картка!');
+  await expect(page.locator('#feedback .ref p').last()).toHaveText('Арбітр виводить тебе з поля.');
+  await expect(page.locator('#feedback .btn')).toHaveText(['Результат →']);
+  await page.keyboard.press('Enter');
+
+  const fin = page.locator('#finish');
+  await expect(fin).toBeVisible();
+  await expect(fin).toHaveAttribute('data-sendoff', '1');
+  await expect(page.locator('#finish-title')).toHaveText('¡Expulsado! 🟥');
+  await expect(page.locator('#finish-text')).toContainText('3 помилки');
+  await expect(page.locator('#finish-score')).toHaveText('1 / 8');
+  expect(await page.evaluate(() => __mathExam.session.results.length)).toBe(4); // tasks 5–8 never shown
+  expect(await coins(page)).toBe(c0);
+  const after = await mathData(page);
+  // nothing unlocked, passed or marked perfect (an unplayed game may have no fields yet)
+  const flags = (d) => ({ levels: d.levels ?? {}, passed: d.passed ?? {}, perfect: d.perfect ?? {} });
+  expect(flags(before)).toEqual({ levels: {}, passed: {}, perfect: {} });
+  expect(flags(after)).toEqual({ levels: {}, passed: {}, perfect: {} });
+  expect(await record(page, SLUG)).toMatchObject({ plays: 1 }); // still reported to the catalog
+
+  await expect(page.locator('#again-btn')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#play')).toBeVisible();
+  expect(await page.evaluate(() => __mathExam.session)).toMatchObject({ mode: 'train', topic: 'valor', level: 1, index: 0, cards: 0 });
+  await expect(page.locator('#cards i')).toHaveCount(0);
+  await expect(fin).toBeHidden();
+});
+
+test('math-exam station: held coins — none during the round, score once at a normal finish; quitting mid-round pays nothing', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  await startValor1(page, tap);
+  const c0 = await coins(page);
+  for (let i = 0; i < 8; i++) {
+    await answerChoice(page, i < 2);
+    expect(await coins(page), `after task ${i + 1}`).toBe(c0);
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('#finish')).toBeVisible();
+  await expect(page.locator('#finish')).not.toHaveAttribute('data-sendoff', '1');
+  expect(await coins(page)).toBe(c0 + 6); // 6 right, not perfect: no bonus
+  await expect(page.locator('#finish-text')).toContainText('Зароблено 6 🪙.');
+  expect((await mathData(page)).passed).toMatchObject({ 'valor:1': true }); // 6 of 8 passes
+  await tap(page.locator('#hub-btn'));
+  await expect(page.locator('#hub')).toBeVisible();
+  expect(await coins(page)).toBe(c0 + 6);
+
+  // a round left by Esc after 4 right answers: nothing
+  await startValor1(page, tap);
+  for (let i = 0; i < 4; i++) {
+    await answerChoice(page);
+    await page.keyboard.press('Enter');
+  }
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#hub')).toBeVisible();
+  expect(await coins(page)).toBe(c0 + 6);
+});
+
+test('math-exam: mistake log — key topic.level.v1, r / w per task, the example of a wrong answer = task + the right answer shown', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  await startValor1(page, tap);
+  const q = (await mathTask(page)).es;
+  await answerChoice(page, true);
+  const shown = (await page.locator('#feedback .fb-box p', { hasText: 'Respuesta correcta: ' }).textContent()).replace(
+    'Respuesta correcta: ',
+    '',
+  );
+  await page.keyboard.press('Enter');
+  for (let i = 1; i < 8; i++) {
+    await answerChoice(page);
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('#finish')).toBeVisible();
+  const day = await utcDay(page);
+  const log = await page.evaluate((s) => KF.mistakes(s), SLUG);
+  expect(log.days).toEqual({ [day]: { 'valor.1.v1': { r: 7, s: 0, w: 1 } } });
+  expect(Object.keys(log.ex)).toEqual(['valor.1.v1']);
+  expect(log.ex['valor.1.v1']).toMatchObject({ q, a: shown });
+});
+
+test('math-exam exam: unchanged — coins per right answer at once, the 2nd mistake = red and «Почати знову» restarts; answers are logged', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  await tap(page.locator('#exam-btn'));
+  await expect(page.locator('#play')).toBeVisible();
+  const expected = {};
+  const count = (t, o) => {
+    const k = `${t.topic}.${t.level}.v1`;
+    expected[k] ||= { r: 0, s: 0, w: 0 };
+    expected[k][o]++;
+  };
+  let wrongs = 0;
+  for (let n = 0; n < 12 && wrongs < 2; n++) {
+    const t = await mathTask(page);
+    const c = await coins(page);
+    if (t.kind === 'choice' || t.kind === 'number') {
+      wrongs++;
+      count(t, 'w');
+      if (t.kind === 'choice') await answerChoice(page, true);
+      else {
+        for (const ch of String(t.answer + 1)) await page.keyboard.press(ch);
+        await page.keyboard.press('Enter');
+        await expect(page.locator('#feedback .fb-box.miss')).toBeVisible();
+      }
+      expect(await coins(page)).toBe(c);
+      await expect(page.locator('#cards i')).toHaveCount(wrongs);
+    } else {
+      count(t, 'r');
+      await solveMathTask(page, tap, 'uk');
+      await expect(page.locator('#feedback .fb-box.ok')).toBeVisible();
+      expect(await coins(page), `exam pays a right answer at once (${t.kind})`).toBe(c + 1);
+    }
+    if (wrongs < 2) await page.keyboard.press('Enter');
+  }
+  expect(wrongs, 'two missable tasks in the exam').toBe(2);
+  await expect(page.locator('#cards i.red')).toHaveCount(1);
+  await expect(page.locator('#feedback .btn')).toHaveText(['Почати знову ↺']);
+  const day = await utcDay(page);
+  expect((await page.evaluate((s) => KF.mistakes(s), SLUG)).days[day]).toEqual(expected);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#play')).toBeVisible();
+  await expect(page.locator('#finish')).toBeHidden();
+  expect(await page.evaluate(() => __mathExam.session)).toMatchObject({ mode: 'exam', index: 0, cards: 0 });
+  await expect(page.locator('#cards i')).toHaveCount(0);
+});

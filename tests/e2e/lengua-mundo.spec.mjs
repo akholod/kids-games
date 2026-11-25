@@ -25,7 +25,8 @@ const quiet = (page, can) =>
   }, can);
 const results = async (page) => (await le.session(page)).results;
 const fb = (page) => page.locator('#feedback .fb');
-const fbTitle = (page) => page.locator('#feedback .fb-title').first();
+// the box's own title (a strike card in the feedback has its own .fb-title first)
+const fbTitle = (page) => page.locator('#feedback .fb > .fb-title');
 // The engine's soft cheer (right, but not at the first try).
 const SOFT = '¡Bien hecho! ⚽';
 

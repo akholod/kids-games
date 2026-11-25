@@ -1100,6 +1100,29 @@
     return errs;
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  spainMap.describe = (task) => {
+    const regions = /** @type {{ id: string, name: string }[]} */ (window.SP_MAPS?.spain?.regions || []);
+    const tokens = task.tokens || [];
+    return {
+      a: Object.entries(task.answer || {})
+        .map(([r, t]) => `${regions.find((x) => x.id === r)?.name || r} \u2013 ${tokens.find((x) => x.id === t)?.label || t}`)
+        .join('; '),
+    };
+  };
+  climograma.describe = (task) => {
+    const i = Number(task.mode === 'tapMonth' ? task.answer : task.missing);
+    const month = MONTHS[i];
+    if (!month) return {};
+    if (task.mode === 'fillBar') return { a: `${month}: ${task.rain?.[i]} mm` };
+    if (task.mode === 'fillTemp') return { a: `${month}: ${task.temp?.[i]} \u00b0C` };
+    return { a: month };
+  };
+  spot.describe = (task) => {
+    const items = /** @type {SCSpotItem[]} */ (window.SCArt?.spotItems?.(task.scene) || []);
+    return { a: (task.find || []).map((id) => items.find((i) => i.id === id)?.name || id).join(', ') };
+  };
+
   window.SC_TYPES = { spainMap, climograma, spot };
   window.SC_CHECK = check;
 })();

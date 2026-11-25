@@ -17,7 +17,8 @@ const openStation = async (page, tap, id) => {
 const allTasks = (page) => page.evaluate(() => CN_CONTENT.stations.flatMap((s) => s.tasks.map((t) => ({ ...t, station: s.id }))));
 const taskWhere = async (page, type, ok = () => true) => (await allTasks(page)).find((t) => t.type === type && ok(t)) ?? null;
 const playOnly = (page, ...tasks) => page.evaluate((t) => __cn.play(t), tasks);
-const fbTitle = (page) => page.locator('#feedback .fb-title').first();
+// the box's own title (a strike card in the feedback has its own .fb-title first)
+const fbTitle = (page) => page.locator('#feedback .fb > .fb-title');
 
 test('hub: eight stations, the hero dome, the exam card', async ({ page }) => {
   await open(page, URL);

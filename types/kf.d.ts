@@ -18,6 +18,25 @@ interface KFT {
 
 // ---- state ----
 
+/** Counters of one task in one day: right at once / right with retries or help / wrong. */
+interface KFMistakeCounts {
+  r: number;
+  s: number;
+  w: number;
+}
+
+/** One example of a wrong answer: the question, the right answer and an optional short code. */
+interface KFMistakeExample {
+  q: string;
+  a: string;
+  code?: string;
+}
+
+interface KFMistakeLog {
+  days: Record<string, Record<string, KFMistakeCounts>>;
+  ex: Record<string, KFMistakeExample>;
+}
+
 interface KFStats {
   correct: number;
   wrong: number;
@@ -53,6 +72,8 @@ interface KFState {
   gameData: Record<string, any>;
   /** day -> slug -> coin units a game gave that day before the cap (only today is kept) */
   earned: Record<string, Record<string, number>>;
+  /** slug -> mistake log of the last 30 UTC days (see KF.mistake); `ex` = JSON of a KFMistakeExample per key */
+  mistakes: Record<string, { days: Record<string, Record<string, KFMistakeCounts>>; ex: Record<string, string> }>;
   /** ids of the window.KF_NEWS entries this player has seen (KF.seeNews) */
   newsSeen: string[];
   stats: KFStats;
@@ -268,6 +289,12 @@ interface KFAPI {
   /** Game-specific persistent data (plain JSON). Read returns {} when nothing is saved. */
   gameData<T = any>(slug: string): T;
   gameData<T = any>(slug: string, value: T): T;
+
+  /** Logs one resolved task: 'r' right at once, 's' right with retries/help, 'w' wrong. `example` is kept only for 'w'.
+   *  Invalid slug/key (non-empty, ≤ 64 chars) or outcome is ignored. */
+  mistake(slug: string, key: string, outcome: 'r' | 's' | 'w', example?: KFMistakeExample): void;
+  /** A display copy of a game's mistake log (counters are non-negative integers; unknown slug = empty). */
+  mistakes(slug: string): KFMistakeLog;
 
   canBuyPack(): boolean;
   /** PACK_SIZE cards (default) or creatures, or null if not enough coins / empty or unknown collection. Emits one 'pack' event. */

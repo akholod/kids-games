@@ -1058,6 +1058,9 @@ window.NA_CONTENT = /** @type {ExamUnit & { trees: Record<string, any>, leaves: 
       sentOffTitle: '¡Jeep parado! 🛞',
       sentOffText: ({ n }) =>
         `Con ${n} fallos el jeep se queda sin ruedas. Esta vez no hay monedas. Repasa las estaciones y vuelve a la ruta.`,
+      introStrikes: ({ n }) => `${n} fallos y el jeep se para, sin monedas.`,
+      stationOffText: ({ n }) =>
+        `Con ${n} fallos el jeep se para y esta vez no hay monedas. Tu récord y tus estrellas siguen como estaban. Repasa el tema y vuelve a la ruta.`,
       examCards: ({ y, r }) => `Baches: ${y} 🕳️${r ? ' · 1 🛞' : ''}`,
       noCards: '¡Ruta perfecta, sin baches!',
       examMsgOk: 'Muy buena expedición. Repasa los temas en naranja y vuelve a intentarlo.',
@@ -1079,6 +1082,7 @@ window.NA_CONTENT = /** @type {ExamUnit & { trees: Record<string, any>, leaves: 
       // «¡Golazo!» of the default cheers is football: the safari unit has its own.
       lists: { praise: ['¡Muy bien!', '¡Foto perfecta!', '¡Bien visto, explorador!', '¡Eso es!', '¡Gran captura!'] },
       testHook: '__na',
+      practice: { strikes: 3 },
       readFirst: false,
       round: 6,
       practiceCoin: 0.5,

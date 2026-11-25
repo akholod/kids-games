@@ -4,6 +4,7 @@
   const ROUND = 8;
   const EXAM = 12;
   const PASS = 6;
+  const STRIKES = 3; // training round: the 3rd mistake ends it (no coins); exam: 2nd = red card, restart
   const M = window.MathExam;
   const ES = KF.lang === 'es';
   const L = (uk, es) => (ES ? es : uk); // one-off texts: Ukrainian site keeps today's strings
@@ -24,6 +25,10 @@
       again: 'Ще раз',
       toStations: 'До станцій',
       glossClose: 'Зрозуміло',
+      strikeLeft: 'Обережно! Залишилось помилок: {n}.',
+      strikeRed: 'Арбітр виводить тебе з поля.',
+      sentOffTitle: '¡Expulsado! 🟥',
+      sentOffText: '{n} помилки — арбітр виводить тебе з поля. Цього разу монет немає. Спробуй ще раз — вийде!',
     },
     es: {
       coins: 'Monedas',
@@ -41,6 +46,10 @@
       again: 'Otra vez',
       toStations: 'A las estaciones',
       glossClose: 'Entendido',
+      strikeLeft: '¡Cuidado! Te quedan {n}.',
+      strikeRed: 'El árbitro te saca del campo.',
+      sentOffTitle: '¡Expulsado! 🟥',
+      sentOffText: 'Con {n} fallos el árbitro te saca del campo. Esta vez no hay monedas. ¡Inténtalo otra vez, tú puedes!',
     },
   });
   T.apply();
@@ -223,7 +232,7 @@
   let ctrl = null; // current input controller: { onKey(e) => handled }
 
   // body.playing compacts the page chrome so a task fits on a laptop screen.
-  const show = KFG.screens(['hub', 'play', 'finish'], {
+  const show = KFG.screens(['hub', 'play', 'finish', 'mistakes'], {
     scroll: 'smooth',
     onShow: (id) => document.body.classList.toggle('playing', id === 'play'),
   });
@@ -247,10 +256,11 @@
     nextTask();
   };
 
-  // Exam only: 1st mistake = yellow card, 2nd = red card (restart).
+  // Cards = mistakes of the round; the last one allowed is red (exam: the 2nd, restart; training: the 3rd, round over).
+  const cardLimit = () => (session.mode === 'exam' ? 2 : STRIKES);
   const drawCards = () => {
-    const n = session.mode === 'exam' ? session.cards : 0;
-    $('cards').replaceChildren(...Array.from({ length: n }, (_, i) => h('i', { class: i ? 'red' : 'yellow' })));
+    const last = cardLimit() - 1;
+    $('cards').replaceChildren(...Array.from({ length: session.cards }, (_, i) => h('i', { class: i === last ? 'red' : 'yellow' })));
   };
 
   const drawDots = () => KFG.dots($('dots'), session.results, session.index, { total: session.tasks.length });
@@ -288,16 +298,20 @@
     bt.total++;
     if (correct) bt.right++;
     session.byTopic[task.topic] = bt;
-    KF.answer(SLUG, correct);
+    const exam = session.mode === 'exam';
+    // Training coins are held until the round ends without the 3rd mistake (see finish).
+    KF.answer(SLUG, correct, exam ? undefined : { coin: 0 });
     recordTopic(task.topic, correct);
+    const key = `${task.topic}.${task.level}.v1`;
+    if (correct) KF.mistake(SLUG, key, 'r');
+    else KF.mistake(SLUG, key, 'w', { q: task.es, a: answerText(task), ...(error?.code ? { code: error.code } : {}) });
     drawDots();
-    if (session.mode === 'exam' && !correct) {
+    if (!correct) {
       session.cards++;
       drawCards();
     }
-    const red = session.mode === 'exam' && session.cards >= 2;
+    const red = !correct && session.cards >= cardLimit();
     const card =
-      session.mode === 'exam' &&
       !correct &&
       h(
         'div',
@@ -308,9 +322,13 @@
           {},
           h('p', { class: 'fb-title', text: red ? L('Червона картка!', '¡Tarjeta roja!') : L('Жовта картка!', '¡Tarjeta amarilla!') }),
           h('p', {
-            text: red
-              ? L('Друга помилка — матч починається знову. Ти зможеш!', 'Segundo error: el partido empieza otra vez. ¡Tú puedes!')
-              : L('Ще одна помилка — і буде червона картка.', 'Un error más y habrá tarjeta roja.'),
+            text: exam
+              ? red
+                ? L('Друга помилка — матч починається знову. Ти зможеш!', 'Segundo error: el partido empieza otra vez. ¡Tú puedes!')
+                : L('Ще одна помилка — і буде червона картка.', 'Un error más y habrá tarjeta roja.')
+              : red
+                ? T('strikeRed')
+                : T('strikeLeft', { n: STRIKES - session.cards }),
           }),
         ),
       );
@@ -326,13 +344,14 @@
           h('p', { text: `Respuesta correcta: ${answerText(task)}` }),
         );
     const last = session.index === session.tasks.length - 1;
-    const next = red
-      ? h('button', { class: 'btn btn-dark', type: 'button', onclick: () => startExam() }, L('Почати знову ↺', 'Empezar de nuevo ↺'))
-      : h(
-          'button',
-          { class: 'btn btn-dark', type: 'button', onclick: goNext },
-          last ? L('Результат →', 'Ver resultado →') : L('Далі →', 'Siguiente →'),
-        );
+    const next =
+      red && exam
+        ? h('button', { class: 'btn btn-dark', type: 'button', onclick: () => startExam() }, L('Почати знову ↺', 'Empezar de nuevo ↺'))
+        : h(
+            'button',
+            { class: 'btn btn-dark', type: 'button', onclick: red ? finishSentOff : goNext },
+            last || red ? L('Результат →', 'Ver resultado →') : L('Далі →', 'Siguiente →'),
+          );
     ctrl = { onKey: (e) => (e.key === 'Enter' || e.key === ' ') && (next.click(), true) };
     // .resolved hides the used-up controls: the feedback takes their place.
     $('work').classList.add('resolved');
@@ -345,10 +364,30 @@
     else nextTask();
   };
 
+  // 3rd mistake of a training round: no coins, no bonus; levels, passed flags and perfect flags stay as they were.
+  const finishSentOff = () => {
+    ctrl = null;
+    const { score, tasks } = session;
+    KF.finishGame(SLUG, { score, max: tasks.length, bonus: 0 });
+    $('finish').dataset.sendoff = '1';
+    $('finish-title').textContent = T('sentOffTitle');
+    $('finish-score').textContent = `${score} / ${tasks.length}`;
+    $('finish-text').textContent = T('sentOffText', { n: STRIKES });
+    $('finish-report').hidden = true;
+    show('finish');
+    $('again-btn').focus({ preventScroll: true });
+  };
+
   const finish = () => {
     ctrl = null;
     const { score, tasks, mode, topic, level } = session;
     const max = tasks.length;
+    delete $('finish').dataset.sendoff;
+    // Held training coins: one per right answer, paid once at a normal finish (the daily budget applies).
+    if (mode === 'train' && !session.paid) {
+      session.paid = true;
+      KF.earn(SLUG, score);
+    }
     // The perfect-round bonus is paid until the level (or the exam) is done perfectly once.
     const key = mode === 'exam' ? 'exam' : `${topic}:${level}`;
     const res = KF.finishGame(SLUG, { score, max, bonus: data.perfect[key] ? 0 : 5 });
@@ -415,6 +454,47 @@
     show('hub');
   });
   $('exam-btn').addEventListener('click', startExam);
+
+  // ---------- My mistakes (shared/mistakes.js) ----------
+  // A key is a skill `topic.level.v1`: shown as its station, the level's title and the last wrong example (question + right answer).
+  const mistakeInfo = (key) => {
+    const m = /^([a-z]+)\.(\d+)\.v1$/.exec(key);
+    const s = m && stationOf(m[1]);
+    const lv = s && levelsOf(s.topic).find((l) => l.level === Number(m[2]));
+    if (!lv) return null;
+    const ex = mistakeLog?.ex?.[key];
+    return {
+      topic: { icon: s.icon, title: s.name },
+      q: ES ? `Nivel ${lv.level}: ${lv.es}` : `Рівень ${lv.level}: ${lv.ua}`,
+      ctx: ex?.q,
+      a: ex?.a,
+    };
+  };
+  let mistakeLog = null;
+  const openMistakes = () => {
+    ctrl = null;
+    session = null;
+    mistakeLog = KF.mistakes(SLUG);
+    show('mistakes');
+    KFMistakes.render($('mistakes'), {
+      slug: SLUG,
+      today: new Date().toISOString().slice(0, 10),
+      log: mistakeLog,
+      describe: mistakeInfo,
+      onBack: () => closeMistakes(),
+    });
+  };
+  const closeMistakes = () => {
+    renderHub();
+    show('hub');
+    $('mistakes-btn').focus({ preventScroll: true });
+  };
+  const MISTAKES = !!window.KFMistakes;
+  $('mistakes-btn').hidden = !MISTAKES;
+  if (MISTAKES) {
+    $('mistakes-btn').textContent = KFMistakes.label();
+    $('mistakes-btn').addEventListener('click', openMistakes);
+  }
 
   // ---------- Shared widgets ----------
   const hintEl = () => h('p', { class: 'inline-hint', role: 'status' });
@@ -1325,6 +1405,10 @@
     ignoreMods: ['alt'],
     nativeButtons: 'button',
     onEscape: () => {
+      if (MISTAKES && !$('mistakes').hidden) {
+        closeMistakes();
+        return true;
+      }
       if ($('play').hidden) return false;
       ctrl = null;
       renderHub();
@@ -1354,6 +1438,8 @@
       get session() {
         return session;
       },
+      openMistakes: () => MISTAKES && openMistakes(),
     };
   renderHub();
+  if (MISTAKES && KFMistakes.deepLink()) openMistakes();
 })();

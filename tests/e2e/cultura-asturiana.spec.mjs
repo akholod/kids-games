@@ -7,7 +7,8 @@ const SLUG = 'cultura-asturiana';
 const URL = `/games/${SLUG}/`;
 const ca = examPlayer('__ca');
 const { startFromIntro, openIntro, allTasks, taskWhere, playOnly } = unitPage('CA_CONTENT', '__ca');
-const fbTitle = (page) => page.locator('#feedback .fb-title').first();
+// the box's own title (a strike card in the feedback has its own .fb-title first)
+const fbTitle = (page) => page.locator('#feedback .fb > .fb-title');
 const SOFT = '¡Bien hecho! ⚽';
 // The longest task of a type (by its data), so every check runs on the biggest case.
 const biggest = async (page, type, ok = () => true) =>

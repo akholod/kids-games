@@ -996,6 +996,7 @@ window.LP_CONTENT = /** @type {ExamUnit} */ (
       hues,
       sampling,
       testHook: '__lp',
+      practice: { strikes: 3 },
       readFirst: false,
       round: 6,
       practiceCoin: 0.5,

@@ -1552,6 +1552,7 @@ window.CN_CONTENT = /** @type {ExamUnit} */ (
       hues,
       sampling,
       testHook: '__cn',
+      practice: { strikes: 3 },
     };
   })()
 );

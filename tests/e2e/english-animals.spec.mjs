@@ -1,7 +1,7 @@
 // «Animals» (English, Open Up 3 Unit 1): an exam unit on the shared engine with content only (no own task types) — task texts are
 // English, the engine UI is Spanish, so the page has no Cyrillic on either site. These tests assert DOM hooks and state, not the
 // unit's texts. The sound is a stub (what the engine says is recorded in window.__said); the clips exist in the real manifest.
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, visibleCyrillic } from './helpers.mjs';
 import { examPlayer, unitPage } from './drivers.mjs';
 
 const SLUG = 'english-animals';
@@ -322,13 +322,20 @@ test('Ukrainian site (default): the game page itself has no Cyrillic either (hub
   await open(page, URL);
   await quiet(page);
   await expect(page.locator('#stations .station')).toHaveCount(9);
-  await expectNoCyrillic(page, 'on the hub (uk)');
+  // The only Cyrillic allowed: the «my mistakes» button, which follows the site language (the screen is for the parent too).
+  const onlyMistakesBtn = async (label) =>
+    expect(
+      (await visibleCyrillic(page)).filter((t) => t !== '📋 Мої помилки'),
+      `Cyrillic ${label}`,
+    ).toEqual([]);
+  await expect(page.locator('#mistakes-btn')).toHaveText('📋 Мої помилки');
+  await onlyMistakesBtn('on the hub (uk)');
   await tap(page.locator('#stations .station').nth(0));
   await expect(page.locator('#intro-dlg')).toHaveJSProperty('open', true);
-  await expectNoCyrillic(page, 'in the intro dialog (uk)');
+  await onlyMistakesBtn('in the intro dialog (uk)');
   await tap(page.locator('#intro-go'));
   await expect(page.locator('#play')).toBeVisible();
-  await expectNoCyrillic(page, 'on the first task (uk)');
+  await onlyMistakesBtn('on the first task (uk)');
   await expect(page.locator('#play-vocab')).toHaveCount(0); // no glossary
 });
 

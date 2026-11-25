@@ -213,6 +213,16 @@ const BROKEN = [
   ['var below 0', (u) => (u.exam.var = -1), 'var'],
   ['var as a text', (u) => (u.exam.var = '2'), 'var'],
   ['var true', (u) => (u.exam.var = true), 'var'],
+  // practice.strikes: an integer 2..5 (phase 3 contract)
+  ['practice strikes 1', (u) => (u.practice = { strikes: 1 }), 'practice'],
+  ['practice strikes 6', (u) => (u.practice = { strikes: 6 }), 'practice'],
+  ['practice strikes 0', (u) => (u.practice = { strikes: 0 }), 'practice'],
+  ['practice strikes 2.5', (u) => (u.practice = { strikes: 2.5 }), 'practice'],
+  ['practice strikes as a text', (u) => (u.practice = { strikes: '3' }), 'practice'],
+  ['practice strikes NaN', (u) => (u.practice = { strikes: Number.NaN }), 'practice'],
+  ['practice without strikes', (u) => (u.practice = {}), 'practice'],
+  ['practice that is a number', (u) => (u.practice = 3), 'practice'],
+  ['practice true', (u) => (u.practice = true), 'practice'],
 ];
 
 test('a valid fixture passes', () => {
@@ -229,6 +239,14 @@ test('practiceCoin (0 < x <= 1), exam.sendOff (boolean) and exam.var (0, 2) pass
       u.exam.var = practiceCoin === 1 ? 0 : 2;
       assert.deepEqual(validate(u), [], `practiceCoin ${practiceCoin}, sendOff ${sendOff}`);
     }
+  }
+});
+
+test('practice.strikes 2, 3 and 5 pass (boundaries of 2..5 included)', () => {
+  for (const strikes of [2, 3, 5]) {
+    const u = unit();
+    u.practice = { strikes };
+    assert.deepEqual(validate(u), [], `strikes ${strikes}`);
   }
 });
 
@@ -2435,4 +2453,298 @@ test('NA_CLAVE_PATH: the yes / no answers node by node; null for a leaf outside 
   assert.deepEqual(path(u, { tree: 'k', answer: 'otro' }), ['no', 'no']);
   assert.equal(path(u, { tree: 'k', answer: 'pez' }), null);
   assert.equal(path(u, { tree: 'nada', answer: 'otro' }), null);
+});
+
+// ---------- task identity for the mistake log (KFExam.taskId; Phase 2 contract in .pi/plan-exam-mistakes.md) ----------
+
+const tid = (task, station) => KFExam.taskId(task, station);
+const hashOf = (id) => id.slice(id.indexOf('/') + 1);
+const CHOICE = { type: 'choice', q: 'Pick', options: ['x', 'y', 'z'], answer: 1 };
+const SORT = {
+  type: 'sort',
+  q: 'Sort',
+  bins: [
+    { id: 'p', label: 'P' },
+    { id: 'q', label: 'Q' },
+  ],
+  items: [
+    { text: 'one', bin: 'p' },
+    { text: 'two', bin: 'q' },
+  ],
+};
+
+test('taskId: station + "/" + a base36 32-bit hash; pure (same id twice, task not changed)', () => {
+  const t = clone(CHOICE);
+  const id = tid(t, 'st');
+  assert.match(id, /^st\/[0-9a-z]{1,7}$/); // 2^32 − 1 = "1z141z3" in base36
+  assert.equal(tid(t, 'st'), id);
+  assert.deepEqual(t, CHOICE);
+});
+
+test('taskId: the same authored task in another key order, at any depth, gets the same id', () => {
+  const reordered = { answer: 1, options: ['x', 'y', 'z'], q: 'Pick', type: 'choice' };
+  assert.equal(tid(reordered, 'st'), tid(CHOICE, 'st'));
+  const sortReordered = {
+    items: [
+      { bin: 'p', text: 'one' },
+      { bin: 'q', text: 'two' },
+    ],
+    bins: [
+      { label: 'P', id: 'p' },
+      { label: 'Q', id: 'q' },
+    ],
+    q: 'Sort',
+    type: 'sort',
+  };
+  assert.equal(tid(sortReordered, 'st'), tid(SORT, 'st'));
+});
+
+test('taskId: the draw-time copy { ...t, station } has the id of the authored task', () => {
+  assert.equal(tid({ ...CHOICE, station: 'st' }, 'st'), tid(CHOICE, 'st'));
+  assert.equal(tid({ ...SORT, station: 'other' }, 'st'), tid(SORT, 'st'), 'the station key is not hashed');
+});
+
+test('taskId: different tasks or stations give different ids; the hash does not depend on the station', () => {
+  const a = tid(CHOICE, 'st');
+  for (const other of [
+    { ...CHOICE, answer: 0 },
+    { ...CHOICE, q: 'Pick!' },
+    { ...CHOICE, options: ['y', 'x', 'z'] }, // array order is content
+    { ...CHOICE, type: 'tf' },
+    { ...CHOICE, key: 'grp' },
+    SORT,
+  ]) {
+    assert.notEqual(tid(other, 'st'), a, JSON.stringify(other));
+  }
+  const b = tid(CHOICE, 'st2');
+  assert.notEqual(b, a);
+  assert.equal(b, `st2/${hashOf(a)}`);
+});
+
+test('taskId: an explicit id gives "station/id"; an id of a wrong shape is ignored (hash of the task without it)', () => {
+  assert.equal(tid({ ...CHOICE, id: 'capital-1' }, 'st'), 'st/capital-1');
+  assert.equal(tid({ ...CHOICE, id: 'capital-1', station: 'st' }, 'st'), 'st/capital-1');
+  assert.equal(tid({ ...CHOICE, id: 'a'.repeat(24) }, 'st'), `st/${'a'.repeat(24)}`);
+  for (const bad of ['Bad', '-a', 'a_b', 'a'.repeat(25), 5]) {
+    assert.equal(tid({ ...CHOICE, id: bad }, 'st'), tid(CHOICE, 'st'), String(bad));
+  }
+});
+
+test('validate: a task id of a wrong shape is reported; good shapes pass', () => {
+  for (const good of ['a', '0', 'a-b', 'q1-capital', 'a'.repeat(24)]) {
+    const u = unit();
+    u.stations[0].tasks[0].id = good;
+    assert.deepEqual(validate(u), [], good);
+  }
+  for (const bad of ['Bad', '-a', 'a_b', 'a b', 'a'.repeat(25), 5, true]) {
+    const u = unit();
+    u.stations[0].tasks[0].id = bad;
+    const errs = validate(u);
+    assert.equal(errs.length, 1, `${bad}: ${errs}`);
+    assert.match(errs[0], /\bid\b/, String(bad));
+    assert.ok(errs[0].includes(String(bad)), `${bad}: ${errs[0]}`);
+  }
+});
+
+test('validate: two tasks of one station with the same taskId — names the station and both task numbers', () => {
+  const dupCopy = unit();
+  dupCopy.stations[0].id = 'zeta';
+  dupCopy.exam.perStation = { zeta: 3, b: 1 };
+  const tf = dupCopy.stations[0].tasks[1];
+  dupCopy.stations[0].tasks.push({ q: tf.q, truth: tf.truth, type: tf.type }); // same task, other key order → task 10
+  const errs = validate(dupCopy);
+  assert.equal(errs.length, 1, String(errs));
+  assert.match(errs[0], /zeta/);
+  assert.match(errs[0], /\b2\b/); // task numbers as in the other messages: 1-based
+  assert.match(errs[0], /\b10\b/);
+
+  const dupId = unit();
+  dupId.stations[0].tasks[0].id = 'same';
+  dupId.stations[0].tasks[3].id = 'same';
+  const errs2 = validate(dupId);
+  assert.equal(errs2.length, 1, String(errs2));
+  assert.match(errs2[0], /\b1\b/);
+  assert.match(errs2[0], /\b4\b/);
+
+  // the same task in two stations is fine (the station is part of the id)
+  const twoStations = unit();
+  twoStations.stations[1].tasks.push(clone(twoStations.stations[0].tasks[0]));
+  twoStations.exam.perStation.b = 1;
+  assert.deepEqual(validate(twoStations), []);
+});
+
+test('every shipped school unit: taskIds are unique within each station', () => {
+  const units = {
+    'sociales-planeta': clone(SP_CONTENT),
+    'naturales-entorno': bootNaturales().content,
+    'lengua-mundo': bootLengua().content,
+    'lengua-poemas': bootPoemas().content,
+    'english-animals': bootEnglish().content,
+    'cultura-asturiana': bootCultura().content,
+    'sociales-clima': bootClima().content,
+    'naturales-animales': bootNa().content,
+  };
+  for (const [slug, u] of Object.entries(units)) {
+    assert.equal(u.slug, slug);
+    assert.ok(u.stations.length >= 5, `${slug}: stations loaded`);
+    for (const s of u.stations) {
+      assert.ok(s.tasks.length > 0, `${slug}/${s.id}: tasks loaded`);
+      const seen = new Map();
+      const dups = [];
+      s.tasks.forEach((t, i) => {
+        const id = tid(t, s.id);
+        if (seen.has(id)) dups.push(`${id}: tasks ${seen.get(id) + 1} and ${i + 1}`);
+        else seen.set(id, i);
+      });
+      assert.deepEqual(dups, [], `${slug} station ${s.id}`);
+    }
+  }
+});
+
+// Phase 3: the 8 school units play station rounds with three strikes; the other KFExam games stay as they were.
+test('every shipped school unit has practice.strikes === 3 and is still valid; word-match / chytanka / dictado have no practice', () => {
+  const units = {
+    'sociales-planeta': clone(SP_CONTENT),
+    'naturales-entorno': bootNaturales().content,
+    'lengua-mundo': bootLengua().content,
+    'lengua-poemas': bootPoemas().content,
+    'english-animals': bootEnglish().content,
+    'cultura-asturiana': bootCultura().content,
+    'sociales-clima': bootClima().content,
+    'naturales-animales': bootNa().content,
+  };
+  for (const [slug, u] of Object.entries(units)) {
+    assert.equal(u.slug, slug);
+    assert.deepEqual({ ...u.practice }, { strikes: 3 }, `${slug}: practice`);
+    assert.deepEqual(validate(clone(u)), [], `${slug}: valid`);
+  }
+  for (const lang of ['uk', 'es']) {
+    assert.equal(bootWords(lang).WM_CONTENT.practice, undefined, `word-match (${lang})`);
+    assert.equal(bootDictado(lang).DC_CONTENT.practice, undefined, `dictado (${lang})`);
+  }
+  assert.equal(bootChytanka().CH_CONTENT.practice, undefined, 'chytanka');
+});
+
+// ---------- Phase 4a: KFExam.describe (mistakes page summary). Expected values: .pi/plan-exam-mistakes.md, Phase 4 contract ----------
+
+const desc = (task, renderers, T) => clone(KFExam.describe(task, renderers, T));
+
+test('describe: q always; brackets stripped; no ctx / a when the task has none (label)', () => {
+  const d = desc({
+    type: 'label',
+    q: 'Pon los [nombres]',
+    scene: 's',
+    labels: [
+      { id: 'a', text: 'Río' },
+      { id: 'b', text: 'Mar' },
+    ],
+  });
+  assert.deepEqual(d, { q: 'Pon los nombres' });
+});
+
+test('describe: ctx = passage, else listen, else text; brackets stripped, ___ kept', () => {
+  const base = { type: 'choice', q: 'Q', options: ['x', 'y'], answer: 0 };
+  assert.equal(desc({ ...base, passage: 'El [perro] corre.', listen: 'L', text: 'T' }).ctx, 'El perro corre.');
+  assert.equal(desc({ ...base, listen: 'The cat is big.', text: 'T' }).ctx, 'The cat is big.');
+  assert.equal(desc({ type: 'fill', q: 'Q', text: 'El ___ ladra.', answer: 'perro' }).ctx, 'El ___ ladra.');
+  assert.equal(desc(base).ctx, undefined);
+});
+
+test('describe: answer of choice (text, pics with labels, pics without labels)', () => {
+  assert.equal(desc({ type: 'choice', q: 'Q', options: ['río', 'mar', 'lago'], answer: 1 }).a, 'mar');
+  assert.equal(desc({ type: 'choice', q: 'Q', options: ['cat', 'dog'], labels: ['a cat', 'a dog'], pics: true, answer: 1 }).a, 'a dog');
+  assert.equal(desc({ type: 'choice', q: 'Q', options: ['cat', 'dog'], pics: true, answer: 0 }).a, 'cat');
+});
+
+test('describe: answer of tf = Verdadero / Falso (engine defaults), or the given T', () => {
+  assert.equal(desc({ type: 'tf', q: 'Q', truth: true }).a, 'Verdadero');
+  assert.equal(desc({ type: 'tf', q: 'Q', truth: false }).a, 'Falso');
+  assert.equal(desc({ type: 'tf', q: 'Q', truth: true }, undefined, (k) => ({ true: 'True', false: 'False' })[k]).a, 'True');
+});
+
+test('describe: answer of fill, pick, order, sort, pairs', () => {
+  assert.equal(desc({ type: 'fill', q: 'Q', text: 'El ___.', answer: 'sol' }).a, 'sol');
+  const pick = desc({ type: 'pick', q: 'Toca los nombres', text: 'El [perro] y el [gato] corren.' });
+  assert.deepEqual(pick, { q: 'Toca los nombres', ctx: 'El perro y el gato corren.', a: 'perro, gato' });
+  assert.equal(desc({ type: 'order', q: 'Q', items: ['uno', 'dos', 'tres'] }).a, 'uno → dos → tres');
+  const sort = desc({
+    type: 'sort',
+    q: 'Q',
+    bins: [
+      { id: 'p', label: 'Animales', icon: '🐾' },
+      { id: 'q', label: 'Plantas', icon: '🌿' },
+    ],
+    items: [
+      { text: 'perro', bin: 'p' },
+      { text: 'rosa', bin: 'q' },
+      { text: 'gato', bin: 'p' },
+    ],
+  });
+  assert.equal(sort.a, 'Animales: perro, gato; Plantas: rosa');
+  const pairs = desc({
+    type: 'pairs',
+    q: 'Q',
+    pairs: [
+      ['sol', 'día'],
+      ['luna', 'noche'],
+    ],
+  });
+  assert.equal(pairs.a, 'sol – día; luna – noche');
+});
+
+test('describe: each field at most 160 chars, cut with «…»; exactly 160 stays whole', () => {
+  const at = 'a'.repeat(160);
+  assert.equal(desc({ type: 'fill', q: at, text: '___', answer: 'b' }).q, at);
+  const long = desc({ type: 'order', q: 'b'.repeat(161), passage: 'c'.repeat(300), items: Array(60).fill('dd') });
+  assert.equal(long.q, `${'b'.repeat(159)}…`);
+  assert.equal(long.ctx, `${'c'.repeat(159)}…`);
+  assert.equal(long.a.length, 160);
+  assert.ok(long.a.endsWith('…'), long.a);
+});
+
+test('describe: an own type renderer.describe is merged over the default; without it only q / ctx', () => {
+  const own = Object.assign(() => {}, { describe: (t) => ({ a: `→ ${t.secret}` }) });
+  const task = { type: 'mine', q: 'Mi [pregunta]', passage: 'Texto', secret: 'oro' };
+  assert.deepEqual(desc(task, { mine: own }), { q: 'Mi pregunta', ctx: 'Texto', a: '→ oro' });
+  assert.deepEqual(desc(task, { mine: () => {} }), { q: 'Mi pregunta', ctx: 'Texto' });
+  assert.deepEqual(desc(task), { q: 'Mi pregunta', ctx: 'Texto' });
+  const qOwn = Object.assign(() => {}, { describe: () => ({ q: 'Otra' }) });
+  assert.equal(desc(task, { mine: qOwn }).q, 'Otra');
+});
+
+test('describe: every task of the 8 shipped school units (with their renderers) → non-empty q, fields ≤ 160, no warning', () => {
+  const na = bootNaturales();
+  const units = [
+    { u: clone(SP_CONTENT), types: SP_TYPES },
+    { u: na.content, types: na.types },
+    bootLengua(),
+    bootPoemas(),
+    { ...bootEnglish(), types: {} },
+    bootCultura(),
+    bootClima(),
+    bootNa(),
+  ].map((x) => ({ u: x.u ?? x.content, types: { ...KFExam.types, ...x.types } }));
+  const warns = [];
+  const warn = console.warn;
+  console.warn = (...a) => warns.push(a.map(String).join(' '));
+  try {
+    let n = 0;
+    for (const { u, types } of units) {
+      for (const s of u.stations) {
+        for (const t of s.tasks) {
+          const d = KFExam.describe({ ...t, station: s.id }, types);
+          const where = `${u.slug}/${s.id} «${t.q}»`;
+          assert.ok(typeof d.q === 'string' && d.q.trim() !== '', where);
+          for (const k of ['q', 'ctx', 'a'])
+            if (d[k] !== undefined) assert.ok(typeof d[k] === 'string' && d[k].length <= 160, `${where}: ${k}`);
+          if (t.type === 'label') assert.equal(d.a, undefined, where);
+          n++;
+        }
+      }
+    }
+    assert.ok(n > 1000, `${n} tasks`);
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(warns, []);
 });

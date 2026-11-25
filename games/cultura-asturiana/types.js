@@ -1081,6 +1081,22 @@
     return errs;
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  feed.describe = (task) => ({
+    a: (task.items || [])
+      .filter((i) => i.ok)
+      .map((i) => i.text)
+      .join(', '),
+  });
+  cook.describe = (task) => ({ a: (task.steps || []).map((s) => s.text).join(' \u2192 ') });
+  wordsearch.describe = (task) => ({ a: (task.words || []).join(', ') });
+  clues.describe = (task) => ({ ctx: (task.clues || []).join(' \u00b7 '), a: task.labels?.[task.answer] ?? task.options?.[task.answer] });
+  calendar.describe = (task) => ({ a: (task.items || []).map((i) => `${i.text} \u2013 ${i.month}`).join('; ') });
+  cascayu.describe = (task, T) => {
+    const [yes, no] = [T?.('true') ?? 'Verdadero', T?.('false') ?? 'Falso'];
+    return { a: (task.steps || []).map((s) => `${s.text} \u2192 ${s.truth ? yes : no}`).join('; ') };
+  };
+
   window.CA_TYPES = { feed, cook, wordsearch, clues, calendar, cascayu };
   window.CA_CHECK = check;
 })();

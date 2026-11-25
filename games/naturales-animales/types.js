@@ -545,6 +545,13 @@
     return errs;
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  ficha.describe = (task) => ({
+    ctx: task.name,
+    a: (task.rows || []).map((r) => `${ROWS[r.id]?.short || r.id}: ${ROWS[r.id]?.options[r.answer] || r.answer}`).join('; '),
+  });
+  clave.describe = (task) => ({ ctx: [task.name, ...(task.facts || [])].join(' \u00b7 '), a: leafLabel(window.NA_CONTENT, task.answer) });
+
   window.NA_TYPES = { ficha, clave };
   window.NA_CHECK = check;
   window.NA_CLAVE_PATH = (unit, task) => {

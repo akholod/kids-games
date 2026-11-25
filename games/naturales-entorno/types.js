@@ -268,5 +268,7 @@ window.CN_TYPES = (() => {
 
   const cap = (/** @type {string} */ s) => s.charAt(0).toUpperCase() + s.slice(1);
 
+  filter.describe = (task) => ({ a: (task.layers || []).join(' \u2192 ') });
+
   return { filter };
 })();

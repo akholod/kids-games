@@ -653,6 +653,7 @@
     games: {}, // slug -> { plays, best, max, lastPlayed }
     gameData: {}, // slug -> game-specific saved data (KF.gameData)
     earned: {}, // day -> slug -> coin units a game gave that day, before the cap (only today is kept)
+    mistakes: {}, // slug -> { days: { utcDay: { key: { r, s, w } } }, ex: { key: json } } (KF.mistake, last 30 days)
     newsSeen: [], // ids of the shared/news.js entries this player has seen
     stats: { correct: 0, wrong: 0, games: 0, perfect: 0, streak: 0, bestStreak: 0, packs: 0, dayStreak: 0, lastDay: '' },
   });
@@ -667,6 +668,69 @@
     const s = fresh();
     if (TEST_MODE) s.coins = TEST_COINS;
     return s;
+  };
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  const MISTAKE_DAYS = 30;
+  const MISTAKE_BYTES = 65536;
+  const plain = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+  // UTF-8 length from char codes (no TextEncoder in the unit-test sandbox); a surrogate pair is 4 bytes.
+  const utf8Len = (str) => {
+    let n = 0;
+    for (let i = 0; i < str.length; i++) {
+      const c = str.charCodeAt(i);
+      if (c < 0x80) n += 1;
+      else if (c < 0x800) n += 2;
+      else if (c >= 0xd800 && c < 0xdc00 && (str.charCodeAt(i + 1) & 0xfc00) === 0xdc00) {
+        n += 4;
+        i++;
+      } else n += 3;
+    }
+    return n;
+  };
+
+  // Keeps state.mistakes tidy: last 30 UTC days, valid shapes, at most MISTAKE_BYTES (oldest days go first).
+  // An example is kept only while a remaining day still has its task.
+  const dropOrphans = (g) => {
+    const used = new Set(Object.values(g.days).flatMap((es) => Object.keys(es)));
+    for (const k of Object.keys(g.ex)) if (!used.has(k)) delete g.ex[k];
+  };
+  const pruneMistakes = (st, day) => {
+    const at = (d) => new Date(Date.parse(`${day}T00:00:00Z`) + d * 864e5).toISOString().slice(0, 10);
+    const [min, max] = [at(1 - MISTAKE_DAYS), at(1)];
+    const out = {};
+    for (const [slug, g] of Object.entries(plain(st.mistakes) ? st.mistakes : {})) {
+      if (!plain(g) || slug === '__proto__') continue;
+      const days = {};
+      for (const [d, es] of Object.entries(plain(g.days) ? g.days : {})) {
+        if (!plain(es) || !/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(Date.parse(d)) || d < min || d > max) continue;
+        const kept = {};
+        for (const [k, e] of Object.entries(es)) if (plain(e) && k !== '__proto__') kept[k] = e;
+        if (Object.keys(kept).length) days[d] = kept;
+      }
+      out[slug] = { days, ex: plain(g.ex) ? { ...g.ex } : {} };
+      dropOrphans(out[slug]);
+    }
+    while (utf8Len(JSON.stringify(out)) > MISTAKE_BYTES) {
+      let oldest = null;
+      for (const [slug, g] of Object.entries(out)) {
+        for (const d of Object.keys(g.days)) if (!oldest || d < oldest[1]) oldest = [slug, d];
+      }
+      if (!oldest) {
+        for (const g of Object.values(out)) g.ex = {};
+        break;
+      }
+      delete out[oldest[0]].days[oldest[1]];
+      // examples of the dropped day's tasks no longer count towards the budget
+      dropOrphans(out[oldest[0]]);
+    }
+    for (const [slug, g] of Object.entries(out)) {
+      if (!Object.keys(g.days).length && !Object.keys(g.ex).length) delete out[slug];
+    }
+    st.mistakes = out;
+    return st;
   };
 
   const readJSON = (key) => {
@@ -693,11 +757,11 @@
         dirty: !!slot.dirty,
         outbox: slot.outbox || [],
       };
-      return merge(fresh(), slot.state || {});
+      return pruneMistakes(merge(fresh(), slot.state || {}), today());
     }
     sync = null;
     const data = readJSON(KEY);
-    return data ? merge(fresh(), data) : initial();
+    return pruneMistakes(data ? merge(fresh(), data) : initial(), today());
   };
 
   let state = load();
@@ -746,8 +810,6 @@
     checkAchievements();
     save();
   };
-
-  const today = () => new Date().toISOString().slice(0, 10);
 
   const touchDay = () => {
     const day = today();
@@ -944,6 +1006,7 @@
     } else {
       state = clone(remote);
     }
+    pruneMistakes(state, today());
     sync.base = remote;
     sync.baseRev = rev;
     if (checkAchievements()) sync.dirty = true;
@@ -1483,6 +1546,54 @@
       state.gameData[slug] = value;
       commit();
       return value;
+    },
+
+    // Mistake log: one resolved task. outcome 'r' right at once, 's' right with retries/help, 'w' wrong.
+    // example { q, a, code? } is kept only for 'w' (one per key). No coins, no stats.
+    mistake(slug, key, outcome, example) {
+      const ok = (s) => typeof s === 'string' && s !== '' && s.length <= 64 && s !== '__proto__';
+      if (!ok(slug) || !ok(key) || !['r', 's', 'w'].includes(outcome)) return;
+      const day = today();
+      pruneMistakes(state, day);
+      const own = (o, k) => Object.hasOwn(o, k) && plain(o[k]);
+      if (!own(state.mistakes, slug)) state.mistakes[slug] = { days: {}, ex: {} };
+      const g = state.mistakes[slug];
+      if (!plain(g.days[day])) g.days[day] = {};
+      if (!own(g.days[day], key)) g.days[day][key] = {};
+      const e = g.days[day][key];
+      for (const o of ['r', 's', 'w']) if (!Number.isFinite(e[o])) e[o] = 0;
+      e[outcome] += 1;
+      const text = (s) => typeof s === 'string' && s !== '';
+      if (outcome === 'w' && plain(example) && text(example.q) && text(example.a)) {
+        const x = { q: example.q.slice(0, 120), a: example.a.slice(0, 60) };
+        if (text(example.code)) x.code = example.code.slice(0, 24);
+        g.ex[key] = JSON.stringify(x);
+      }
+      pruneMistakes(state, day);
+      save();
+    },
+
+    // A display copy of a game's mistake log: { days: { day: { key: { r, s, w } } }, ex: { key: { q, a, code? } } }.
+    mistakes(slug) {
+      const out = { days: {}, ex: {} };
+      const g = typeof slug === 'string' && Object.hasOwn(state.mistakes || {}, slug) ? state.mistakes[slug] : null;
+      if (!plain(g)) return out;
+      const n = (v) => (Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+      for (const [d, es] of Object.entries(plain(g.days) ? g.days : {})) {
+        if (!plain(es)) continue;
+        out.days[d] = {};
+        for (const [k, e] of Object.entries(es)) if (plain(e)) out.days[d][k] = { r: n(e.r), s: n(e.s), w: n(e.w) };
+      }
+      for (const [k, v] of Object.entries(plain(g.ex) ? g.ex : {})) {
+        try {
+          const x = JSON.parse(v);
+          if (!plain(x) || typeof x.q !== 'string' || !x.q || typeof x.a !== 'string' || !x.a) continue;
+          out.ex[k] = typeof x.code === 'string' ? { q: x.q, a: x.a, code: x.code } : { q: x.q, a: x.a };
+        } catch {
+          // malformed example: dropped
+        }
+      }
+      return out;
     },
 
     canBuyPack: () => state.coins >= PACK_PRICE,

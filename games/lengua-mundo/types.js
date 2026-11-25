@@ -500,5 +500,13 @@ window.LE_TYPES = (() => {
     });
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  fix.describe = (task) => ({ ctx: '', a: task.text });
+  chat.describe = (task) => ({
+    ctx: `${task.who}: ${task.turns?.[0]?.them ?? ''}`,
+    a: (task.turns || []).map((t) => t.options[t.answer]).join(' / '),
+  });
+  tone.describe = (task) => ({ ctx: task.say, a: task.rising ? 'ascendente \u2197' : 'descendente \u2198' });
+
   return { fix, chat, tone };
 })();

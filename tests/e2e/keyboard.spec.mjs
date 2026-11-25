@@ -749,17 +749,27 @@ test('sociales-clima: a station by keys from its tile, then spainMap (weather, c
   await expect(page.locator('#finish .score-pill')).toContainText('5 / 5');
   await page.keyboard.press('Escape');
 
-  // one slip (soft) and wrong, by keys
-  await playOnly(page, ...own, ...own);
-  for (const [i, t] of [...own, ...own].entries()) {
-    const wrong = i >= own.length;
-    await sc.answerTask(page, tapNever, { keyboard: true, wrong, mistakes: wrong ? 0 : 1 });
-    await expect(page.locator(`#feedback .fb.${wrong ? 'miss' : 'ok'}`), `${t.type} ${t.mode ?? ''}`).toBeVisible();
-    if (!wrong) await expect(page.locator('#feedback .fb-title').last()).toHaveText('¡Bien hecho! 🎈');
+  // one slip (soft), by keys
+  await playOnly(page, ...own);
+  for (const t of own) {
+    await sc.answerTask(page, tapNever, { keyboard: true, mistakes: 1 });
+    await expect(page.locator('#feedback .fb.ok'), `${t.type} ${t.mode ?? ''}`).toBeVisible();
+    await expect(page.locator('#feedback .fb-title').last()).toHaveText('¡Bien hecho! 🎈');
     await sc.next(page, tapNever, { keyboard: true });
   }
-  await expect(page.locator('#finish .score-pill')).toContainText('5 / 10');
+  await expect(page.locator('#finish .score-pill')).toContainText('5 / 5');
   await page.keyboard.press('Escape');
+  // wrong, by keys: two a round (the 3rd miss of a station round would end it)
+  for (const chunk of [own.slice(0, 2), own.slice(2, 4), own.slice(4)]) {
+    await playOnly(page, ...chunk);
+    for (const t of chunk) {
+      await sc.answerTask(page, tapNever, { keyboard: true, wrong: true, mistakes: 0 });
+      await expect(page.locator('#feedback .fb.miss'), `${t.type} ${t.mode ?? ''}`).toBeVisible();
+      await sc.next(page, tapNever, { keyboard: true });
+    }
+    await expect(page.locator('#finish .score-pill')).toContainText(`0 / ${chunk.length}`);
+    await page.keyboard.press('Escape');
+  }
 
   // spainMap: a digit picks a token, → walks the asked regions, Space puts, Backspace empties the focused region
   const m = own[0];

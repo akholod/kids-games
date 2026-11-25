@@ -432,5 +432,18 @@ window.SP_TYPES = (() => {
     });
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  mapTap.describe = (task) => {
+    const W = window.SP_MAPS?.world;
+    return { a: W?.continents?.[task.target]?.name || W?.oceans?.[task.target]?.name || cap(task.target) };
+  };
+  walk.describe = (task) => {
+    const grids = window.SP_CONTENT?.grids;
+    const places = grids?.[task.grid]?.places;
+    const name = (/** @type {string} */ id) => cap(places?.[id]?.name || id);
+    if (grids && window.SP_CONTENT.CARDINALS.includes(task.answer)) return { a: cap(task.answer) };
+    return { a: task.answer === 'path' ? `${name(task.from)} \u2192 ${name(task.to || '')}` : name(task.answer) };
+  };
+
   return { mapTap, paint, walk };
 })();

@@ -433,15 +433,18 @@ test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type (wro
     await taskWhere(page, 'climograma', (x) => x.mode === 'fillBar'),
     await taskWhere(page, 'spot'),
   ];
-  await playOnly(page, ...tasks);
-  for (const t of tasks) {
-    await expectNoCyrillic(page, `on the ${t.type} task`);
-    await sc.answerTask(page, tap, { wrong: true });
-    await expectNoCyrillic(page, `after the ${t.type} answer`);
-    await sc.next(page, tap);
+  // two tasks a round: the 3rd miss of a station round would end it (practice strikes)
+  for (const chunk of [tasks.slice(0, 2), tasks.slice(2, 4), tasks.slice(4)]) {
+    await playOnly(page, ...chunk);
+    for (const t of chunk) {
+      await expectNoCyrillic(page, `on the ${t.type} task`);
+      await sc.answerTask(page, tap, { wrong: true });
+      await expectNoCyrillic(page, `after the ${t.type} answer`);
+      await sc.next(page, tap);
+    }
+    await expect(page.locator('#finish')).toBeVisible();
+    await expectNoCyrillic(page, 'on the finish screen');
   }
-  await expect(page.locator('#finish')).toBeVisible();
-  await expectNoCyrillic(page, 'on the finish screen');
   expect(await page.evaluate(() => /[Ѐ-ӿ]/.test(document.getElementById('exam-root').innerHTML))).toBe(false);
 });
 

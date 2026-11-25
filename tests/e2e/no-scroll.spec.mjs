@@ -565,3 +565,102 @@ test('naturales-animales: every station dialog and the biggest ficha / clave fit
     }
   }
 });
+
+// Phase 3: a practice round sent off at the 3rd miss — the finish (title, text, the list of the wrong questions, the buttons)
+// fits without scroll. Worst case per unit: the station whose three longest choice / true-false questions are the longest.
+const PRACTICE_UNITS = [
+  ['sociales-planeta', 'SP_CONTENT', '__sp'],
+  ['naturales-entorno', 'CN_CONTENT', '__cn'],
+  ['lengua-mundo', 'LE_CONTENT', '__le'],
+  ['lengua-poemas', 'LP_CONTENT', '__lp'],
+  ['english-animals', 'EA_CONTENT', '__ea'],
+  ['cultura-asturiana', 'CA_CONTENT', '__ca'],
+  ['sociales-clima', 'SC_CONTENT', '__sc'],
+  ['naturales-animales', 'NA_CONTENT', '__na'],
+];
+for (const [slug, content, hook] of PRACTICE_UNITS) {
+  test(`${slug}: the sent-off finish of a station round (the 3 longest wrong questions) fits; its buttons are on screen`, async ({
+    page,
+    tap,
+  }) => {
+    const player = examPlayer(hook);
+    await open(page, `/games/${slug}/`);
+    const tasks = await page.evaluate((c) => {
+      let best = [];
+      let len = -1;
+      for (const s of window[c].stations) {
+        const top = s.tasks
+          .filter((t) => (t.type === 'choice' && t.options.length > 1) || t.type === 'tf')
+          .sort((a, b) => b.q.length - a.q.length)
+          .slice(0, 3);
+        const n = top.reduce((a, t) => a + t.q.length, 0);
+        if (top.length === 3 && n > len) [best, len] = [top.map((t) => ({ ...t, station: s.id })), n];
+      }
+      return best;
+    }, content);
+    expect(tasks).toHaveLength(3);
+    await page.evaluate(([h, t]) => window[h].play(t), [hook, tasks]);
+    for (let i = 0; i < 3; i++) {
+      await player.answerTask(page, tap, { wrong: true });
+      await player.next(page, tap);
+    }
+    await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
+    await expect(page.locator('#finish .report .rrow')).toHaveCount(3);
+    await expectFits(page, `${slug} sent-off finish`);
+    await expectOnScreen(page, page.locator('#finish .actions .btn').last(), `${slug} sent-off last button`);
+  });
+}
+
+test('math-exam: the sent-off finish of a station round fits; its buttons are on screen', async ({ page, tap }) => {
+  await open(page, '/games/math-exam/');
+  await tap(page.locator('#stations .station').first().locator('.level').first());
+  for (let i = 0; i < 3; i++) {
+    const t = await page.evaluate(() => __mathExam.session.task);
+    const right = t.choices.findIndex((c) => c.value === t.answer);
+    await page.keyboard.press(String(((right + 1) % t.choices.length) + 1));
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
+  await expectFits(page, 'math-exam sent-off finish');
+  await expectOnScreen(page, page.locator('#hub-btn'), 'math-exam sent-off «До станцій»');
+});
+
+// Phase 4b: the mistakes screen with a full page (rows with passages and long answers) fits in every view; the pager is on screen.
+test('mistakes screen (english-animals, sociales-planeta): a full page fits in the day, 7 and 30 day views; pager on screen', async ({
+  page,
+  tap,
+}) => {
+  for (const [path, name] of [
+    ['/games/english-animals/', 'EA_CONTENT'],
+    ['/games/sociales-planeta/', 'SP_CONTENT'],
+  ]) {
+    await page.clock.setFixedTime(new Date('2026-11-24T12:00:00Z'));
+    await open(page, path);
+    // 20 tasks with the longest q + passage / text first, a different wrong count each (so every page is full)
+    const seedDay = (n) =>
+      page.evaluate(
+        ([g, k]) => {
+          const u = window[g];
+          const len = (t) => JSON.stringify([t.q, t.passage, t.text, t.listen, t.options, t.items, t.pairs]).length;
+          const all = u.stations.flatMap((s) => s.tasks.map((t) => [t, s.id])).sort((a, b) => len(b[0]) - len(a[0]));
+          all.slice(0, 20).forEach(([t, s], i) => {
+            for (let j = 0; j < 20 - i + k; j++) KF.mistake(u.slug, KFExam.taskId(t, s), j % 4 ? 'w' : 's');
+          });
+        },
+        [name, n],
+      );
+    await seedDay(0);
+    await page.clock.setFixedTime(new Date('2026-11-25T12:00:00Z'));
+    await seedDay(1);
+    await tap(page.locator('#mistakes-btn'));
+    await expect(page.locator('#mistakes .kfm-row').first()).toBeVisible();
+    for (const v of ['day', '7', '30']) {
+      await tap(page.locator(`#mistakes .kfm-tab[data-v="${v}"]`));
+      await expect(page.locator(`#mistakes .kfm-tab[data-v="${v}"]`)).toHaveAttribute('aria-selected', 'true');
+      expect(await page.locator('#mistakes .kfm-row').count(), `${path} ${v}: a full page`).toBeGreaterThanOrEqual(4);
+      await expectFits(page, `${path} mistakes ${v}`);
+      await expectOnScreen(page, page.locator('#mistakes .kfm-pager'), `${path} mistakes ${v}: pager`);
+    }
+    await page.evaluate(() => sessionStorage.clear());
+  }
+});

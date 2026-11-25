@@ -110,11 +110,28 @@ kbd{font:800 .72rem/1 system-ui;color:var(--muted);background:#ffffffc0;border:1
   .fb{flex:0 1 700px;margin:0}
   .fb-actions{flex:none;flex-direction:column}
   .fb-actions .btn{min-width:190px}
+  /* a box with a strike note takes the row's spare width: the note sits beside the title line */
+  .fb:has(>.ref){flex-grow:1;max-width:none}
 }
-.ref{display:flex;gap:14px;align-items:center;margin-bottom:8px}
-.ref-card{flex:none;width:44px;height:62px;border-radius:7px;box-shadow:0 8px 16px #0003;transform:rotate(-8deg);animation:ref-in .45s cubic-bezier(.2,1.4,.4,1) both}
+/* A strike card in the feedback: a small referee's note in the box's corner, so the answer is read first and the sheet stays one
+   card tall. The note is no taller than the answer's title line (28px + its 6px margin, the note starts 6px up in the box's
+   padding), so the lines below the title keep the full width. Phones: a slim strip at the top of the box. */
+.fb>.ref{float:right;display:flex;gap:8px;align-items:center;max-width:min(46%,280px);margin:-6px -8px 0 12px;padding:3px 11px 3px 8px;border-radius:12px;background:#ffffffc4;box-shadow:0 0 0 1px #f1dfae}
+.ref>div{min-width:0}
+.fb .ref p{margin:0;font-size:.8rem;line-height:1.15;font-weight:750;color:#5d5132;text-wrap:pretty}
+.fb .ref .fb-title{font-size:.92rem;line-height:1.15;color:var(--ink)}
+/* a unit may re-theme the card (a pothole, a cloud…) at its own size: here it stays inside the note */
+.fb>.ref>.ref-card{max-width:44px;max-height:30px}
+.ref-card{flex:none;width:21px;height:29px;border-radius:4px;box-shadow:0 3px 6px #0002;transform:rotate(-8deg);animation:ref-in .4s cubic-bezier(.2,1.3,.4,1) both}
 .ref-card.y{background:#ffd23f}.ref-card.r{background:#e2453c}
-@keyframes ref-in{from{transform:translateY(-26px) rotate(-30deg) scale(.6);opacity:0}}
+@keyframes ref-in{from{transform:translateY(-10px) rotate(-24deg) scale(.7);opacity:0}}
+@media(prefers-reduced-motion:reduce){.ref-card{animation:none}}
+@media(max-width:699px){
+  .fb>.ref{float:none;max-width:none;margin:0 0 8px;padding:6px 12px 6px 10px}
+  .fb .ref p{font-size:.86rem;line-height:1.25}
+  .fb .ref .fb-title{font-size:.98rem}
+  .ref>div{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+}
 .shake{animation:shake .35s ease}
 @keyframes shake{25%{translate:-6px 0}75%{translate:6px 0}}
 
@@ -366,6 +383,39 @@ kbd{font:800 .72rem/1 system-ui;color:var(--muted);background:#ffffffc0;border:1
 .bar.low i{background:var(--missd)}
 .rrow .btn{min-height:44px;padding:6px 12px;font-size:.86rem}
 .rrow .okmark{text-align:center;color:var(--okd);font-size:1.2rem}
+/* The finish screens give the page's back row and paddings to the result, like the play screen (one laptop window, no scroll) */
+.game-shell:has(#finish:not([hidden])){padding-top:10px;padding-bottom:16px}
+.game-shell:has(#finish:not([hidden]))>.game-top{display:none}
+
+/* A practice round ended by the last strike (finishStationOff): calm, not a punishment. Wide screens: the result on the left,
+   the questions to look at again on the right as a numbered list, the buttons in one row below both. */
+.off-head{display:grid;justify-items:center}
+.finish .off-head .msg{margin-bottom:0}
+.off-list{width:100%;margin:0;padding:14px 16px 10px}
+.off-list h2{margin:0 0 6px}
+.off-list ol{margin:0;padding:0;list-style:none;counter-reset:off}
+.off-list .rrow{counter-increment:off;display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:1rem;line-height:1.3;font-weight:750;text-wrap:pretty}
+.off-list .rrow:before{content:counter(off);flex:none;width:26px;height:26px;display:grid;place-items:center;margin-top:-2px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 2px #e6d9b4;color:#8a6d1f;font:900 .82rem/1 var(--display);font-variant-numeric:tabular-nums}
+.finish:has(>.off-head){display:grid;gap:18px;justify-items:center}
+.finish:has(>.off-head) .off-list{max-width:620px}
+@media(min-width:760px){
+  .finish:has(>.off-head){grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);align-items:center;gap:20px 32px;padding:26px clamp(28px,4vw,40px) 28px}
+  .finish:has(>.off-head)>.actions{grid-column:1/-1}
+  .finish:has(>.off-head) h1{font-size:2.4rem;margin-bottom:12px}
+  .finish:has(>.off-head) .score-pill{font-size:1.9rem;padding:6px 22px;margin-bottom:12px}
+  .finish:has(>.off-head) .msg{font-size:1rem}
+  /* the list never pushes the buttons off a short laptop window: it scrolls inside instead (3 questions fit at 1280×650) */
+  .off-list{max-height:max(200px,calc(100vh - 290px));overflow:auto}
+}
+@supports(height:100dvh){@media(min-width:760px){.off-list{max-height:max(200px,calc(100dvh - 290px))}}}
+@media(max-width:759px){
+  .finish:has(>.off-head){padding:22px 16px 20px;gap:14px}
+  .finish:has(>.off-head) h1{margin-bottom:10px}
+  .finish:has(>.off-head) .score-pill{font-size:1.9rem;padding:6px 20px;margin-bottom:10px}
+  .finish:has(>.off-head) .msg{font-size:1rem}
+  .finish:has(>.off-head) .actions{width:100%}
+  .finish:has(>.off-head) .actions .btn{flex:1 1 140px;padding-inline:14px}
+}
 
 /* Dialogs */
 dialog{border:0;border-radius:26px;padding:0;max-width:min(520px,calc(100vw - 24px));width:100%;box-shadow:0 30px 80px #0005;color:var(--ink)}
@@ -381,6 +431,13 @@ dialog::backdrop{background:#0b2a3a99}
    «n preguntas» meta (below it when there is no room) */
 .intro-foot{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 18px}
 .intro-foot .meta{flex:1 1 auto;margin:0}
+.intro-metas{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:2px 16px}
+.intro-metas .meta{flex:0 1 auto}
+/* unit.practice: «3 fallos y la ronda termina…» after the cards it means (yellow, yellow, red) */
+.dlg #intro-strikes{display:inline-flex;align-items:center;gap:8px;font-size:.92rem;line-height:1.3}
+.strike-cards{flex:none;display:inline-flex;align-items:center;gap:3px}
+.strike-cards .mini-card{display:block}
+.strike-cards .mini-card:nth-child(odd){transform:rotate(-6deg)}.strike-cards .mini-card:nth-child(even){transform:rotate(5deg)}
 .dlg .intro-read{flex:0 1 auto;min-height:48px;padding:8px 18px}
 .dlg-actions{display:flex;flex-wrap:wrap-reverse;gap:10px}
 .dlg-actions .btn{flex:1 1 160px}

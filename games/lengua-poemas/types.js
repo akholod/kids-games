@@ -887,6 +887,14 @@
     return errs;
   };
 
+  // Short answers for the mistakes page (KFExam.describe).
+  forge.describe = (task) => ({ a: `${task.answer?.[0]} + ${task.answer?.[1]} = ${task.word}` });
+  save.describe = (task) => ({
+    ctx: task.ctx ? `${task.ctx[0]} \u2026 ${task.ctx[1]}` : '',
+    a: `${task.word} (${RULES[task.rule] || task.rule})`,
+  });
+  substitute.describe = (task) => ({ ctx: (task.chunks || []).join(' '), a: task.result });
+
   window.LP_TYPES = { forge, save, substitute };
   window.LP_CHECK = check;
   window.LP_RULES = RULES;

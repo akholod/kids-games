@@ -2283,6 +2283,7 @@ window.CA_CONTENT = /** @type {ExamUnit} */ (
       hues,
       sampling,
       testHook: '__ca',
+      practice: { strikes: 3 },
       // The readings are short notes: behind «📜» (intro dialog and play head), not a screen before every round.
       readFirst: false,
     };

@@ -1057,6 +1057,9 @@ window.SC_CONTENT = /** @type {ExamUnit} */ (
       sentOffTitle: '¡Aterrizaje forzoso! ⛈️',
       sentOffText: ({ n }) =>
         `Con ${n} fallos la tormenta obliga al globo a aterrizar. Esta vez no hay monedas. Repasa las estaciones y vuelve a despegar.`,
+      introStrikes: ({ n }) => `${n} fallos y el globo tiene que aterrizar, sin monedas.`,
+      stationOffText: ({ n }) =>
+        `Con ${n} fallos el globo tiene que aterrizar y esta vez no hay monedas. Tu récord y tus estrellas siguen como estaban. Repasa el tema y vuelve a despegar.`,
       examCards: ({ y, r }) => `Nubes: ${y} ☁️${r ? ' · 1 ⛈️' : ''}`,
       noCards: '¡Cielo despejado, sin nubes!',
       examMsgOk: 'Muy buen vuelo. Repasa los temas en naranja y vuelve a intentarlo.',
@@ -1078,6 +1081,7 @@ window.SC_CONTENT = /** @type {ExamUnit} */ (
       // «¡Golazo!» of the default cheers is football: the balloon unit has its own.
       lists: { praise: ['¡Muy bien!', '¡Vuelo perfecto!', '¡Genial!', '¡Eso es!', '¡Perfecto!'] },
       testHook: '__sc',
+      practice: { strikes: 3 },
       readFirst: false,
       round: 6,
       practiceCoin: 0.5,

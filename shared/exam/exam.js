@@ -3,6 +3,8 @@
 //   KFExam.mount(unit, { art, types, root, weight, onAnswer })   renders hub / play / finish / dialogs into root (default #exam-root)
 //     weight(task) ≥ 0 = how likely a task is drawn; onAnswer(task, correct) = after each resolved task; task.key = learning item (no repeats in a draw)
 //   KFExam.validate(unit, types?) → string[]   content errors tsc can't see (empty = fine)
+//   KFExam.taskId(task, stationId) → string   id of a task in the mistake log
+//   KFExam.describe(task, renderers?, T?) → { q, ctx?, a? }   a task as short plain text (mistakes page); own types add `renderer.describe(task, T)`
 //   KFExam.types                               generic renderers {choice, tf, sort, order, pairs, label, fill, pick} (types.js)
 // The unit is plain data (see types/exam.d.ts ExamUnit); its own task types come as renderers in `types`
 // (task, work, ctx) → void, see ExamRendererCtx. Records live in KF.gameData(unit.slug): { v, st, exam, topics }.
@@ -79,6 +81,12 @@
     sentOffTitle: '¡Expulsado! 🟥',
     sentOffText: ({ n }) =>
       `Con ${n} fallos el árbitro te saca del campo. Esta vez no hay monedas. Repasa las estaciones y vuelve a intentarlo.`,
+    // unit.practice: a station round ends at the strikes-th mistake, no coins until the end of a round without it
+    introStrikes: ({ n }) => `${n} fallos y la ronda termina, sin monedas.`,
+    stationOffText: ({ n }) =>
+      `Con ${n} fallos la ronda se termina y esta vez no hay monedas. Tu récord y tus estrellas siguen como estaban. Repasa el tema y vuelve a intentarlo.`,
+    reviewTopic: 'Repasar el tema',
+    offWrong: 'Para repasar',
     red: '¡Tarjeta roja!',
     redText: 'Llevas varios fallos, pero el examen sigue. Al final verás qué temas repasar.',
     kChoice: ({ n }) => `Teclas 1–${n}`,
@@ -158,6 +166,124 @@
     grades: ['¡Sigue practicando!', 'Suficiente', 'Bien', 'Notable', 'Sobresaliente'],
   };
 
+  // ---------- Task identity (mistake log) ----------
+  const TASK_ID = /^[a-z0-9][a-z0-9-]{0,23}$/;
+
+  /** Stable text of a value: object keys sorted, recursively; undefined members skipped like in JSON. @param {any} v @returns {string} */
+  const stable = (v) => {
+    if (Array.isArray(v)) return `[${v.map((x) => (x === undefined ? 'null' : stable(x))).join(',')}]`;
+    if (v && typeof v === 'object') {
+      const parts = Object.keys(v)
+        .sort()
+        .filter((k) => v[k] !== undefined)
+        .map((k) => `${JSON.stringify(k)}:${stable(v[k])}`);
+      return `{${parts.join(',')}}`;
+    }
+    return JSON.stringify(v) ?? 'null';
+  };
+
+  /**
+   * Id of a task in the mistake log: `<station>/<task.id>`, else `<station>/<FNV-1a 32 of the authored task, base36>`.
+   * The engine-added `station` and the `id` are not part of the hash, so draw-time copies give the same id.
+   * @param {ExamTask} task
+   * @param {string} stationId
+   * @returns {string}
+   */
+  const taskId = (task, stationId) => {
+    if (typeof task.id === 'string' && TASK_ID.test(task.id)) return `${stationId}/${task.id}`;
+    const { station: _station, id: _id, ...rest } = /** @type {any} */ (task);
+    const s = stable(rest);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    return `${stationId}/${h.toString(36)}`;
+  };
+
+  // ---------- Task summary (mistakes page) ----------
+  const DESCRIBE_MAX = 160;
+
+  /** Plain text of a field: `[x]` marks removed, trimmed, at most DESCRIBE_MAX characters with «…». @param {any} s @returns {string} */
+  const plain = (s) => {
+    const t = String(s ?? '')
+      .replace(/\[([^\]]*)\]/g, '$1')
+      .trim();
+    return t.length > DESCRIBE_MAX ? `${t.slice(0, DESCRIBE_MAX - 1).trimEnd()}…` : t;
+  };
+
+  /**
+   * A task as short plain text for the mistakes page: the question, the context text (if any) and the right answer (if a short one exists).
+   * `renderers` = the unit's renderers (as given to mount): an own type's `describe(task, T)` is merged over the generic summary; a unit's
+   * own renderer of a generic type name skips the generic summary of that type. `T` = the engine's texts (KF.i18n of the mount) for
+   * «Verdadero» / «Falso»; without it the Spanish defaults. Pure, never throws (a broken task gives just `q`).
+   * @param {ExamTask} task
+   * @param {ExamRenderers} [renderers]
+   * @param {KFT} [T]
+   * @returns {ExamDescription}
+   */
+  const describe = (task, renderers, T) => {
+    const t = /** @type {any} */ (task);
+    /** @type {ExamDescription} */
+    const out = { q: plain(t?.q) };
+    /** @param {string} k */
+    const tr = (k) => {
+      const v = T ? T(k) : DEFAULT_STRINGS[k];
+      return typeof v === 'string' ? v : k;
+    };
+    /** @type {Record<string, any>} */
+    let got = {};
+    try {
+      const rend = renderers?.[t.type];
+      const generic = !rend || rend === KFExam.types[t.type];
+      const ctx = [t.passage, t.listen, t.text].find((x) => typeof x === 'string' && x.trim() !== '');
+      got = { ctx };
+      if (generic) {
+        switch (t.type) {
+          case 'choice':
+            got.a = t.labels?.[t.answer] ?? t.options[t.answer];
+            break;
+          case 'tf':
+            got.a = tr(t.truth ? 'true' : 'false');
+            break;
+          case 'fill':
+            got.a = t.answer;
+            break;
+          case 'pick':
+            got.a = [...String(t.text).matchAll(/\[([^\]]*)\]/g)].map((m) => m[1]).join(', ');
+            break;
+          case 'order':
+            got.a = t.items.join(' → ');
+            break;
+          case 'sort':
+            got.a = t.bins
+              .map(
+                (/** @type {any} */ b) =>
+                  `${b.label}: ${t.items
+                    .filter((/** @type {any} */ i) => i.bin === b.id)
+                    .map((/** @type {any} */ i) => i.text)
+                    .join(', ')}`,
+              )
+              .join('; ');
+            break;
+          case 'pairs':
+            got.a = t.pairs.map((/** @type {string[]} */ p) => `${p[0]} – ${p[1]}`).join('; ');
+            break;
+        }
+      }
+      if (rend && typeof rend.describe === 'function') got = { ...got, ...rend.describe(task, T) };
+    } catch (e) {
+      console.warn('KFExam.describe', e);
+      got = { ...got, a: undefined };
+    }
+    if (typeof got.q === 'string' && got.q.trim()) out.q = plain(got.q);
+    for (const k of /** @type {const} */ (['ctx', 'a'])) {
+      const v = typeof got[k] === 'string' || typeof got[k] === 'number' ? plain(got[k]) : '';
+      if (v) out[k] = v;
+    }
+    return out;
+  };
+
   // ---------- Content check ----------
   /**
    * What tsc can't check: ranges, references between parts of a task, counts. [] = fine.
@@ -197,8 +323,16 @@
         err(sw, 'tasks missing');
         return;
       }
+      /** @type {Map<string, number>} */
+      const seenIds = new Map();
       s.tasks.forEach((t, ti) => {
         const w = `${sw} task ${ti + 1}`;
+        if (t && typeof t === 'object') {
+          if (t.id !== undefined && !(typeof t.id === 'string' && TASK_ID.test(t.id))) err(w, `id «${t.id}» must match ${TASK_ID}`);
+          const tid = taskId(t, String(s.id));
+          if (seenIds.has(tid)) err(sw, `tasks ${seenIds.get(tid)} and ${ti + 1} have the same task id ${tid}`);
+          else seenIds.set(tid, ti + 1);
+        }
         if (!text(t?.q)) err(w, 'q missing');
         if (!text(t?.type)) return err(w, 'type missing');
         if (types && !GENERIC.includes(t.type) && !types[t.type]) return err(w, `no renderer for type «${t.type}»`);
@@ -231,6 +365,10 @@
     }
     if (unit.practiceCoin !== undefined && !(typeof unit.practiceCoin === 'number' && unit.practiceCoin > 0 && unit.practiceCoin <= 1))
       err('unit', 'practiceCoin must be a number above 0 and at most 1');
+    if (unit.practice !== undefined) {
+      const k = unit.practice?.strikes;
+      if (!(Number.isInteger(k) && k >= 2 && k <= 5)) err('unit', 'practice.strikes must be an integer from 2 to 5');
+    }
     for (const id of Object.keys(unit.hues || {})) if (!stationIds.has(id)) err('hues', `no station «${id}»`);
     return errs;
   };
@@ -424,11 +562,16 @@
     // Opt-in: coins of a station answer (practiceCoin), and the exam where a red card sends the player off (sendOff).
     const SEND_OFF = EXAM.sendOff === true;
     const PRACTICE_COIN = unit.practiceCoin;
+    // Opt-in (unit.practice): a station round ends at the STRIKES-th mistake (no coins; they are held until a round finishes without it).
+    // Also switches the mistake log on (exam and stations). 0 = off.
+    const STRIKES = unit.practice?.strikes || 0;
     // VAR: cost in coins of cancelling the red card once per exam (only with sendOff).
     const VAR_COST = SEND_OFF && EXAM.var ? EXAM.var : 0;
     const caps = unit.sampling?.caps || LIMITED;
     const examCaps = unit.sampling?.examCaps || LIMITED;
     const always = unit.sampling?.always || [];
+    // The «📋 My mistakes» screen (shared/mistakes.js): only where the log is kept (practice units) and the script is loaded.
+    const MISTAKES = STRIKES > 0 && !!window.KFMistakes;
 
     // ---------- Markup ----------
     root.replaceChildren(
@@ -506,6 +649,7 @@
         ),
         h('section', { class: 'exam-read', id: 'read-screen', hidden: true, 'aria-labelledby': 'read-title' }),
         h('section', { class: 'finish', id: 'finish', hidden: true }),
+        MISTAKES && h('section', { class: 'kfm', id: 'mistakes', hidden: true }),
       ),
       h(
         'dialog',
@@ -523,7 +667,12 @@
           h(
             'div',
             { class: 'intro-foot' },
-            h('p', { class: 'meta', id: 'intro-meta' }),
+            h(
+              'div',
+              { class: 'intro-metas' },
+              h('p', { class: 'meta', id: 'intro-meta' }),
+              h('p', { class: 'meta', id: 'intro-strikes', hidden: true }),
+            ),
             // readFirst: false — the station's reading is not a screen before the round but this button (text dialog).
             h('button', { class: 'btn btn-light intro-read', type: 'button', id: 'intro-read', hidden: true, text: T('readOpen') }),
           ),
@@ -631,6 +780,18 @@
       $('tally').replaceChildren(
         h('span', { text: T('tallyPassed', { n: passed, total: STATIONS.length }) }),
         h('span', { text: T('tallyStars', { n: stars, total: STATIONS.length * 3 }) }),
+        // replaceChildren keeps a `false` as text: only add the button where the log is kept
+        ...(MISTAKES
+          ? [
+              h('button', {
+                type: 'button',
+                class: 'kfm-open',
+                id: 'mistakes-btn',
+                text: KFMistakes.label(),
+                onclick: () => openMistakes(),
+              }),
+            ]
+          : []),
       );
       $('exam-info').textContent = SEND_OFF ? T('examInfoOff', { n: EXAM_N, red: RED }) : T('examInfo', { n: EXAM_N });
       $('exam-best').hidden = !data.exam;
@@ -650,7 +811,7 @@
     let vocabBtn = null;
     /** @type {HTMLDialogElement | null} */
     let vocabDlg = null;
-    const openVocab = () => {
+    const openVocab = (/** @type {HTMLElement | null} */ returnTo = null) => {
       const vocab = vocabOf(stationOf(session?.station));
       if (!vocab || vocabDlg) return;
       const opener = document.activeElement;
@@ -675,7 +836,8 @@
         dlg.remove();
         vocabDlg = null;
         // Back to the button only when it had the focus (keyboard); a tap leaves the keys to the task.
-        if (opener === vocabBtn && vocabBtn?.isConnected) vocabBtn.focus({ preventScroll: true });
+        if (returnTo?.isConnected) returnTo.focus({ preventScroll: true });
+        else if (opener === vocabBtn && vocabBtn?.isConnected) vocabBtn.focus({ preventScroll: true });
       });
       vocabDlg = dlg;
       root.append(dlg);
@@ -1005,6 +1167,20 @@
         );
       intro.classList.toggle('has-vocab', !!vocab);
       $('intro-meta').textContent = T('introMeta', { n: Math.min(round, s.tasks.length) });
+      $('intro-strikes').hidden = !STRIKES;
+      // the strikes as the cards they turn into (yellow, yellow… the last one red; a unit may re-theme .mini-card)
+      $('intro-strikes').replaceChildren(
+        ...(STRIKES
+          ? [
+              h(
+                'span',
+                { class: 'strike-cards', 'aria-hidden': 'true' },
+                Array.from({ length: STRIKES }, (_, i) => h('i', { class: `mini-card ${i < STRIKES - 1 ? 'y' : 'r'}` })),
+              ),
+              T('introStrikes', { n: STRIKES }),
+            ]
+          : []),
+      );
       $('intro-read').hidden = readFirst || !s.text;
       intro.showModal();
       $('intro-go').focus();
@@ -1060,7 +1236,9 @@
     let session = null;
     /** @type {{ onKey: (e: KeyboardEvent) => unknown } | null} */
     let ctrl = null; // current keyboard handler
-    const showScreen = KFG.screens(['hub', 'read', 'play', 'finish'], { idOf: (name) => (name === 'read' ? 'read-screen' : name) });
+    const showScreen = KFG.screens(['hub', 'read', 'play', 'finish', 'mistakes'], {
+      idOf: (name) => (name === 'read' ? 'read-screen' : name),
+    });
     const show = (/** @type {string} */ name) => {
       if (name !== 'read') stopReader();
       if (name !== 'play') stopListen();
@@ -1095,9 +1273,12 @@
       show('play');
       nextTask();
     };
+    // Mistakes that end the round: the exam's red card, or the strikes of a practice station round (0 = none counted).
+    const limitOf = (/** @type {ExamSession | null} */ s) => (s?.mode === 'exam' ? RED : STRIKES);
     const drawCards = () => {
-      const n = session?.mode === 'exam' ? session.cards : 0;
-      $('cards').replaceChildren(...Array.from({ length: Math.min(n, RED) }, (_, i) => h('i', { class: i === RED - 1 ? 'r' : 'y' })));
+      const n = session?.cards || 0;
+      const last = limitOf(session);
+      $('cards').replaceChildren(...Array.from({ length: Math.min(n, last) }, (_, i) => h('i', { class: i === last - 1 ? 'r' : 'y' })));
     };
     const drawDots = () => KFG.dots($('dots'), session.results, session.index, { total: session.tasks.length });
 
@@ -1147,7 +1328,11 @@
       if (correct) bs.right++;
       session.byStation[task.station] = bs;
       // sendOff exam: no coin per answer, the correct ones are paid at the end of an exam finished without a red card.
-      if (session.mode === 'exam' && SEND_OFF) KF.answer(SLUG, correct, { coin: 0 });
+      // practice station round: coins are held and paid at the end of a round without the last strike.
+      const practice = session.mode === 'station' && STRIKES > 0;
+      if (STRIKES) KF.mistake(SLUG, taskId(task, task.station), correct ? (info.soft ? 's' : 'r') : 'w');
+      if (practice) KF.answer(SLUG, correct, { coin: 0 });
+      else if (session.mode === 'exam' && SEND_OFF) KF.answer(SLUG, correct, { coin: 0 });
       else if (session.mode === 'station' && PRACTICE_COIN !== undefined) KF.answer(SLUG, correct, { coin: PRACTICE_COIN });
       else KF.answer(SLUG, correct);
       if (opts.onAnswer) {
@@ -1171,12 +1356,14 @@
         if (!reduced()) g.classList.add('bump');
       }
       const exam = session.mode === 'exam';
-      if (exam && !correct) {
+      const counted = exam || practice;
+      const limit = limitOf(session);
+      if (counted && !correct) {
         session.cards++;
         drawCards();
       }
-      const red = exam && !correct && session.cards === RED;
-      if (red && SEND_OFF) session.sentOff = true;
+      const red = counted && !correct && session.cards === limit;
+      if (red && (SEND_OFF || practice)) session.sentOff = true;
       /** @type {HTMLElement | null} */
       let refCard = null;
       /** @type {HTMLElement | null} */
@@ -1184,9 +1371,9 @@
       /** @type {HTMLElement | null} */
       let refText = null;
       const card =
-        exam &&
+        counted &&
         !correct &&
-        session.cards <= RED &&
+        session.cards <= limit &&
         h(
           'div',
           { class: 'ref' },
@@ -1196,7 +1383,14 @@
             {},
             (refTitle = h('p', { class: 'fb-title', text: red ? T('red') : T('yellow') })),
             (refText = h('p', {
-              text: SEND_OFF ? (red ? T('redOff') : T('yellowLeft', { n: RED - session.cards })) : red ? T('redText') : T('yellowText'),
+              text:
+                SEND_OFF || practice
+                  ? red
+                    ? T('redOff')
+                    : T('yellowLeft', { n: limit - session.cards })
+                  : red
+                    ? T('redText')
+                    : T('yellowText'),
             })),
           ),
         );
@@ -1216,18 +1410,18 @@
         fixText && h('p', { class: 'fb-fix', text: T('fix', { text: fixText }) }),
         task.fact && h('p', { class: 'fb-fact', text: `💡 ${task.fact}` }),
       );
-      const last = session.index === session.tasks.length - 1;
+      const last = session.index === session.tasks.length - 1 || (practice && red);
       const next = h('button', { class: 'btn btn-dark', type: 'button', onclick: goNext }, last ? T('result') : T('next'));
       const actions = h(
         'div',
         { class: 'fb-actions' },
         next,
-        red && !SEND_OFF && h('button', { class: 'btn btn-light', type: 'button', onclick: startExam }, T('restart')),
+        red && !SEND_OFF && !practice && h('button', { class: 'btn btn-light', type: 'button', onclick: startExam }, T('restart')),
       );
       // VAR: once per exam, the red card of a sendOff exam can be cancelled for coins.
       /** @type {HTMLButtonElement | null} */
       let varBtn = null;
-      if (red && SEND_OFF && VAR_COST && !session.varUsed) {
+      if (red && SEND_OFF && !practice && VAR_COST && !session.varUsed) {
         const poor = KF.get().coins < VAR_COST;
         varBtn = /** @type {HTMLButtonElement} */ (
           h(
@@ -1286,6 +1480,35 @@
       renderHub();
       show('hub');
     };
+    // ---------- My mistakes (shared/mistakes.js) ----------
+    /** @type {Map<string, { t: ExamTask, s: ExamStation }> | null} taskId → the authored task and its station */
+    let taskMap = null;
+    const mistakeInfo = (/** @type {string} */ key) => {
+      if (!taskMap) {
+        taskMap = new Map();
+        for (const s of STATIONS) for (const t of s.tasks) taskMap.set(taskId(t, s.id), { t, s });
+      }
+      const hit = taskMap.get(key);
+      if (!hit) return null;
+      return { topic: { icon: hit.s.icon, title: hit.s.title, hue: hueOf(hit.s.id) }, ...describe(hit.t, types, T) };
+    };
+    const openMistakes = () => {
+      ctrl = null;
+      session = null;
+      show('mistakes');
+      KFMistakes.render($('mistakes'), {
+        slug: SLUG,
+        today: new Date().toISOString().slice(0, 10),
+        log: KF.mistakes(SLUG),
+        describe: mistakeInfo,
+        lang: contentLang,
+        onBack: () => closeMistakes(),
+      });
+    };
+    const closeMistakes = () => {
+      toHub();
+      $('mistakes-btn')?.focus({ preventScroll: true });
+    };
     const reviewStation = (/** @type {ExamStation} */ s) => () => {
       renderHub();
       show('hub');
@@ -1314,19 +1537,68 @@
       /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
     };
 
+    // Practice round ended by the last strike: no coins, no perfect bonus, the station record / stars stay as they were.
+    const finishStationOff = () => {
+      const { score, tasks, cards } = session;
+      const id = session.station;
+      const st = stationOf(id);
+      KF.finishGame(SLUG, { score: Math.round((score / tasks.length) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
+      const el = $('finish');
+      el.dataset.sendoff = '1';
+      const wrong = tasks.filter((_, i) => session.results[i] === false);
+      /** @type {(Node | false)[]} */
+      const buttons = [h('button', { class: 'btn btn-dark', type: 'button', onclick: () => startStation(id) }, T('again'))];
+      if (st.text || vocabOf(st)) {
+        const review = h('button', { class: 'btn btn-light', type: 'button' }, T('reviewTopic'));
+        review.onclick = () => (st.text ? openText(st, review) : openVocab(review));
+        buttons.push(review);
+      }
+      buttons.push(h('button', { class: 'btn btn-light', type: 'button', onclick: toHub }, T('toHub')));
+      // Wide screens: the result on the left, the questions to review on the right, the buttons below both (exam.css .off-*).
+      el.replaceChildren(
+        h(
+          'div',
+          { class: 'off-head' },
+          h('p', { class: 'eyebrow', text: `${st.icon} ${st.title}` }),
+          h('h1', { text: T('sentOffTitle') }),
+          h('div', { class: 'score-pill' }, `${score} / ${tasks.length}`, h('small', { text: T('scoreIcon') })),
+          h('p', { class: 'msg', text: T('stationOffText', { n: cards }) }),
+        ),
+        wrong.length > 0 &&
+          h(
+            'section',
+            { class: 'report off-list', 'aria-labelledby': 'off-list-title' },
+            h('h2', { id: 'off-list-title', text: T('offWrong') }),
+            h(
+              'ol',
+              {},
+              wrong.map((t) => h('li', { class: 'rrow', lang: contentLang, text: t.q })),
+            ),
+          ),
+        h('div', { class: 'actions' }, buttons),
+      );
+      show('finish');
+      /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
+    };
+
     const finish = () => {
       ctrl = null;
       const { score, tasks, mode } = session;
       const max = tasks.length;
       const el = $('finish');
       delete el.dataset.sendoff;
-      if (session.sentOff) return finishSentOff();
+      if (session.sentOff) return mode === 'station' ? finishStationOff() : finishSentOff();
       // The perfect-round bonus is paid until the station (or the exam) is done perfectly once.
       const old = mode === 'station' ? data.st[session.station] : null;
       const done = mode === 'station' ? !!old && old.best >= old.max : data.exam?.n >= NOTA_MAX;
       // Stations and the exam have different lengths but share one catalog record: report both as a nota out of 10.
       // sendOff exam finished without a red card: one coin per correct answer (the daily budget still applies).
       if (mode === 'exam' && SEND_OFF) KF.earn(SLUG, score);
+      // practice station round finished without the last strike: the held coins are paid once (the daily budget applies).
+      if (mode === 'station' && STRIKES && !session.paid) {
+        session.paid = true;
+        KF.earn(SLUG, score * (PRACTICE_COIN ?? 1));
+      }
       const res = KF.finishGame(SLUG, { score: Math.round((score / max) * NOTA_MAX), max: NOTA_MAX, bonus: done ? 0 : PERFECT_BONUS });
       const coins = KF.get().coins - session.startCoins;
       const bonus = res.bonus ? T('perfectBonus') : '';
@@ -1544,6 +1816,10 @@
       ctrl: () => (listenText && !$('listen').hidden ? { onKey: (e) => ctrl?.onKey(e) || listenKey(e) } : ctrl),
       active: () => !$('play').hidden,
       onEscape: () => {
+        if (MISTAKES && !$('mistakes').hidden) {
+          closeMistakes();
+          return true;
+        }
         if (!$('read-screen').hidden) {
           toHub();
           return true;
@@ -1566,11 +1842,13 @@
         startStation: (/** @type {string} */ id, /** @type {boolean} */ read) => startStation(id, read),
         startExam,
         toHub,
+        openMistakes: () => MISTAKES && openMistakes(),
         play: (/** @type {ExamSessionTask[]} */ tasks) => begin({ mode: 'station', station: tasks[0].station, tasks }),
       };
     }
     renderHub();
+    if (MISTAKES && KFMistakes.deepLink()) openMistakes();
   };
 
-  window.KFExam = { mount, validate, types: {} };
+  window.KFExam = { mount, validate, taskId, describe, types: {} };
 })();

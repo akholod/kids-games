@@ -1950,6 +1950,7 @@ window.LE_CONTENT = /** @type {ExamUnit} */ (
       hues,
       sampling,
       testHook: '__le',
+      practice: { strikes: 3 },
     };
   })()
 );

@@ -1245,6 +1245,7 @@ window.SP_CONTENT = /** @type {SPContent} */ (
       hues,
       sampling,
       testHook: '__sp',
+      practice: { strikes: 3 },
       grids,
       CARDINALS,
     };

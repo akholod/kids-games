@@ -1,0 +1,93 @@
+/* Keeper Fun Games — the «📋 My mistakes» screen (KFMistakes.render in shared/mistakes.js): a coach's ruled notebook of what to
+   practise. Standalone (only kf.css variables), shared by the KFExam units and math-exam. Fits 1280×650 without page scroll:
+   the list pages instead (mistakes.js perPage), every card is clamped to a fixed number of lines. */
+.kfm{--kfm-display:ui-rounded,'SF Pro Rounded','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif;--kfm-amber:#8a5a00;--kfm-amber-bg:#fff1d1;--kfm-pad:clamp(12px,2.6vw,24px);
+  display:flex;flex-direction:column;gap:10px;padding:14px var(--kfm-pad) 14px;
+  background:repeating-linear-gradient(180deg,transparent 0 31px,#cfe0f047 31px 32px),var(--paper)}
+/* While the screen is open the page's «← catalogue» row gives way to the screen's own back button (as while playing). */
+.game-shell:has(>.panel>.kfm:not([hidden])){padding-top:10px;padding-bottom:16px}
+.game-shell:has(>.panel>.kfm:not([hidden]))>.game-top{display:none}
+.kfm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* Head: back, title, view tabs (one row on wide screens, tabs below on phones) */
+.kfm-head{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
+.kfm-back{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:var(--green);font-size:1.3rem;font-weight:900;line-height:1;box-shadow:0 0 0 1px var(--line),0 3px 0 #dfe6d9;transition:background-color .16s ease,transform .16s ease}
+.kfm-back:before{content:"";position:absolute;inset:-2px;border-radius:inherit}
+.kfm-back:hover{background:#f1f8e6}
+.kfm-back:active{transform:scale(.96)}
+.kfm-title{flex:1 1 220px;min-width:0}
+.kfm-title .eyebrow{margin:0 0 2px;color:var(--pitch)}
+.kfm-title h1{margin:0;font-family:var(--kfm-display);font-size:clamp(1.4rem,3.4vw,1.85rem);line-height:1.1;letter-spacing:-.025em}
+.kfm-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:#e9efe0;box-shadow:inset 0 0 0 1px #dce4d4}
+.kfm-tab{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:900;font-size:.95rem;white-space:nowrap;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
+.kfm-tab:hover{color:var(--ink);background:#ffffff8c}
+.kfm-tab[aria-selected=true]{background:#fff;color:var(--green);box-shadow:0 1px 0 #0000000f,0 2px 8px #1230201a}
+@media(max-width:640px){
+  .kfm-tabs{flex:1 1 100%}
+  .kfm-tab{flex:1 1 0;padding:0 6px}
+}
+
+/* Second row: the day strip (by day) or the caption of a period; same height in both, so switching views does not jump */
+.kfm-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
+.kfm-bar{min-height:50px;display:flex;align-items:center;min-width:0}
+/* Room around the chips for the focus outline inside the scroll box */
+.kfm-days{display:flex;gap:8px;overflow-x:auto;padding:5px;margin:-5px;scroll-padding-inline:5px;scrollbar-width:thin}
+.kfm-day{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 14px;border:0;border-radius:100px;background:#fff;color:var(--ink);font-weight:800;font-size:.92rem;box-shadow:0 0 0 1px var(--line);transition:background-color .15s ease,color .15s ease}
+.kfm-day b{min-width:28px;height:28px;padding:0 7px;display:grid;place-items:center;border-radius:100px;background:var(--kfm-amber-bg);color:var(--kfm-amber);font-size:.85rem;font-variant-numeric:tabular-nums}
+.kfm-day:hover{background:#f1f8e6}
+.kfm-day[aria-selected=true]{background:var(--green);color:#fff;box-shadow:none}
+.kfm-day[aria-selected=true] b{background:var(--lime);color:var(--ink)}
+.kfm-cap{margin:0;font-family:var(--kfm-display);font-weight:900;font-size:1.08rem;line-height:1.3;text-wrap:balance}
+.kfm-cap span{font-family:system-ui,sans-serif;font-size:.92rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.kfm-cap.kfm-none{padding:10px 16px;border-radius:14px;background:#ebf7d7;font-size:1rem}
+
+/* The list: cards in two columns on wide screens */
+.kfm-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
+.kfm-list:empty{display:none}
+@media(min-width:760px){.kfm-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kfm-row{--hue:var(--pitch);display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-content:start;padding:10px 14px 10px 10px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #1230200f,0 2px 0 color-mix(in srgb,var(--hue) 24%,#e4eadf),0 8px 18px -12px #12302033}
+.kfm-row>*:not(.kfm-n){grid-column:2;min-width:0}
+/* card radius 18 − padding 10 = 8 */
+.kfm-n{grid-row:1/span 4;grid-column:1;width:44px;height:44px;display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;border-radius:8px;background:var(--kfm-amber-bg);color:var(--kfm-amber);font:900 1.35rem/1 var(--kfm-display);font-variant-numeric:tabular-nums}
+.kfm-n small{font-size:.62em;margin-left:1px}
+.kfm-top{display:flex;align-items:center;gap:8px;min-height:24px}
+.kfm-topic{display:inline-flex;align-items:center;gap:5px;min-width:0;min-height:24px;padding:2px 10px 2px 7px;border-radius:100px;background:color-mix(in srgb,var(--hue) 15%,#fff);color:var(--ink);font-size:.78rem;font-weight:900;line-height:1.1}
+.kfm-topic>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kfm-count{margin-left:auto;flex:none;font-size:.8rem;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+/* One column (phones): the counts move under a long topic instead of cutting it */
+@media(max-width:759px){.kfm-top{flex-wrap:wrap;column-gap:10px;row-gap:2px}}
+.kfm-q{margin:0;font-family:var(--kfm-display);font-weight:900;font-size:1.02rem;line-height:1.28;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
+.kfm-ctx{margin:0;color:var(--muted);font-size:.84rem;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kfm-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px}
+.kfm-a{display:inline-flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;padding:3px 10px;border-radius:8px;background:#ebf7d7;color:#24512f;font-weight:800;font-size:.88rem;line-height:1.25}
+.kfm-a b{color:#4f8a1c}
+.kfm-a>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kfm-extra{font-size:.78rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* Bottom row: a tip and the pager */
+.kfm-foot-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
+.kfm-tip{margin:0;color:var(--muted);font-weight:700;font-size:.9rem}
+.kfm-pager{display:flex;align-items:center;gap:8px;margin-left:auto}
+.kfm-pg{position:relative;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:#fff;color:var(--green);font-size:1.2rem;font-weight:900;box-shadow:0 0 0 1px var(--line),0 3px 0 #dfe6d9;transition:background-color .15s ease,transform .15s ease}
+.kfm-pg:before{content:"";position:absolute;inset:-2px;border-radius:inherit}
+.kfm-pg:hover:not(:disabled){background:#f1f8e6}
+.kfm-pg:active:not(:disabled){transform:scale(.96)}
+.kfm-pg:disabled{opacity:.4;box-shadow:0 0 0 1px var(--line)}
+.kfm-pnum{min-width:3.6em;text-align:center;font-weight:900;font-variant-numeric:tabular-nums}
+
+/* Nothing yet */
+.kfm-empty{display:grid;justify-items:center;gap:6px;padding:30px 18px 34px;border-radius:22px;background:#ffffffc7;box-shadow:0 0 0 1px var(--line);text-align:center}
+.kfm-empty-ico{font-size:2.6rem;line-height:1;transform:rotate(-6deg)}
+.kfm-empty h2{margin:4px 0 0;font-family:var(--kfm-display);font-size:1.4rem}
+.kfm-empty p{margin:0;max-width:42ch;color:var(--muted);font-weight:600;line-height:1.45}
+
+/* The cards come in one after another when the screen opens (not on every page or tab: that is instant) */
+@media(prefers-reduced-motion:no-preference){
+  .kfm-list.is-enter>.kfm-row{animation:kfm-in .32s cubic-bezier(.2,0,0,1) both;animation-delay:calc(var(--i,0) * 50ms)}
+}
+@keyframes kfm-in{from{opacity:0;transform:translateY(6px)}}
+
+/* Hub button that opens the screen (exam hubs: in the tally row) */
+.kfm-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 16px;border:0;border-radius:100px;background:var(--green);color:#fff;font-weight:900;font-size:.95rem;box-shadow:0 3px 0 #0b3021;transition:background-color .16s ease,transform .16s ease}
+.kfm-open:hover{background:#286c4b}
+.kfm-open:active{transform:scale(.96)}

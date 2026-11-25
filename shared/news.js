@@ -7,6 +7,20 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'exam-mistakes',
+    date: '2026-11-25',
+    sites: ['uk', 'es'],
+    icon: '📋',
+    uk: {
+      title: 'Мої помилки',
+      text: 'В іграх для підготовки до іспитів з’явилася кнопка «📋 Мої помилки». Там видно, які питання варто повторити. І нове правило на станціях: 3 помилки — і раунд закінчується без монет. Не поспішай, подумай!',
+    },
+    es: {
+      title: 'Mis fallos',
+      text: 'En los juegos para preparar los exámenes hay un botón nuevo: «📋 Mis fallos». Ahí ves qué preguntas te conviene repasar. Y una regla nueva en las estaciones: con 3 fallos la ronda termina sin monedas. ¡Sin prisa, piénsalo bien!',
+    },
+  },
+  {
     id: 'naturales-animales',
     date: '2026-11-19',
     sites: ['uk', 'es'],

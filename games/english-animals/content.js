@@ -79,6 +79,7 @@
     intro:
       'Prepara el examen de inglés del Unit 1 «Animals»: los animales, cómo son, It’s / They’re, Is it…? / Are they…?, It’s got…, la historia del bosque y escuchar en inglés.',
     testHook: '__ea',
+    practice: { strikes: 3 },
     hues: {
       animals: '#2f9e44',
       describe: '#e8590c',
