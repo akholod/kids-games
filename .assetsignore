@@ -1,5 +1,6 @@
 books/
 .pi/
+.codegraph/
 .git/
 node_modules/
 .omc/
