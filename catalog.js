@@ -32,6 +32,7 @@ const T = KF.i18n({
     'game.wip': 'Ще готуємо',
     'game.play': 'Грати →',
     'game.soon': '🔒 Скоро',
+    'game.review': ({ title, n }) => `${title} — Питань на повторення: ${n}`,
     'album.title': 'Альбом карток',
     'album.text': 'Відкривай пакунки й збирай футболістів.',
     'album.of': 'з {n}',
@@ -295,6 +296,7 @@ const T = KF.i18n({
     'game.wip': 'Lo estamos preparando',
     'game.play': 'Jugar →',
     'game.soon': '🔒 Pronto',
+    'game.review': ({ title, n }) => `${title} — Preguntas para repasar: ${n}`,
     'album.title': 'Álbum de cartas',
     'album.text': 'Abre sobres y colecciona futbolistas.',
     'album.of': 'de {n}',
@@ -600,13 +602,45 @@ function askDialog({ icon, title, text, primary, secondary }) {
               const record = state.games?.[g.slug];
               const ready = KF.isPlayable(g);
               const beta = g.status === 'beta' ? `<span class="beta-tag">${T('game.beta')}</span>` : '';
-              return `<${ready ? 'a href="games/' + g.slug + '/"' : 'div'} class="game-card ${ready ? 'ready' : 'soon'}"><span class="game-icon" aria-hidden="true">${g.emoji}</span><strong>${g.title}${beta}</strong><p>${g.desc}</p><span class="game-bottom"><span>${record ? T('game.record', { best: safeCount(record.best), max: safeCount(record.max), plays: safeCount(record.plays) }) : T(ready ? 'game.first' : 'game.wip')}</span><span class="${ready ? 'game-go' : 'soon-label'}">${T(ready ? 'game.play' : 'game.soon')}</span></span></${ready ? 'a' : 'div'}>`;
+              const review =
+                ready && g.reviewRound ? `<a class="game-review" href="games/${g.slug}/?fallos" data-slug="${g.slug}" hidden></a>` : '';
+              return `<div class="game-item"><${ready ? 'a href="games/' + g.slug + '/"' : 'div'} class="game-card ${ready ? 'ready' : 'soon'}"><span class="game-icon" aria-hidden="true">${g.emoji}</span><strong>${g.title}${beta}</strong><p>${g.desc}</p><span class="game-bottom"><span>${record ? T('game.record', { best: safeCount(record.best), max: safeCount(record.max), plays: safeCount(record.plays) }) : T(ready ? 'game.first' : 'game.wip')}</span><span class="${ready ? 'game-go' : 'soon-label'}">${T(ready ? 'game.play' : 'game.soon')}</span></span></${ready ? 'a' : 'div'}>${review}</div>`;
             })
             .join('')}</div></div>`;
         })
         .join(''),
     );
+    refreshReviewBadges();
   }
+  // «🔁 N» on the exam-unit cards: tasks to review (unfixed + due), from the mistake log alone. Updated in place.
+  function refreshReviewBadges() {
+    if (!window.KFMistakes) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const siteGames = KF.siteGames ? KF.siteGames() : KF.GAMES.filter((g) => KF.isListed(g));
+    for (const el of /** @type {NodeListOf<HTMLAnchorElement>} */ (document.querySelectorAll('#games-list .game-review'))) {
+      const g = siteGames.find((x) => x.slug === el.dataset.slug);
+      const n = g ? KFMistakes.reviewRows(KF.mistakes(g.slug), today).length : 0;
+      el.hidden = n === 0;
+      el.textContent = `🔁 ${n}`;
+      el.setAttribute('aria-label', T('game.review', { title: g?.title || '', n }));
+    }
+  }
+  let midnight = 0;
+  function armMidnight() {
+    clearTimeout(midnight);
+    midnight = setTimeout(
+      () => {
+        refreshReviewBadges();
+        armMidnight();
+      },
+      Math.max(1000, Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`) + 864e5 - Date.now() + 500),
+    );
+  }
+  addEventListener('pageshow', refreshReviewBadges);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') refreshReviewBadges();
+  });
+  armMidnight();
   function renderAwards() {
     const earned = KF.get().achievements || {};
     $('award-progress').textContent = `${KF.ACHIEVEMENTS.filter((a) => earned[a.id]).length} / ${KF.ACHIEVEMENTS.length}`;

@@ -126,6 +126,8 @@ interface KFGame {
   status: KFGameStatus;
   sites: KFLang[];
   es: { title: string; desc: string };
+  /** An exam unit (KFExam) with a review round: the catalog card shows the «🔁 N» badge that opens `games/<slug>/?fallos`. */
+  reviewRound?: boolean;
 }
 
 interface KFCategory {

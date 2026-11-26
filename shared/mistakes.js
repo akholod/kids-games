@@ -2,6 +2,8 @@
 //   KFMistakes.rows(log, { today, days })   → [{ key, w, s, r, n, days: [{ day, w, s, r }] }]  summed over the window, only keys with w > 0
 //   KFMistakes.byDay(log, { today, days })  → [{ day, rows }]  newest day first, only days with some w > 0
 // log = KF.mistakes(slug); today = UTC ISO day (YYYY-MM-DD); window = `days` days ending at today (today included).
+//   KFMistakes.reviewState(row, today) → { level 0–4, status 'unfixed' | 'fixed' | 'due' | 'learned', dueDay? }  spaced return 1 / 3 / 7 days
+//   KFMistakes.reviewRows(log, today)   → the 30-day rows that are unfixed or due: unfixed first, then due (oldest dueDay first)
 //   KFMistakes.render(root, { slug, today, log, describe, onBack, lang? })   the «📋 My mistakes» screen inside a game (shared/mistakes.css)
 //   KFMistakes.label()     text of the hub button that opens it;  KFMistakes.deepLink()  true when the page URL asks for it (?fallos)
 // Texts: own KF.i18n dictionary on KF.lang (made on first use, so nothing runs at load time).
@@ -10,6 +12,7 @@
 
 (() => {
   const DAY_MS = 86400000;
+  const DATA_DAYS = 30;
 
   /** ISO day `n` days before `day`. @param {string} day @param {number} n @returns {string} */
   const back = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) - n * DAY_MS).toISOString().slice(0, 10);
@@ -79,8 +82,51 @@
     return d.r > 0 && d.s === 0 && d.w === 0;
   };
 
+  // ---------- Spaced review (derived from the 30-day log, never stored) ----------
+  const RETURN_DAYS = [0, 1, 3, 7]; // days after the fix (level 1), the 1st and the 2nd clean return
+
+  /**
+   * Where a task stands in the spaced review. Walks its days oldest first: a wrong / helped answer resets to level 0; a day that ends
+   * clean (isFixed of that day) makes level 1 (anchor = that day), and from level 1–3 moves one level up when that day is on or after
+   * the due day (anchor + 1 / 3 / 7 days). Level 4 = learned. Clean answers before the due day neither advance nor postpone.
+   * @param {MistakeRow} row a row of rows(log, { today, days: 30 })
+   * @param {string} today UTC ISO day
+   * @returns {MistakeReviewState}
+   */
+  const reviewState = (row, today) => {
+    /** @type {number} */
+    let level = 0;
+    let dueDay = '';
+    for (const d of [...(row?.days || [])].reverse()) {
+      if (d.w + d.s + d.r === 0) continue;
+      if (d.w > 0 || d.s > 0) level = 0;
+      if (!isFixed({ days: [d] })) continue;
+      if (level === 0 || (level < 4 && d.day >= dueDay)) {
+        level += 1;
+        dueDay = level < 4 ? back(d.day, -RETURN_DAYS[level]) : '';
+      }
+    }
+    if (level === 0) return { level: 0, status: 'unfixed' };
+    if (level === 4) return { level: 4, status: 'learned' };
+    return { level: /** @type {1 | 2 | 3} */ (level), status: today >= dueDay ? 'due' : 'fixed', dueDay };
+  };
+
+  /** @param {MistakeLog | undefined} log @param {string} today @returns {MistakeRow[]} */
+  const reviewRows = (log, today) => {
+    /** @type {{ row: MistakeRow, due: string }[]} */
+    const unfixed = [];
+    /** @type {{ row: MistakeRow, due: string }[]} */
+    const due = [];
+    for (const row of rows(log, { today, days: DATA_DAYS })) {
+      const st = reviewState(row, today);
+      if (st.status === 'unfixed') unfixed.push({ row, due: '' });
+      else if (st.status === 'due') due.push({ row, due: st.dueDay || '' });
+    }
+    due.sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)); // stable: ties keep the ranking
+    return [...unfixed, ...due].map((x) => x.row);
+  };
+
   // ---------- Screen ----------
-  const DATA_DAYS = 30;
   const VIEWS = /** @type {const} */ (['day', '7', '30']);
 
   /** Ukrainian plural form of n: 1 / 2–4 / 5+. @param {number} n @param {string} one @param {string} few @param {string} many */
@@ -132,6 +178,8 @@
       page: 'Сторінка {page} з {pages}',
       fixed: '✓ Виправлено',
       fixedHelp: '✓ Виправлено: останній раз — правильно і без підказки.',
+      due: '🔁 Пора повторити',
+      dueHelp: 'Повтори ці питання, щоб краще запам’ятати.',
       reviewStart: (/** @type {any} */ v) => `🔁 Потренувати помилки (${v.n})`,
     },
     es: {
@@ -162,6 +210,8 @@
       page: 'Página {page} de {pages}',
       fixed: '✓ Corregido',
       fixedHelp: '✓ Corregido: la última vez, bien y sin ayuda.',
+      due: '🔁 Toca repasar',
+      dueHelp: 'Repasa estas preguntas para recordarlas mejor.',
       reviewStart: (/** @type {any} */ v) => `🔁 Repasar mis fallos (${v.n})`,
     },
   };
@@ -241,14 +291,12 @@
 
     // Review option (school units): which tasks are fixed, judged on the full 30 days, not on the selected tab.
     const review = opts.review;
-    const fixedKeys = new Set(
-      review
-        ? rows(log, { today, days: DATA_DAYS })
-            .filter(isFixed)
-            .map((r) => r.key)
-        : [],
-    );
-    const anyFixed = dayList.some((d) => d.rows.some((r) => fixedKeys.has(r.key)));
+    /** @type {Map<string, MistakeReviewState['status']>} */
+    const status = new Map(review ? rows(log, { today, days: DATA_DAYS }).map((r) => [r.key, reviewState(r, today).status]) : []);
+    const isDone = (/** @type {string} */ key) => status.get(key) === 'fixed' || status.get(key) === 'learned';
+    const isDue = (/** @type {string} */ key) => status.get(key) === 'due';
+    const anyFixed = dayList.some((d) => d.rows.some((r) => isDone(r.key)));
+    const anyDue = dayList.some((d) => d.rows.some((r) => isDue(r.key)));
 
     const state = { view: /** @type {'day' | '7' | '30'} */ ('day'), day: dayList[0]?.day || today, page: 0, enter: true };
 
@@ -300,7 +348,14 @@
             onclick: () => review.onStart(),
           })
         : null;
-    const foot = h('div', { class: 'kfm-foot-bar' }, h('p', { class: 'kfm-tip', text: anyFixed ? T('fixedHelp') : T('tip') }), pager, go);
+    const foot = h(
+      'div',
+      { class: 'kfm-foot-bar' },
+      (anyFixed || !anyDue) && h('p', { class: 'kfm-tip', text: anyFixed ? T('fixedHelp') : T('tip') }),
+      anyDue && h('p', { class: 'kfm-tip kfm-tip-due', text: T('dueHelp') }),
+      pager,
+      go,
+    );
     const panel = h('div', { class: 'kfm-panel', id: 'kfm-panel', role: 'tabpanel' }, bar, list);
     const empty = !dayList.length;
 
@@ -349,12 +404,14 @@
             .map((x) => `${dayName(x.day, today, true)}: ${x.w}`)
             .join(' · ') + (daysOff.length > 3 ? ' · …' : ''),
       ].filter(Boolean);
-      const fixed = fixedKeys.has(r.key);
+      const fixed = isDone(r.key);
+      const due = isDue(r.key);
       return h(
         'li',
         {
-          class: `kfm-row${fixed ? ' is-fixed' : ''}`,
+          class: `kfm-row${fixed ? ' is-fixed' : ''}${due ? ' is-due' : ''}`,
           'data-fixed': fixed ? 'true' : null,
+          'data-due': due ? 'true' : null,
           style: `--i:${i}${d.topic?.hue ? `;--hue:${d.topic.hue}` : ''}`,
         },
         h('span', { class: 'kfm-n', 'aria-hidden': 'true' }, String(r.w), h('small', { text: '×' })),
@@ -372,7 +429,7 @@
         ),
         h('p', { class: 'kfm-q', title: d.q, ...lang, text: d.q }),
         d.ctx && h('p', { class: 'kfm-ctx', title: d.ctx, ...lang, text: d.ctx }),
-        (d.a || extra.length > 0 || fixed) &&
+        (d.a || extra.length > 0 || fixed || due) &&
           h(
             'div',
             { class: 'kfm-foot' },
@@ -385,6 +442,7 @@
                 h('span', { ...lang, text: d.a }),
               ),
             fixed && h('span', { class: 'kfm-fixed', text: T('fixed') }),
+            due && h('span', { class: 'kfm-due', text: T('due') }),
             extra.length > 0 && h('span', { class: 'kfm-extra', text: extra.join(' · ') }),
           ),
       );
@@ -495,5 +553,5 @@
     if (opts.focus !== false) first?.focus();
   };
 
-  window.KFMistakes = { rows, byDay, isFixed, render, label, deepLink };
+  window.KFMistakes = { rows, byDay, isFixed, reviewState, reviewRows, render, label, deepLink };
 })();

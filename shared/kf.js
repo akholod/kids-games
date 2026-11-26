@@ -277,6 +277,7 @@
     },
     {
       slug: 'sociales-planeta',
+      reviewRound: true,
       title: 'El planeta donde vivimos',
       emoji: '🌍',
       category: 'sociales',
@@ -287,6 +288,7 @@
     },
     {
       slug: 'naturales-entorno',
+      reviewRound: true,
       title: 'Conozco mi entorno',
       emoji: '🌿',
       category: 'sociales',
@@ -300,6 +302,7 @@
     },
     {
       slug: 'lengua-mundo',
+      reviewRound: true,
       title: 'Lenguas por el mundo',
       emoji: '✈️',
       category: 'lengua',
@@ -313,6 +316,7 @@
     },
     {
       slug: 'lengua-poemas',
+      reviewRound: true,
       title: 'La liga de las palabras',
       emoji: '📝',
       category: 'lengua',
@@ -326,6 +330,7 @@
     },
     {
       slug: 'english-animals',
+      reviewRound: true,
       title: 'Animals',
       emoji: '🦜',
       category: 'english',
@@ -339,6 +344,7 @@
     },
     {
       slug: 'cultura-asturiana',
+      reviewRound: true,
       title: 'Cultura asturiana',
       emoji: '🐄',
       category: 'sociales',
@@ -352,6 +358,7 @@
     },
     {
       slug: 'sociales-clima',
+      reviewRound: true,
       title: 'La vuelta al mundo en globo',
       emoji: '🎈',
       category: 'sociales',
@@ -365,6 +372,7 @@
     },
     {
       slug: 'naturales-animales',
+      reviewRound: true,
       title: 'Сафарі-експедиція',
       emoji: '🦁',
       category: 'sociales',

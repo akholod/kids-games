@@ -7,6 +7,20 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'review-reminder',
+    date: '2026-11-26',
+    sites: ['uk', 'es'],
+    icon: '🔁',
+    uk: {
+      title: 'Питання повертаються',
+      text: 'Виправлене питання повернеться через 1, 3 і 7 днів — так його краще запам’ятаєш. Скільки питань чекає на повторення, показує значок 🔁 на картці гри.',
+    },
+    es: {
+      title: 'Las preguntas vuelven',
+      text: 'Una pregunta corregida vuelve después de 1, 3 y 7 días: así la recuerdas mejor. El icono 🔁 en la tarjeta del juego te dice cuántas preguntas esperan un repaso.',
+    },
+  },
+  {
     id: 'exam-review',
     date: '2026-11-26',
     sites: ['uk', 'es'],

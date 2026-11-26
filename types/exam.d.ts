@@ -438,8 +438,8 @@ interface KFExamAPI {
    *  pairs: «a – b; …»; label: none), then the own type's `renderers[type].describe(task, T)` merged over it (an own renderer of a generic
    *  type name skips the generic part). `T` = the mount's engine texts for tf; without it the Spanish defaults. Pure, never throws. */
   describe(task: ExamTask, renderers?: ExamRenderers, T?: KFT): ExamDescription;
-  /** The tasks of a review round from the mistake log `KF.mistakes(slug)` (pure; needs KFMistakes). Pool = the 30-day ranking minus fixed
-   *  tasks, resolved against the unit's current tasks (unknown keys dropped) and `eligible` (default: a generic label task needs a scene
+  /** The tasks of a review round from the mistake log `KF.mistakes(slug)` (pure; needs KFMistakes). Pool = KFMistakes.reviewRows (unfixed + due
+   *  tasks), resolved against the unit's current tasks (unknown keys dropped) and `eligible` (default: a generic label task needs a scene
    *  name and labels; mount also checks the drawn scene). count = the whole pool; tasks = its top 8 interleaved by station (the next task
    *  of the largest remaining station group other than the previous one; a tie goes to the group whose next task ranks higher). */
   reviewPlan(unit: ExamUnit, log: KFMistakeLog | undefined, today: string, eligible?: (task: ExamSessionTask) => boolean): { count: number; tasks: ExamSessionTask[] };

@@ -29,6 +29,14 @@ interface MistakeInfo {
   a?: string;
 }
 
+/** Spaced review of one task: level 0 unfixed, 1 fixed, 2–3 returns, 4 learned; `due` = a return is due (today >= dueDay). */
+interface MistakeReviewState {
+  level: 0 | 1 | 2 | 3 | 4;
+  status: 'unfixed' | 'fixed' | 'due' | 'learned';
+  /** UTC ISO day of the next return (levels 1–3 only). */
+  dueDay?: string;
+}
+
 interface KFMistakesRenderOptions {
   slug: string;
   /** UTC ISO day, as kf.js counts days: new Date().toISOString().slice(0, 10). */
@@ -41,7 +49,7 @@ interface KFMistakesRenderOptions {
   lang?: string;
   /** Focus the selected view tab after drawing (default true). */
   focus?: boolean;
-  /** School units: marks fixed tasks and shows the «🔁 Review» button (count = tasks the round would have; hidden at 0). */
+  /** School units: marks fixed / due tasks and shows the «🔁 Review» button (count = tasks the round would have; hidden at 0). */
   review?: { count: number; onStart(): void };
 }
 
@@ -56,6 +64,10 @@ interface KFMistakesAPI {
   rows(log: MistakeLog | undefined, win: MistakeWindow): MistakeRow[];
   /** Fixed = the last outcome of the task (newest day with a count) is a clean right answer; see KF.mistake stamps lr / lw. */
   isFixed(row: Pick<MistakeRow, 'days'>): boolean;
+  /** Spaced review state (return after 1 / 3 / 7 days), derived from a full 30-day row of `rows(log, { today, days: 30 })`. */
+  reviewState(row: MistakeRow, today: string): MistakeReviewState;
+  /** The 30-day rows to review: unfixed first (the rows ranking), then due, oldest dueDay first (ties keep the ranking). */
+  reviewRows(log: MistakeLog | undefined, today: string): MistakeRow[];
   /** The same rows per day, newest day first, only days with some mistake. */
   byDay(log: MistakeLog | undefined, win: MistakeWindow): { day: string; rows: MistakeRow[] }[];
 }

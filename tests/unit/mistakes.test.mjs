@@ -660,3 +660,81 @@ test('sync: two devices’ stamps merge with max, their counters are summed', as
   assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T].k, want);
   assert.deepEqual(M(B).u.days[T].k, want);
 });
+
+// ---------- sync × spaced review (.pi/plan-review-reminder.md §1: «sync recomputes from merged counters/stamps») ----------
+
+const mistakesJs = fs.readFileSync(fileURLToPath(new URL('../../shared/mistakes.js', import.meta.url)), 'utf8');
+const Mx = (() => {
+  const sb = { console, KF: { lang: 'uk', i18n: () => (key) => key } };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(mistakesJs, sb);
+  return sb.KFMistakes;
+})();
+/** reviewState of key 'k' in slug 'u' of a mistake log copy, today = T. */
+const level = (log) => {
+  const row = Mx.rows(log, { today: T, days: 30 }).find((r) => r.key === 'k');
+  const s = plain(Mx.reviewState(row, T));
+  return { level: s.level, status: s.status, dueDay: s.dueDay ?? null };
+};
+// A: fixed yesterday 10:00 → 11:00 (level 1, due today), clean return today 10:00 → level 2, due T + 3.
+const fixAndReturn = async (A) => {
+  A.now = -26 * H;
+  A.KF.mistake('u', 'k', 'w');
+  A.now = -25 * H;
+  A.KF.mistake('u', 'k', 'r');
+  await A.tick(2000);
+  A.now = -2 * H;
+  A.KF.mistake('u', 'k', 'r');
+  await A.tick(2000);
+};
+
+test('sync × review: a later wrong merged from another device resets the level to 0', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv, { now: -26 * H }); // A's clock only moves forward (a pull needs 3 s since the last one)
+  const B = loadDevice(srv, { now: -1 * H });
+  await login(A);
+  await login(B);
+  await fixAndReturn(A);
+  assert.deepEqual(level(A.KF.mistakes('u')), { level: 2, status: 'fixed', dueDay: day(3) });
+  B.now = -1 * H; // today 11:00, after A's clean return
+  B.KF.mistake('u', 'k', 'w');
+  await B.tick(2000); // 409 → merge → push
+  assert.deepEqual(level(B.KF.mistakes('u')), { level: 0, status: 'unfixed', dueDay: null });
+  await A.tick(5000);
+  A.fire('focus');
+  await settle();
+  assert.deepEqual(level(A.KF.mistakes('u')), { level: 0, status: 'unfixed', dueDay: null });
+});
+
+test('sync × review: a hint merged later the same day resets too', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv, { now: -26 * H }); // A's clock only moves forward (a pull needs 3 s since the last one)
+  const B = loadDevice(srv, { now: -1 * H });
+  await login(A);
+  await login(B);
+  await fixAndReturn(A);
+  B.now = -1 * H;
+  B.KF.mistake('u', 'k', 's');
+  await B.tick(2000);
+  assert.deepEqual(level(B.KF.mistakes('u')), { level: 0, status: 'unfixed', dueDay: null });
+});
+
+test('sync × review: repeated syncs on both devices do not advance the level', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv, { now: -26 * H }); // A's clock only moves forward (a pull needs 3 s since the last one)
+  const B = loadDevice(srv, { now: -1 * H });
+  await login(A);
+  await login(B);
+  await fixAndReturn(A);
+  const want = { level: 2, status: 'fixed', dueDay: day(3) };
+  for (let i = 0; i < 3; i++) {
+    A.fire('focus');
+    B.fire('focus');
+    await A.tick(5000);
+    await B.tick(5000);
+  }
+  assert.deepEqual(level(A.KF.mistakes('u')), want);
+  assert.deepEqual(level(B.KF.mistakes('u')), want);
+  assert.deepEqual(level(srv.progress.get(1).state.mistakes.u), want);
+});

@@ -316,7 +316,7 @@
   };
 
   /**
-   * The tasks of a review round from the mistake log (pure). Pool: the 30-day ranking of KFMistakes.rows minus fixed tasks, resolved
+   * The tasks of a review round from the mistake log (pure). Pool: KFMistakes.reviewRows (unfixed, then due tasks), resolved
    * against the unit's current tasks (unknown / edited keys are dropped) and `eligible` (default: reviewUsable). `count` = the whole
    * pool; `tasks` = its top 8, interleaved by station: always the next task of the largest remaining station group other than the
    * previous one (a tie goes to the group whose next task ranks higher), the same station twice only when no other group is left.
@@ -339,8 +339,7 @@
     }
     /** @type {ExamSessionTask[]} */
     const pool = [];
-    for (const row of KFMistakes.rows(log, { today, days: 30 })) {
-      if (KFMistakes.isFixed(row)) continue;
+    for (const row of KFMistakes.reviewRows(log, today)) {
       const task = byKey.get(row.key);
       if (task && ok(task)) pool.push(task);
     }

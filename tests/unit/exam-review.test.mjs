@@ -194,3 +194,48 @@ test('default eligible: a generic label task with no scene name or no labels is 
   assert.equal(p.count, 2);
   assert.deepEqual(keys(p), ['a/lab-ok', 'a/t1']);
 });
+
+// ---------- spaced return (.pi/plan-review-reminder.md §2): pool = KFMistakes.reviewRows (unfixed, then due by oldest dueDay) ----------
+
+const fixedOn = (w = 1) => c(w, 0, 1, { lw: 100, lr: 200 }); // wrong then clean that day → level 1, due the next day
+
+test('a task fixed yesterday is due today → back in the pool; fixed today (not due yet) stays out', () => {
+  const l = logOf({ [day(-1)]: { 'a/due': fixedOn() }, [TODAY]: { 'a/today': fixedOn(5) } });
+  const p = plan(unitOf({ a: ['due', 'today'] }), l, TODAY);
+  assert.equal(p.count, 1);
+  assert.deepEqual(keys(p), ['a/due']);
+});
+
+test('unfixed before due (even with a lower w), due by oldest due day, then cap 8; count = the whole pool', () => {
+  // due rows: fixed on day(-k) → due day(-k+1); d1 is the newest due and has the highest w
+  const days = {
+    [TODAY]: { 'a/u1': c(1), 'a/u2': c(2) },
+    [day(-1)]: { 'a/d1': fixedOn(9) },
+    [day(-2)]: { 'a/d2': fixedOn(8) },
+    [day(-3)]: { 'a/d3': fixedOn(7) },
+    [day(-4)]: { 'a/d4': fixedOn(6) },
+    [day(-5)]: { 'a/d5': fixedOn(5) },
+    [day(-6)]: { 'a/d6': fixedOn(4) },
+    [day(-7)]: { 'a/d7': fixedOn(3) },
+  };
+  const p = plan(unitOf({ a: ['u1', 'u2', 'd1', 'd2', 'd3', 'd4', 'd5', 'd6', 'd7'] }), logOf(days), TODAY);
+  assert.equal(p.count, 9);
+  assert.deepEqual(keys(p), ['a/u2', 'a/u1', 'a/d7', 'a/d6', 'a/d5', 'a/d4', 'a/d3', 'a/d2']);
+});
+
+test('interleave runs on the new order: one task per station → unfixed, oldest due, newer due (not by w)', () => {
+  const l = logOf({
+    [TODAY]: { 'a/u1': c(1) },
+    [day(-10)]: { 'b/old': fixedOn(2) },
+    [day(-2)]: { 'c/new': fixedOn(9) },
+  });
+  const p = plan(unitOf({ a: ['u1'], b: ['old'], c: ['new'] }), l, TODAY);
+  assert.deepEqual(keys(p), ['a/u1', 'b/old', 'c/new']);
+});
+
+test('a learned task (fixed + returns on day 1, 3, 7) is not in the pool', () => {
+  // fixed on day(-12) → return day(-11) (level 2, due day(-8)) → day(-8) (level 3, due day(-1)) → day(-1) → level 4
+  const R = c(0, 0, 1, { lr: 200 });
+  const l = logOf({ [day(-12)]: { 'a/l': fixedOn() }, [day(-11)]: { 'a/l': R }, [day(-8)]: { 'a/l': R }, [day(-1)]: { 'a/l': R } });
+  assert.deepEqual(plan(unitOf({ a: ['l'] }), l, TODAY), { count: 0, tasks: [] });
+});
