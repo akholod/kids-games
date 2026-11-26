@@ -160,6 +160,28 @@
     vocabClose: 'Закрити',
   };
 
+  // Texts of the review round (mistakes screen «🔁»): the school units' own pair, by site language, not overridable by unit.strings.
+  /** @type {ExamStrings} */
+  const REVIEW_UK = {
+    reviewLabel: '🔁 Повторення',
+    reviewRule: 'Без вилучень — тренуйся спокійно.',
+    reviewDone: 'Повторення завершено!',
+    reviewResult: ({ score, n, coins }) => `Правильно: ${score}/${n}. Монет: ${coins}.`,
+    reviewEmpty: 'Зараз немає питань для повторення.',
+    reviewMistakes: '📋 Мої помилки',
+    reviewHub: 'Станції',
+  };
+  /** @type {ExamStrings} */
+  const REVIEW_ES = {
+    reviewLabel: '🔁 Repaso',
+    reviewRule: 'Sin expulsiones: practica con calma.',
+    reviewDone: '¡Repaso terminado!',
+    reviewResult: ({ score, n, coins }) => `Aciertos: ${score}/${n}. Monedas: ${coins}.`,
+    reviewEmpty: 'Ahora no hay preguntas para repasar.',
+    reviewMistakes: '📋 Mis fallos',
+    reviewHub: 'Estaciones',
+  };
+
   /** @type {ExamLists} */
   const DEFAULT_LISTS = {
     praise: ['¡Muy bien!', '¡Golazo!', '¡Genial!', '¡Eso es!', '¡Perfecto!'],
@@ -282,6 +304,67 @@
       if (v) out[k] = v;
     }
     return out;
+  };
+
+  // ---------- Review round (mistakes screen) ----------
+  const REVIEW_MAX = 8;
+
+  /** Without the unit's drawings: a generic label task needs a scene name and labels. @param {ExamSessionTask} t */
+  const reviewUsable = (t) => {
+    const x = /** @type {any} */ (t);
+    return x.type !== 'label' || (typeof x.scene === 'string' && x.scene !== '' && Array.isArray(x.labels) && x.labels.length > 0);
+  };
+
+  /**
+   * The tasks of a review round from the mistake log (pure). Pool: the 30-day ranking of KFMistakes.rows minus fixed tasks, resolved
+   * against the unit's current tasks (unknown / edited keys are dropped) and `eligible` (default: reviewUsable). `count` = the whole
+   * pool; `tasks` = its top 8, interleaved by station: always the next task of the largest remaining station group other than the
+   * previous one (a tie goes to the group whose next task ranks higher), the same station twice only when no other group is left.
+   * @param {ExamUnit} unit
+   * @param {MistakeLog | undefined} log KF.mistakes(slug)
+   * @param {string} today UTC ISO day
+   * @param {(task: ExamSessionTask) => boolean} [eligible]
+   * @returns {{ count: number, tasks: ExamSessionTask[] }}
+   */
+  const reviewPlan = (unit, log, today, eligible) => {
+    if (!window.KFMistakes) return { count: 0, tasks: [] };
+    const ok = eligible || reviewUsable;
+    /** @type {Map<string, ExamSessionTask>} */
+    const byKey = new Map();
+    for (const s of unit?.stations || []) {
+      for (const t of s.tasks || []) {
+        const key = taskId(t, s.id);
+        if (!byKey.has(key)) byKey.set(key, /** @type {ExamSessionTask} */ ({ ...t, station: s.id }));
+      }
+    }
+    /** @type {ExamSessionTask[]} */
+    const pool = [];
+    for (const row of KFMistakes.rows(log, { today, days: 30 })) {
+      if (KFMistakes.isFixed(row)) continue;
+      const task = byKey.get(row.key);
+      if (task && ok(task)) pool.push(task);
+    }
+    /** @type {Map<string, { rank: number, task: ExamSessionTask }[]>} */
+    const groups = new Map();
+    pool.slice(0, REVIEW_MAX).forEach((task, rank) => {
+      const g = groups.get(task.station);
+      if (g) g.push({ rank, task });
+      else groups.set(task.station, [{ rank, task }]);
+    });
+    /** @type {ExamSessionTask[]} */
+    const tasks = [];
+    let prev = '';
+    for (;;) {
+      const left = [...groups.entries()].filter(([, g]) => g.length > 0);
+      if (!left.length) break;
+      const others = left.filter(([id]) => id !== prev);
+      const [id, g] = (others.length ? others : left).reduce((a, b) =>
+        b[1].length > a[1].length || (b[1].length === a[1].length && b[1][0].rank < a[1][0].rank) ? b : a,
+      );
+      tasks.push(/** @type {{ task: ExamSessionTask }} */ (g.shift()).task);
+      prev = id;
+    }
+    return { count: pool.length, tasks };
   };
 
   // ---------- Content check ----------
@@ -533,7 +616,7 @@
     const { $, h, shuffle, pick, reduced, shake } = KFG;
     const root = opts.root || $('exam-root');
     const dict = { ...DEFAULT_STRINGS, ...unit?.strings };
-    const T = KF.i18n({ uk: { ...UK_STRINGS, ...dict }, es: dict });
+    const T = KF.i18n({ uk: { ...UK_STRINGS, ...dict, ...REVIEW_UK }, es: { ...dict, ...REVIEW_ES } });
     document.documentElement.lang = unit?.lang || 'es';
     if (!unit || ('art' in opts && !opts.art)) {
       root.replaceChildren(h('p', { text: T('loadError') }));
@@ -812,7 +895,7 @@
     /** @type {HTMLDialogElement | null} */
     let vocabDlg = null;
     const openVocab = (/** @type {HTMLElement | null} */ returnTo = null) => {
-      const vocab = vocabOf(stationOf(session?.station));
+      const vocab = vocabOf(stationOf(session?.task?.station ?? session?.station));
       if (!vocab || vocabDlg) return;
       const opener = document.activeElement;
       const dlg = /** @type {HTMLDialogElement} */ (
@@ -844,9 +927,10 @@
       dlg.showModal();
       $('vocab-close').focus();
     };
-    // The «📖» button lives in the play head during a station round only (never in the exam), and only when the station has a glossary.
+    // The «📖» button lives in the play head during a station or review round (never in the exam), and only when the station of the
+    // current task has a glossary (in a review round it comes and goes per task).
     const syncVocabBtn = () => {
-      const vocab = session?.mode === 'station' ? vocabOf(stationOf(session.station)) : null;
+      const vocab = session && session.mode !== 'exam' ? vocabOf(stationOf(session.task?.station ?? session.station)) : null;
       if (!vocab) {
         vocabBtn?.remove();
         vocabBtn = null;
@@ -1265,7 +1349,7 @@
       );
       begin({ mode: 'exam', tasks });
     };
-    const begin = (/** @type {{ mode: 'station' | 'exam', station?: string, tasks: ExamSessionTask[] }} */ o) => {
+    const begin = (/** @type {{ mode: 'station' | 'exam' | 'review', station?: string, tasks: ExamSessionTask[] }} */ o) => {
       session = { ...o, index: 0, score: 0, results: [], cards: 0, byStation: {}, startCoins: KF.get().coins };
       syncVocabBtn();
       $('goals-n').textContent = '0';
@@ -1274,7 +1358,7 @@
       nextTask();
     };
     // Mistakes that end the round: the exam's red card, or the strikes of a practice station round (0 = none counted).
-    const limitOf = (/** @type {ExamSession | null} */ s) => (s?.mode === 'exam' ? RED : STRIKES);
+    const limitOf = (/** @type {ExamSession | null} */ s) => (s?.mode === 'exam' ? RED : s?.mode === 'station' ? STRIKES : 0);
     const drawCards = () => {
       const n = session?.cards || 0;
       const last = limitOf(session);
@@ -1287,10 +1371,21 @@
       session.task = task;
       session.answered = false;
       const n = session.tasks.length;
-      $('play-label').innerHTML =
-        session.mode === 'exam'
-          ? T('examLabel', { title: EXAM_TITLE, i: session.index + 1, n })
-          : T('roundLabel', { title: stationOf(session.station).title, i: session.index + 1, n });
+      if (session.mode === 'review') {
+        const st = stationOf(task.station);
+        $('play-label').replaceChildren(
+          h('span', { class: 'label-title', text: `${T('reviewLabel')} · ` }),
+          h('span', { class: 'label-station', style: `--hue:${hueOf(task.station)}`, text: `${st.icon} ${st.title}` }),
+          ' · ',
+          h('b', { text: `${session.index + 1}/${n}` }),
+        );
+      } else {
+        $('play-label').innerHTML =
+          session.mode === 'exam'
+            ? T('examLabel', { title: EXAM_TITLE, i: session.index + 1, n })
+            : T('roundLabel', { title: stationOf(session.station).title, i: session.index + 1, n });
+      }
+      syncVocabBtn();
       $('prompt').textContent = task.q;
       $('prompt').classList.toggle('long', task.q.length > 90);
       renderPassage(task.passage);
@@ -1330,8 +1425,17 @@
       // sendOff exam: no coin per answer, the correct ones are paid at the end of an exam finished without a red card.
       // practice station round: coins are held and paid at the end of a round without the last strike.
       const practice = session.mode === 'station' && STRIKES > 0;
-      if (STRIKES) KF.mistake(SLUG, taskId(task, task.station), correct ? (info.soft ? 's' : 'r') : 'w');
-      if (practice) KF.answer(SLUG, correct, { coin: 0 });
+      const review = session.mode === 'review';
+      const tid = taskId(task, task.station);
+      // review: ½ coin for the first success (r or s) of the task this UTC day; read the counters before logging this answer
+      let reviewCoin = 0;
+      if (review && correct) {
+        const c = KF.mistakes(SLUG).days[new Date().toISOString().slice(0, 10)]?.[tid];
+        reviewCoin = (c?.r || 0) + (c?.s || 0) === 0 ? 0.5 : 0;
+      }
+      if (STRIKES) KF.mistake(SLUG, tid, correct ? (info.soft ? 's' : 'r') : 'w');
+      if (review) KF.answer(SLUG, correct, { coin: reviewCoin });
+      else if (practice) KF.answer(SLUG, correct, { coin: 0 });
       else if (session.mode === 'exam' && SEND_OFF) KF.answer(SLUG, correct, { coin: 0 });
       else if (session.mode === 'station' && PRACTICE_COIN !== undefined) KF.answer(SLUG, correct, { coin: PRACTICE_COIN });
       else KF.answer(SLUG, correct);
@@ -1342,11 +1446,13 @@
           console.warn('KFExam: onAnswer failed', e);
         }
       }
-      const tp = data.topics[task.station] || { right: 0, total: 0 };
-      tp.total++;
-      if (correct) tp.right++;
-      data.topics[task.station] = tp;
-      saveData();
+      if (!review) {
+        const tp = data.topics[task.station] || { right: 0, total: 0 };
+        tp.total++;
+        if (correct) tp.right++;
+        data.topics[task.station] = tp;
+        saveData();
+      }
       drawDots();
       if (correct) {
         $('goals-n').textContent = String(session.score);
@@ -1407,6 +1513,7 @@
             : `${card ? '' : `${T('almost')} `}${info.answer ? T('answerIs', { a: info.answer }) : T('seeRight')}`,
         }),
         info.note && h('p', { text: info.note }),
+        review && !correct && h('p', { class: 'fb-rule', text: T('reviewRule') }),
         fixText && h('p', { class: 'fb-fix', text: T('fix', { text: fixText }) }),
         task.fact && h('p', { class: 'fb-fact', text: `💡 ${task.fact}` }),
       );
@@ -1492,18 +1599,39 @@
       if (!hit) return null;
       return { topic: { icon: hit.s.icon, title: hit.s.title, hue: hueOf(hit.s.id) }, ...describe(hit.t, types, T) };
     };
-    const openMistakes = () => {
+    // A generic label task without a drawn scene (or without its spots) would be a free one-option answer: not for a review round.
+    const reviewEligible = (/** @type {ExamSessionTask} */ task) => {
+      const t = /** @type {any} */ (task);
+      if (t.type !== 'label' || types.label !== KFExam.types.label) return true;
+      const sc = art?.scene?.(t.scene);
+      return !!sc && sc.spots.some((/** @type {{ id: string }} */ s) => t.labels.some((/** @type {{ id: string }} */ l) => l.id === s.id));
+    };
+    const openMistakes = (/** @type {string} */ note = '') => {
       ctrl = null;
       session = null;
       show('mistakes');
+      const today = new Date().toISOString().slice(0, 10);
+      const log = KF.mistakes(SLUG);
       KFMistakes.render($('mistakes'), {
         slug: SLUG,
-        today: new Date().toISOString().slice(0, 10),
-        log: KF.mistakes(SLUG),
+        today,
+        log,
         describe: mistakeInfo,
         lang: contentLang,
         onBack: () => closeMistakes(),
+        review: { count: reviewPlan(unit, log, today, reviewEligible).count, onStart: () => startReview() },
       });
+      if (note)
+        $('mistakes')
+          .querySelector('.kfm-head')
+          ?.after(h('p', { class: 'kfm-note', id: 'review-note', role: 'status', text: note }));
+    };
+    // «🔁 Review»: a fresh plan from the log at the click; nothing to play (it changed meanwhile) = the screen again, with a note.
+    const startReview = () => {
+      if (!MISTAKES) return;
+      const plan = reviewPlan(unit, KF.mistakes(SLUG), new Date().toISOString().slice(0, 10), reviewEligible);
+      if (!plan.tasks.length) return openMistakes(T('reviewEmpty'));
+      begin({ mode: 'review', tasks: plan.tasks });
     };
     const closeMistakes = () => {
       toHub();
@@ -1581,12 +1709,48 @@
       /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
     };
 
+    // Review round: no bonus, no records, no keys; the coins were paid per answer. Its own compact screen inside #finish.
+    const finishReview = () => {
+      if (session.finished) return;
+      session.finished = true;
+      const { score, tasks } = session;
+      const n = tasks.length;
+      KF.finishGame(SLUG, { score: Math.round((score / n) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
+      const coins = Math.round(Math.max(0, KF.get().coins - session.startCoins) * 10) / 10;
+      const el = $('finish');
+      el.dataset.review = '1';
+      el.replaceChildren(
+        h('p', { class: 'eyebrow', text: T('reviewLabel') }),
+        h('h1', { id: 'review-done', text: T('reviewDone') }),
+        h('div', { class: 'score-pill' }, `${score} / ${n}`, h('small', { text: T('scoreIcon') })),
+        // one tile per question: its station's icon, ✓ right or ↻ to practise again (the text above already says the score)
+        h(
+          'ol',
+          { class: 'review-strip', 'aria-hidden': 'true' },
+          tasks.map((t, i) =>
+            h('li', { class: session.results[i] ? 'ok' : 'again', style: `--i:${i}`, text: stationOf(t.station)?.icon || '•' }),
+          ),
+        ),
+        h('p', { class: 'msg', id: 'review-result', text: T('reviewResult', { score, n, coins }) }),
+        h(
+          'div',
+          { class: 'actions' },
+          h('button', { class: 'btn btn-dark', type: 'button', id: 'review-mistakes', onclick: () => openMistakes() }, T('reviewMistakes')),
+          h('button', { class: 'btn btn-light', type: 'button', id: 'review-hub', onclick: toHub }, T('reviewHub')),
+        ),
+      );
+      show('finish');
+      /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
+    };
+
     const finish = () => {
       ctrl = null;
       const { score, tasks, mode } = session;
       const max = tasks.length;
       const el = $('finish');
       delete el.dataset.sendoff;
+      delete el.dataset.review;
+      if (mode === 'review') return finishReview();
       if (session.sentOff) return mode === 'station' ? finishStationOff() : finishSentOff();
       // The perfect-round bonus is paid until the station (or the exam) is done perfectly once.
       const old = mode === 'station' ? data.st[session.station] : null;
@@ -1843,6 +2007,7 @@
         startExam,
         toHub,
         openMistakes: () => MISTAKES && openMistakes(),
+        startReview: () => startReview(),
         play: (/** @type {ExamSessionTask[]} */ tasks) => begin({ mode: 'station', station: tasks[0].station, tasks }),
       };
     }
@@ -1850,5 +2015,5 @@
     if (MISTAKES && KFMistakes.deepLink()) openMistakes();
   };
 
-  window.KFExam = { mount, validate, taskId, describe, types: {} };
+  window.KFExam = { mount, validate, taskId, describe, reviewPlan, types: {} };
 })();

@@ -183,3 +183,79 @@ test('rows and byDay do not change the log they read', () => {
   byDay(l, { today: TODAY, days: 7 });
   assert.equal(JSON.stringify(l), before);
 });
+
+// ---------- rows() stamps and isFixed (.pi/plan-exam-review.md §1–§2) ----------
+// Counters written { w, s, r } as in the plan; stamps lr / lw = seconds since UTC midnight.
+
+const st = (w, s, r, stamps = {}) => ({ r, s, w, ...stamps });
+const YDAY = '2026-11-24';
+// The row of key 'a/1' over 30 days: an older wrong (so the key is a row at all) + `latest` today.
+const rowWith = (latest, older = st(1, 0, 0)) =>
+  rows(log({ [TODAY]: { 'a/1': latest }, '2026-11-20': { 'a/1': older } }), { today: TODAY, days: 30 })[0];
+const fixed = (row) => (need(), M.isFixed(row));
+
+test('rows: row.days carry lr / lw when present, nothing extra when absent', () => {
+  const l = log({ [TODAY]: { 'a/1': st(1, 0, 1, { lr: 200, lw: 100 }) }, [YDAY]: { 'a/1': st(1, 0, 0) } });
+  assert.deepEqual(rows(l, { today: TODAY, days: 7 })[0].days, [
+    { day: TODAY, w: 1, s: 0, r: 1, lr: 200, lw: 100 },
+    { day: YDAY, w: 1, s: 0, r: 0 },
+  ]);
+});
+
+test('isFixed without stamps (old data): only a latest day of clean rights fixes', () => {
+  assert.equal(fixed(rowWith(st(0, 0, 1))), true, '{w0,s0,r1}');
+  assert.equal(fixed(rowWith(st(0, 1, 0))), false, '{w0,s1,r0}: a hint does not fix');
+  assert.equal(fixed(rowWith(st(0, 1, 1))), false, '{w0,s1,r1}: order unknown');
+  assert.equal(fixed(rowWith(st(1, 0, 20))), false, '{w1,s0,r20}: order unknown');
+  assert.equal(fixed(rowWith(st(1, 0, 0))), false, '{w1}');
+});
+
+test('isFixed with stamps: the last answer decides — a same-day fix counts, a later wrong or hint reopens', () => {
+  assert.equal(fixed(rowWith(st(1, 0, 1, { lw: 100, lr: 200 }))), true, 'wrong then right today');
+  assert.equal(fixed(rowWith(st(1, 0, 1, { lw: 300, lr: 200 }))), false, 'right then wrong');
+  assert.equal(fixed(rowWith(st(0, 1, 1, { lw: 300, lr: 200 }))), false, 'right then a hint');
+  assert.equal(fixed(rowWith(st(0, 1, 1, { lw: 300, lr: 400 }))), true, 'hint then clean right');
+  assert.equal(fixed(rowWith(st(1, 0, 1, { lw: 200, lr: 200 }))), false, 'same second: lr > lw is required');
+});
+
+test('isFixed with one stamp: only lr (no w / s that day) → fixed; only lw → not fixed', () => {
+  assert.equal(fixed(rowWith(st(0, 0, 2, { lr: 100 }))), true);
+  assert.equal(fixed(rowWith(st(1, 0, 0, { lw: 100 }))), false);
+  assert.equal(fixed(rowWith(st(0, 1, 0, { lw: 100 }))), false);
+  // lr only but w / s that day without lw (a wrong logged before the stamps existed): order unknown → not fixed (fixer decision)
+  assert.equal(fixed(rowWith(st(1, 0, 1, { lr: 100 }))), false);
+  assert.equal(fixed(rowWith(st(0, 1, 1, { lr: 100 }))), false);
+});
+
+test('isFixed judges the newest non-empty day: an older fix is reopened by a newer wrong; an all-zero newer day is ignored', () => {
+  const reopened = rows(log({ [TODAY]: { 'a/1': st(1, 0, 0, { lw: 10 }) }, [YDAY]: { 'a/1': st(1, 0, 1, { lw: 10, lr: 20 }) } }), {
+    today: TODAY,
+    days: 30,
+  })[0];
+  assert.equal(fixed(reopened), false);
+  const zeroToday = rows(log({ [TODAY]: { 'a/1': st(0, 0, 0) }, [YDAY]: { 'a/1': st(1, 0, 1, { lw: 10, lr: 20 }) } }), {
+    today: TODAY,
+    days: 30,
+  })[0];
+  assert.equal(fixed(zeroToday), true);
+  // A hand-made row whose first day is all zero: still the next day decides.
+  assert.equal(
+    fixed({
+      days: [
+        { day: TODAY, w: 0, s: 0, r: 0 },
+        { day: YDAY, w: 0, s: 0, r: 1 },
+      ],
+    }),
+    true,
+  );
+  assert.equal(
+    fixed({
+      days: [
+        { day: TODAY, w: 0, s: 0, r: 0 },
+        { day: YDAY, w: 1, s: 0, r: 0 },
+      ],
+    }),
+    false,
+  );
+  assert.equal(fixed({ days: [] }), false);
+});

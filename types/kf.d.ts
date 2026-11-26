@@ -23,6 +23,10 @@ interface KFMistakeCounts {
   r: number;
   s: number;
   w: number;
+  /** Seconds since that UTC midnight (0–86399) of the last clean right answer (r). */
+  lr?: number;
+  /** The same for the last not clean answer (w or s). */
+  lw?: number;
 }
 
 /** One example of a wrong answer: the question, the right answer and an optional short code. */

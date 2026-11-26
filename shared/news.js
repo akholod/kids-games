@@ -7,6 +7,20 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'exam-review',
+    date: '2026-11-26',
+    sites: ['uk', 'es'],
+    icon: '🔁',
+    uk: {
+      title: 'Потренуй свої помилки',
+      text: 'На екрані «📋 Мої помилки» з’явилася кнопка «🔁 Потренувати помилки». Вона збирає раунд із питань, які були важкими. Відповіси правильно без підказки — і з’явиться позначка ✓ Виправлено!',
+    },
+    es: {
+      title: 'Repasa tus fallos',
+      text: 'En la pantalla «📋 Mis fallos» hay un botón nuevo: «🔁 Repasar mis fallos». Te prepara una ronda con las preguntas que fallaste. Acierta sin ayuda y verás la marca ✓ Corregido.',
+    },
+  },
+  {
     id: 'exam-mistakes',
     date: '2026-11-25',
     sites: ['uk', 'es'],

@@ -121,7 +121,12 @@ const withStored = (mistakes, extra = {}) => {
 const M = (dev) => plain(dev.KF.get().mistakes);
 const stored = (dev) => JSON.parse(dev.localStorage.getItem(KEY));
 const exJSON = (q, a, c) => JSON.stringify(c === undefined ? { q, a } : { q, a, code: c });
-const entry = (r, s, w) => ({ r, s, w });
+// A day entry: counters + the answer-order stamps of .pi/plan-exam-review.md §1 (seconds since UTC midnight).
+const entry = (r, s, w, stamps = {}) => ({ r, s, w, ...stamps });
+const NOON = 43200; // NOW is 12:00:00 UTC
+const R = { lr: NOON };
+const W = { lw: NOON };
+const RW = { lr: NOON, lw: NOON };
 
 // ---------- KF.mistake: counting ----------
 
@@ -129,22 +134,22 @@ test('fresh state has an empty mistake log; r / s / w count separately in today�
   const d = loadDevice();
   assert.deepEqual(M(d), {});
   d.KF.mistake('unit', 'st/abc', 'r');
-  assert.deepEqual(M(d), { unit: { days: { [T]: { 'st/abc': entry(1, 0, 0) } }, ex: {} } });
+  assert.deepEqual(M(d), { unit: { days: { [T]: { 'st/abc': entry(1, 0, 0, R) } }, ex: {} } });
   d.KF.mistake('unit', 'st/abc', 'r');
   d.KF.mistake('unit', 'st/abc', 's');
   d.KF.mistake('unit', 'st/abc', 'w');
   d.KF.mistake('unit', 'st/abc', 'w');
   d.KF.mistake('unit', 'st/abc', 'w');
   d.KF.mistake('unit', 'st/x', 's');
-  assert.deepEqual(M(d).unit.days, { [T]: { 'st/abc': entry(2, 1, 3), 'st/x': entry(0, 1, 0) } });
-  assert.deepEqual(plain(d.KF.mistakes('unit').days), { [T]: { 'st/abc': entry(2, 1, 3), 'st/x': entry(0, 1, 0) } });
+  assert.deepEqual(M(d).unit.days, { [T]: { 'st/abc': entry(2, 1, 3, RW), 'st/x': entry(0, 1, 0, W) } });
+  assert.deepEqual(plain(d.KF.mistakes('unit').days), { [T]: { 'st/abc': entry(2, 1, 3, RW), 'st/x': entry(0, 1, 0, W) } });
 });
 
 test('a mistake is saved (localStorage + change event) and touches no coins, stats or achievements', () => {
   const d = loadDevice();
   d.KF.mistake('unit', 'k', 'w');
   assert.equal(d.changes, 1);
-  assert.deepEqual(stored(d).mistakes.unit.days[T].k, entry(0, 0, 1));
+  assert.deepEqual(stored(d).mistakes.unit.days[T].k, entry(0, 0, 1, W));
   const st = d.KF.get();
   assert.equal(st.coins, 0);
   assert.deepEqual(plain(st.stats), {
@@ -167,7 +172,7 @@ test('the day is the UTC day: just before and after midnight UTC go to different
   d.KF.mistake('unit', 'k', 'w');
   d.now += 1; // 2026-11-26T00:00:00.000Z
   d.KF.mistake('unit', 'k', 'w');
-  assert.deepEqual(M(d).unit.days, { [T]: { k: entry(0, 0, 1) }, [day(1)]: { k: entry(0, 0, 1) } });
+  assert.deepEqual(M(d).unit.days, { [T]: { k: entry(0, 0, 1, { lw: 86399 }) }, [day(1)]: { k: entry(0, 0, 1, { lw: 0 }) } });
 });
 
 test('a missing or non-number counter counts as 0; a stored negative counter is not clamped', () => {
@@ -180,7 +185,7 @@ test('a missing or non-number counter counts as 0; a stored negative counter is 
   d.KF.mistake('unit', 'k', 'r');
   d.KF.mistake('unit', 'k', 's');
   d.KF.mistake('unit', 'k', 'w');
-  assert.deepEqual(M(d).unit.days[T].k, entry(1, 1, -2));
+  assert.deepEqual(M(d).unit.days[T].k, entry(1, 1, -2, RW));
 });
 
 test('bad slug, key or outcome: ignored — no throw, no save, no state change', () => {
@@ -222,7 +227,7 @@ test('slug and key of exactly 64 chars are accepted (the limit is ≤ 64)', () =
   const s64 = 's'.repeat(64);
   const k64 = 'k'.repeat(64);
   d.KF.mistake(s64, k64, 'w');
-  assert.deepEqual(M(d)[s64].days[T][k64], entry(0, 0, 1));
+  assert.deepEqual(M(d)[s64].days[T][k64], entry(0, 0, 1, W));
 });
 
 // ---------- examples ----------
@@ -261,7 +266,7 @@ test('a later wrong answer replaces the example; a bad example keeps the old one
   assert.equal(d.KF.get().mistakes.m.ex.k, exJSON('new', '2'));
   d.KF.mistake('m', 'k', 'w', { q: '', a: '3' });
   assert.equal(d.KF.get().mistakes.m.ex.k, exJSON('new', '2'));
-  assert.deepEqual(M(d).m.days[T].k, entry(0, 0, 3));
+  assert.deepEqual(M(d).m.days[T].k, entry(0, 0, 3, W));
 });
 
 test('a bad example is ignored, the wrong answer is still counted', () => {
@@ -281,7 +286,7 @@ test('a bad example is ignored, the wrong answer is still counted', () => {
   for (const ex of bad) {
     const d = loadDevice();
     assert.doesNotThrow(() => d.KF.mistake('m', 'k', 'w', ex));
-    assert.deepEqual(M(d).m, { days: { [T]: { k: entry(0, 0, 1) } }, ex: {} }, JSON.stringify(ex));
+    assert.deepEqual(M(d).m, { days: { [T]: { k: entry(0, 0, 1, W) } }, ex: {} }, JSON.stringify(ex));
   }
 });
 
@@ -321,8 +326,8 @@ test('KF.mistakes: unknown slug → empty; the result is a deep copy', () => {
   got.days['2026-01-01'] = {};
   got.ex.k.q = 'changed';
   got.ex.z = { q: 'z', a: 'z' };
-  assert.deepEqual(plain(d.KF.mistakes('m')), { days: { [T]: { k: entry(0, 0, 1) } }, ex: { k: { q: 'Q', a: 'A' } } });
-  assert.deepEqual(M(d).m, { days: { [T]: { k: entry(0, 0, 1) } }, ex: { k: exJSON('Q', 'A') } });
+  assert.deepEqual(plain(d.KF.mistakes('m')), { days: { [T]: { k: entry(0, 0, 1, W) } }, ex: { k: { q: 'Q', a: 'A' } } });
+  assert.deepEqual(M(d).m, { days: { [T]: { k: entry(0, 0, 1, W) } }, ex: { k: exJSON('Q', 'A') } });
 });
 
 // ---------- 30-day window and pruning on load ----------
@@ -354,7 +359,7 @@ test('on write: a day leaves the window when it becomes today−30', () => {
   d.KF.mistake('u', 'k', 'w', { q: 'Q', a: 'A' });
   d.now += 29 * DAY_MS;
   d.KF.mistake('other', 'k', 'r');
-  assert.deepEqual(M(d).u, { days: { [T]: { k: entry(0, 0, 1) } }, ex: { k: exJSON('Q', 'A') } }, 'today−29 kept');
+  assert.deepEqual(M(d).u, { days: { [T]: { k: entry(0, 0, 1, W) } }, ex: { k: exJSON('Q', 'A') } }, 'today−29 kept');
   d.now += DAY_MS;
   d.KF.mistake('other', 'k', 'r');
   assert.equal(M(d).u, undefined, 'today−30 dropped, the empty slug with it');
@@ -395,7 +400,7 @@ test('an old stored progress without a mistake log loads with an empty one and r
   const d = withStored(undefined);
   assert.deepEqual(M(d), {});
   d.KF.mistake('u', 'k', 's');
-  assert.deepEqual(M(d), { u: { days: { [T]: { k: entry(0, 1, 0) } }, ex: {} } });
+  assert.deepEqual(M(d), { u: { days: { [T]: { k: entry(0, 1, 0, W) } }, ex: {} } });
 });
 
 // ---------- byte budget ----------
@@ -410,7 +415,7 @@ const model = (log, keep) => {
   for (const [d, slug, key] of log) {
     if (!keep.has(d)) continue;
     out[slug] ||= { days: {}, ex: {} };
-    (out[slug].days[d] ||= {})[key] = entry(0, 0, 1);
+    (out[slug].days[d] ||= {})[key] = entry(0, 0, 1, W);
     out[slug].ex[key] = BIG_EX_JSON;
   }
   return out;
@@ -485,18 +490,18 @@ test('sync: two devices increment the same counter concurrently → the server h
   B.KF.mistake('u', 'st/k', 's');
   await B.tick(2000); // 409 → merge → push
   assert.equal(srv.puts.filter((p) => p.baseRev === 0).length, 2, 'B pushed on the old rev: a conflict');
-  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T]['st/k'], entry(1, 1, 5));
-  assert.deepEqual(M(B).u.days[T]['st/k'], entry(1, 1, 5));
+  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T]['st/k'], entry(1, 1, 5, RW));
+  assert.deepEqual(M(B).u.days[T]['st/k'], entry(1, 1, 5, RW));
   await A.tick(5000);
   A.fire('focus');
   await settle();
-  assert.deepEqual(M(A).u.days[T]['st/k'], entry(1, 1, 5));
+  assert.deepEqual(M(A).u.days[T]['st/k'], entry(1, 1, 5, RW));
   // more syncing does not count twice
   A.fire('focus');
   B.fire('focus');
   await A.tick(5000);
   await B.tick(5000);
-  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T]['st/k'], entry(1, 1, 5));
+  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T]['st/k'], entry(1, 1, 5, RW));
 });
 
 test('sync: disjoint mistakes of two devices (other slugs, other keys) all merge, examples included', async () => {
@@ -511,8 +516,8 @@ test('sync: disjoint mistakes of two devices (other slugs, other keys) all merge
   B.KF.mistake('v', 'k3', 'w', { q: 'QB', a: 'AB' });
   await B.tick(2000);
   assert.deepEqual(srv.progress.get(1).state.mistakes, {
-    u: { days: { [T]: { k1: entry(0, 0, 1), k2: entry(0, 1, 0) } }, ex: { k1: exJSON('QA', 'AA') } },
-    v: { days: { [T]: { k3: entry(0, 0, 1) } }, ex: { k3: exJSON('QB', 'AB') } },
+    u: { days: { [T]: { k1: entry(0, 0, 1, W), k2: entry(0, 1, 0, W) } }, ex: { k1: exJSON('QA', 'AA') } },
+    v: { days: { [T]: { k3: entry(0, 0, 1, W) } }, ex: { k3: exJSON('QB', 'AB') } },
   });
 });
 
@@ -558,18 +563,18 @@ test('sync: a day one device pruned and the other changed comes back in the merg
   await B.tick(5000); // focus pulls only 3 s after the last pull
   B.fire('focus');
   await settle();
-  assert.deepEqual(M(B).u.days, { [T]: { k: entry(0, 0, 1) } }, 'B has day T in its base');
+  assert.deepEqual(M(B).u.days, { [T]: { k: entry(0, 0, 1, W) } }, 'B has day T in its base');
   // A (clock still on T) changes day T again and pushes; B's clock is 30 days later: day T is out for B.
   A.KF.mistake('u', 'k', 'w');
   await A.tick(2000);
-  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T].k, entry(0, 0, 2));
+  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T].k, entry(0, 0, 2, { lw: NOON + 2 })); // A's clock moved 2 s
   B.now += 30 * DAY_MS;
   B.KF.mistake('u', 'k2', 'r');
   assert.deepEqual(Object.keys(M(B).u.days), [day(30)], 'B pruned day T on write');
   await B.tick(2000); // 409: server still has a changed day T → merge brings it back → absorb prunes it
   const server = srv.progress.get(1).state.mistakes;
-  assert.deepEqual(server.u, { days: { [day(30)]: { k2: entry(1, 0, 0) } }, ex: {} });
-  assert.deepEqual(M(B).u, { days: { [day(30)]: { k2: entry(1, 0, 0) } }, ex: {} });
+  assert.deepEqual(server.u, { days: { [day(30)]: { k2: entry(1, 0, 0, { lr: NOON + 5 }) } }, ex: {} });
+  assert.deepEqual(M(B).u, { days: { [day(30)]: { k2: entry(1, 0, 0, { lr: NOON + 5 }) } }, ex: {} });
 });
 
 test('sync: the real PUT body (populated progress, full mistake log, 100 queued results) is under 256 KB', async () => {
@@ -600,4 +605,58 @@ test('sync: the real PUT body (populated progress, full mistake log, 100 queued 
   assert.ok(body, 'a PUT was sent');
   assert.equal(JSON.parse(body).results.length, 100);
   assert.ok(Buffer.byteLength(body, 'utf8') < PUT_LIMIT, `${Buffer.byteLength(body, 'utf8')} bytes`);
+});
+
+// ---------- answer order: lr / lw stamps (.pi/plan-exam-review.md §1) ----------
+
+const H = 3600e3;
+
+test('KF.mistake stamps seconds since UTC midnight: r → lr, w and s → lw; a later answer moves its stamp', () => {
+  const d = loadDevice(undefined, { now: -2 * H }); // 10:00:00 UTC
+  d.KF.mistake('u', 'k', 'w');
+  assert.deepEqual(M(d).u.days[T].k, entry(0, 0, 1, { lw: 36000 }));
+  d.now += 5900; // 10:00:05.9 → whole seconds, floored
+  d.KF.mistake('u', 'k', 'r');
+  assert.deepEqual(M(d).u.days[T].k, entry(1, 0, 1, { lw: 36000, lr: 36005 }));
+  d.now = -1 * H; // 11:00:00
+  d.KF.mistake('u', 'k', 's');
+  assert.deepEqual(M(d).u.days[T].k, entry(1, 1, 1, { lw: 39600, lr: 36005 }));
+  assert.deepEqual(plain(d.KF.mistakes('u').days[T].k), entry(1, 1, 1, { lw: 39600, lr: 36005 }), 'display copy too');
+});
+
+test('KF.mistake keeps the max stamp: a stored later stamp (from another device) is not lowered', () => {
+  const d = loadDevice(undefined, { now: -1 * H }); // 11:00:00
+  d.KF.mistake('u', 'k', 'w');
+  d.KF.mistake('u', 'k', 'r');
+  const e = d.KF.get().mistakes.u.days[T].k;
+  e.lw = 50000;
+  e.lr = 60000;
+  d.KF.mistake('u', 'k', 'w');
+  d.KF.mistake('u', 'k', 'r');
+  assert.deepEqual(M(d).u.days[T].k, entry(2, 0, 2, { lw: 50000, lr: 60000 }));
+});
+
+test('stamps survive a reload and are passed through KF.mistakes', () => {
+  const d = withStored({ u: { days: { [T]: { k: { r: 1, s: 0, w: 1, lr: 500, lw: 100 } } }, ex: {} } });
+  assert.deepEqual(M(d).u.days[T].k, entry(1, 0, 1, { lr: 500, lw: 100 }));
+  assert.deepEqual(plain(d.KF.mistakes('u').days[T].k), entry(1, 0, 1, { lr: 500, lw: 100 }));
+});
+
+test('sync: two devices’ stamps merge with max, their counters are summed', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv, { now: -2 * H }); // 10:00
+  const B = loadDevice(srv, { now: -2 * H });
+  await login(A);
+  await login(B);
+  A.KF.mistake('u', 'k', 'w'); // lw 36000
+  A.now = -1 * H;
+  A.KF.mistake('u', 'k', 'r'); // lr 39600
+  await A.tick(2000);
+  B.now = -90 * 60e3; // 10:30
+  B.KF.mistake('u', 'k', 'w'); // lw 37800 > A's
+  B.KF.mistake('u', 'k', 'r'); // lr 37800 < A's
+  await B.tick(2000); // 409 → merge → push
+  const want = entry(2, 0, 2, { lw: 37800, lr: 39600 });
+  assert.deepEqual(srv.progress.get(1).state.mistakes.u.days[T].k, want);
+  assert.deepEqual(M(B).u.days[T].k, want);
 });

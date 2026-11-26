@@ -889,7 +889,8 @@
 
   const isMaxPath = (p) =>
     (p[0] === 'stats' && p.length === 2 && p[1] === 'bestStreak') ||
-    (p[0] === 'games' && p.length === 3 && ['best', 'max', 'lastPlayed'].includes(p[2]));
+    (p[0] === 'games' && p.length === 3 && ['best', 'max', 'lastPlayed'].includes(p[2])) ||
+    (p[0] === 'mistakes' && p.length === 6 && p[2] === 'days' && (p[5] === 'lr' || p[5] === 'lw'));
 
   // Three-way merge of two states that diverged from `base` (see BACKEND.md).
   const mergeVal = (b, l, s, path) => {
@@ -1563,6 +1564,11 @@
       const e = g.days[day][key];
       for (const o of ['r', 's', 'w']) if (!Number.isFinite(e[o])) e[o] = 0;
       e[outcome] += 1;
+      // order inside the day: seconds since UTC midnight of the last clean right (lr) / not clean (lw) answer
+      const now = new Date();
+      const sec = Math.min(86399, Math.floor((now.getTime() % 864e5) / 1000));
+      const stamp = outcome === 'r' ? 'lr' : 'lw';
+      e[stamp] = Math.max(Number.isFinite(e[stamp]) ? e[stamp] : 0, sec);
       const text = (s) => typeof s === 'string' && s !== '';
       if (outcome === 'w' && plain(example) && text(example.q) && text(example.a)) {
         const x = { q: example.q.slice(0, 120), a: example.a.slice(0, 60) };
@@ -1573,7 +1579,7 @@
       save();
     },
 
-    // A display copy of a game's mistake log: { days: { day: { key: { r, s, w } } }, ex: { key: { q, a, code? } } }.
+    // A display copy of a game's mistake log: { days: { day: { key: { r, s, w, lr?, lw? } } }, ex: { key: { q, a, code? } } }.
     mistakes(slug) {
       const out = { days: {}, ex: {} };
       const g = typeof slug === 'string' && Object.hasOwn(state.mistakes || {}, slug) ? state.mistakes[slug] : null;
@@ -1582,7 +1588,13 @@
       for (const [d, es] of Object.entries(plain(g.days) ? g.days : {})) {
         if (!plain(es)) continue;
         out.days[d] = {};
-        for (const [k, e] of Object.entries(es)) if (plain(e)) out.days[d][k] = { r: n(e.r), s: n(e.s), w: n(e.w) };
+        for (const [k, e] of Object.entries(es)) {
+          if (!plain(e)) continue;
+          const c = { r: n(e.r), s: n(e.s), w: n(e.w) };
+          if (Number.isFinite(e.lr) && e.lr >= 0) c.lr = Math.floor(e.lr);
+          if (Number.isFinite(e.lw) && e.lw >= 0) c.lw = Math.floor(e.lw);
+          out.days[d][k] = c;
+        }
       }
       for (const [k, v] of Object.entries(plain(g.ex) ? g.ex : {})) {
         try {

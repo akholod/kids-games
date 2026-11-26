@@ -403,13 +403,21 @@ test('mistake log: every resolved task of a station round and of the exam, by ta
 
   const idOf = (q, st) =>
     page.evaluate(([task, s]) => KFExam.taskId(task, s), [unit.stations.find((s) => s.id === st).tasks.find((t) => t.q === q), st]);
-  const counts = { wrong: { r: 0, s: 0, w: 1 }, soft: { r: 0, s: 1, w: 0 }, right: { r: 1, s: 0, w: 0 } };
+  // counters + which answer-order stamp the outcome sets (.pi/plan-exam-review.md §1: r → lr, w / s → lw; values: unit tests)
+  const counts = { wrong: { r: 0, s: 0, w: 1, lw: true }, soft: { r: 0, s: 1, w: 0, lw: true }, right: { r: 1, s: 0, w: 0, lr: true } };
+  const stamped = (days) =>
+    Object.fromEntries(
+      Object.entries(days).map(([k, { lr, lw, ...c }]) => [
+        k,
+        { ...c, ...(Number.isInteger(lr) ? { lr: true } : {}), ...(Number.isInteger(lw) ? { lw: true } : {}) },
+      ]),
+    );
   const expected = {};
   for (const [q, how] of Object.entries(outcome)) expected[await idOf(q, 'm')] = counts[how];
   expect(Object.values(outcome).sort()).toEqual(['right', 'right', 'right', 'soft', 'wrong', 'wrong']);
   const log = await page.evaluate((s) => KF.mistakes(s), SLUG);
   expect(Object.keys(log.days)).toEqual([day]);
-  expect(log.days[day]).toEqual(expected);
+  expect(stamped(log.days[day])).toEqual(expected);
   expect(log.ex).toEqual({}); // no examples for KFExam
 
   // exam answers are logged too (the exam draws 4 of station p)
@@ -422,9 +430,9 @@ test('mistake log: every resolved task of a station round and of the exam, by ta
     await page.keyboard.press('Enter');
   }
   await expect(page.locator('#finish')).toBeVisible();
-  const after = (await page.evaluate((s) => KF.mistakes(s), SLUG)).days[day];
+  const after = stamped((await page.evaluate((s) => KF.mistakes(s), SLUG)).days[day]);
   for (const [i, q] of examQs.entries()) {
-    expect(after[await idOf(q, 'p')], `exam task ${q}`).toEqual(i === 0 ? { r: 0, s: 0, w: 1 } : { r: 1, s: 0, w: 0 });
+    expect(after[await idOf(q, 'p')], `exam task ${q}`).toEqual(i === 0 ? counts.wrong : counts.right);
   }
   for (const [id, c] of Object.entries(expected)) expect(after[id]).toEqual(c); // the station counters are untouched
 });

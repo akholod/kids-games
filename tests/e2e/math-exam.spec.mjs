@@ -167,7 +167,12 @@ test('math-exam: mistake log — key topic.level.v1, r / w per task, the example
   await expect(page.locator('#finish')).toBeVisible();
   const day = await utcDay(page);
   const log = await page.evaluate((s) => KF.mistakes(s), SLUG);
-  expect(log.days).toEqual({ [day]: { 'valor.1.v1': { r: 7, s: 0, w: 1 } } });
+  const { lr, lw, ...counts } = log.days[day]?.['valor.1.v1'] ?? {};
+  expect(Object.keys(log.days)).toEqual([day]);
+  expect(Object.keys(log.days[day])).toEqual(['valor.1.v1']);
+  expect(counts).toEqual({ r: 7, s: 0, w: 1 });
+  // answer-order stamps (seconds since UTC midnight): the wrong answer came first, the 7 right ones after it
+  expect(Number.isInteger(lr) && Number.isInteger(lw) && lr >= lw).toBe(true);
   expect(Object.keys(log.ex)).toEqual(['valor.1.v1']);
   expect(log.ex['valor.1.v1']).toMatchObject({ q, a: shown });
 });
@@ -212,7 +217,9 @@ test('math-exam exam: unchanged — coins per right answer at once, the 2nd mist
   await expect(page.locator('#cards i.red')).toHaveCount(1);
   await expect(page.locator('#feedback .btn')).toHaveText(['Почати знову ↺']);
   const day = await utcDay(page);
-  expect((await page.evaluate((s) => KF.mistakes(s), SLUG)).days[day]).toEqual(expected);
+  const logged = (await page.evaluate((s) => KF.mistakes(s), SLUG)).days[day];
+  // counters only; the answer-order stamps lr / lw are checked in the mistake-log test above and in the unit tests
+  expect(Object.fromEntries(Object.entries(logged).map(([k, { lr, lw, ...n }]) => [k, n]))).toEqual(expected);
   await page.keyboard.press('Enter');
   await expect(page.locator('#play')).toBeVisible();
   await expect(page.locator('#finish')).toBeHidden();

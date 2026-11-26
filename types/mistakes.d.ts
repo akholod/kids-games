@@ -17,7 +17,7 @@ interface MistakeRow {
   r: number;
   n: number;
   /** Only days with a count, newest first. */
-  days: { day: string; w: number; s: number; r: number }[];
+  days: { day: string; w: number; s: number; r: number; lr?: number; lw?: number }[];
 }
 
 /** What the screen shows for one key (KFMistakesRenderOptions.describe). */
@@ -41,6 +41,8 @@ interface KFMistakesRenderOptions {
   lang?: string;
   /** Focus the selected view tab after drawing (default true). */
   focus?: boolean;
+  /** School units: marks fixed tasks and shows the «🔁 Review» button (count = tasks the round would have; hidden at 0). */
+  review?: { count: number; onStart(): void };
 }
 
 interface KFMistakesAPI {
@@ -52,6 +54,8 @@ interface KFMistakesAPI {
   deepLink(): boolean;
   /** Keys with at least one mistake in the window, counters summed; order: w desc, then w/n desc, then key asc. */
   rows(log: MistakeLog | undefined, win: MistakeWindow): MistakeRow[];
+  /** Fixed = the last outcome of the task (newest day with a count) is a clean right answer; see KF.mistake stamps lr / lw. */
+  isFixed(row: Pick<MistakeRow, 'days'>): boolean;
   /** The same rows per day, newest day first, only days with some mistake. */
   byDay(log: MistakeLog | undefined, win: MistakeWindow): { day: string; rows: MistakeRow[] }[];
 }

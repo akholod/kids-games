@@ -27,8 +27,11 @@
     const map = new Map();
     for (const [day, entries] of dayList) {
       for (const [key, e] of Object.entries(entries || {})) {
+        /** @type {MistakeRow['days'][number]} */
         const c = { day, w: num(e?.w), s: num(e?.s), r: num(e?.r) };
         if (c.w + c.s + c.r === 0) continue;
+        if (Number.isFinite(e?.lr) && e.lr >= 0) c.lr = Math.floor(e.lr);
+        if (Number.isFinite(e?.lw) && e.lw >= 0) c.lw = Math.floor(e.lw);
         let row = map.get(key);
         if (!row) map.set(key, (row = { key, w: 0, s: 0, r: 0, n: 0, days: [] }));
         row.w += c.w;
@@ -59,6 +62,22 @@
       .sort((/** @type {[string, any]} */ a, /** @type {[string, any]} */ b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0))
       .map(([day, entries]) => ({ day, rows: build([[day, entries]]) }))
       .filter((d) => d.rows.length > 0);
+
+  /**
+   * Is the task fixed: its last outcome (in the newest day with any count) is a clean right answer. Derived, never stored.
+   * With order stamps: lr > lw. Only lr (no wrong / hint in the day): r > 0. No stamps (old data): a day of clean rights only.
+   * @param {Pick<MistakeRow, 'days'>} row
+   */
+  const isFixed = (row) => {
+    const d = (row?.days || []).find((x) => x.r + x.s + x.w > 0);
+    if (!d) return false;
+    const hasR = Number.isFinite(d.lr);
+    const hasW = Number.isFinite(d.lw);
+    if (hasR && hasW) return /** @type {number} */ (d.lr) > /** @type {number} */ (d.lw);
+    if (hasR) return d.w + d.s === 0 && d.r > 0;
+    if (hasW) return false;
+    return d.r > 0 && d.s === 0 && d.w === 0;
+  };
 
   // ---------- Screen ----------
   const DATA_DAYS = 30;
@@ -111,6 +130,9 @@
       prev: 'Попередня сторінка',
       next: 'Наступна сторінка',
       page: 'Сторінка {page} з {pages}',
+      fixed: '✓ Виправлено',
+      fixedHelp: '✓ Виправлено: останній раз — правильно і без підказки.',
+      reviewStart: (/** @type {any} */ v) => `🔁 Потренувати помилки (${v.n})`,
     },
     es: {
       open: '📋 Mis fallos',
@@ -138,6 +160,9 @@
       prev: 'Página anterior',
       next: 'Página siguiente',
       page: 'Página {page} de {pages}',
+      fixed: '✓ Corregido',
+      fixedHelp: '✓ Corregido: la última vez, bien y sin ayuda.',
+      reviewStart: (/** @type {any} */ v) => `🔁 Repasar mis fallos (${v.n})`,
     },
   };
   /** @type {KFT | null} */
@@ -214,6 +239,17 @@
     const periods = { 7: shown(rows(log, { today, days: 7 })), 30: shown(rows(log, { today, days: DATA_DAYS })) };
     const sum = (/** @type {MistakeRow[]} */ list) => list.reduce((n, r) => n + r.w, 0);
 
+    // Review option (school units): which tasks are fixed, judged on the full 30 days, not on the selected tab.
+    const review = opts.review;
+    const fixedKeys = new Set(
+      review
+        ? rows(log, { today, days: DATA_DAYS })
+            .filter(isFixed)
+            .map((r) => r.key)
+        : [],
+    );
+    const anyFixed = dayList.some((d) => d.rows.some((r) => fixedKeys.has(r.key)));
+
     const state = { view: /** @type {'day' | '7' | '30'} */ ('day'), day: dayList[0]?.day || today, page: 0, enter: true };
 
     /** Roving focus + arrows for a row of [role=tab] buttons. @param {HTMLElement} list @param {(btn: HTMLElement) => void} pick */
@@ -254,7 +290,17 @@
     const next = h('button', { type: 'button', class: 'kfm-pg', 'aria-label': T('next'), text: '→', onclick: () => turn(1) });
     const pnum = h('span', { class: 'kfm-pnum', 'aria-live': 'polite' });
     const pager = h('div', { class: 'kfm-pager' }, prev, pnum, next);
-    const foot = h('div', { class: 'kfm-foot-bar' }, h('p', { class: 'kfm-tip', text: T('tip') }), pager);
+    const go =
+      review && review.count > 0
+        ? h('button', {
+            type: 'button',
+            class: 'kfm-review',
+            id: 'kfm-review',
+            text: T('reviewStart', { n: review.count }),
+            onclick: () => review.onStart(),
+          })
+        : null;
+    const foot = h('div', { class: 'kfm-foot-bar' }, h('p', { class: 'kfm-tip', text: anyFixed ? T('fixedHelp') : T('tip') }), pager, go);
     const panel = h('div', { class: 'kfm-panel', id: 'kfm-panel', role: 'tabpanel' }, bar, list);
     const empty = !dayList.length;
 
@@ -303,9 +349,14 @@
             .map((x) => `${dayName(x.day, today, true)}: ${x.w}`)
             .join(' · ') + (daysOff.length > 3 ? ' · …' : ''),
       ].filter(Boolean);
+      const fixed = fixedKeys.has(r.key);
       return h(
         'li',
-        { class: 'kfm-row', style: `--i:${i}${d.topic?.hue ? `;--hue:${d.topic.hue}` : ''}` },
+        {
+          class: `kfm-row${fixed ? ' is-fixed' : ''}`,
+          'data-fixed': fixed ? 'true' : null,
+          style: `--i:${i}${d.topic?.hue ? `;--hue:${d.topic.hue}` : ''}`,
+        },
         h('span', { class: 'kfm-n', 'aria-hidden': 'true' }, String(r.w), h('small', { text: '×' })),
         h(
           'div',
@@ -321,7 +372,7 @@
         ),
         h('p', { class: 'kfm-q', title: d.q, ...lang, text: d.q }),
         d.ctx && h('p', { class: 'kfm-ctx', title: d.ctx, ...lang, text: d.ctx }),
-        (d.a || extra.length > 0) &&
+        (d.a || extra.length > 0 || fixed) &&
           h(
             'div',
             { class: 'kfm-foot' },
@@ -333,6 +384,7 @@
                 h('span', { class: 'kfm-sr', text: T('answer') }),
                 h('span', { ...lang, text: d.a }),
               ),
+            fixed && h('span', { class: 'kfm-fixed', text: T('fixed') }),
             extra.length > 0 && h('span', { class: 'kfm-extra', text: extra.join(' · ') }),
           ),
       );
@@ -443,5 +495,5 @@
     if (opts.focus !== false) first?.focus();
   };
 
-  window.KFMistakes = { rows, byDay, render, label, deepLink };
+  window.KFMistakes = { rows, byDay, isFixed, render, label, deepLink };
 })();
