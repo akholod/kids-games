@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'religion',
+    date: '2026-11-27',
+    sites: ['uk', 'es'],
+    icon: '🕊️',
+    game: 'religion',
+    uk: {
+      title: 'Ноїв ковчег',
+      text: 'Нова гра до контрольної з релігії! Пройди вісім станцій про Ноя, покликання, Мойсея, Адвент і Різдво. За кожну станцію на ковчег піднімається пара звірів. А на останній станції є всі 12 питань контрольної.',
+    },
+    es: {
+      title: 'El arca de Noé',
+      text: '¡Nuevo juego para la prueba de Religión! Pasa las ocho estaciones sobre Noé, la vocación, Moisés, el Adviento y la Navidad. Por cada estación sube al arca una pareja de animales. Y en la última están las 12 preguntas de la prueba.',
+    },
+  },
+  {
     id: 'math-review',
     date: '2026-11-27',
     sites: ['uk', 'es'],

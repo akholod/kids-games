@@ -358,6 +358,20 @@
       },
     },
     {
+      slug: 'religion',
+      reviewRound: true,
+      title: 'Ноїв ковчег',
+      emoji: '🕊️',
+      category: 'sociales',
+      desc: 'Готуємось до контрольної з релігії (Religión, 3 клас), теми 1–3: Ной, покликання, обов’язок і довіра, Мойсей і завіт, Адвент, Різдво.',
+      status: 'ready',
+      sites: ['uk', 'es'],
+      es: {
+        title: 'El arca de Noé',
+        desc: 'Prepárate para la prueba de Religión (temas 1–3): Noé, la vocación, el compromiso, Moisés y la alianza, el Adviento y la Navidad.',
+      },
+    },
+    {
       slug: 'sociales-clima',
       reviewRound: true,
       title: 'La vuelta al mundo en globo',

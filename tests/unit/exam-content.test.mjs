@@ -2583,6 +2583,7 @@ test('every shipped school unit: taskIds are unique within each station', () => 
     'cultura-asturiana': bootCultura().content,
     'sociales-clima': bootClima().content,
     'naturales-animales': bootNa().content,
+    religion: bootReligion().content,
   };
   for (const [slug, u] of Object.entries(units)) {
     assert.equal(u.slug, slug);
@@ -2612,6 +2613,7 @@ test('every shipped school unit has practice.strikes === 3 and is still valid; w
     'cultura-asturiana': bootCultura().content,
     'sociales-clima': bootClima().content,
     'naturales-animales': bootNa().content,
+    religion: bootReligion().content,
   };
   for (const [slug, u] of Object.entries(units)) {
     assert.equal(u.slug, slug);
@@ -2723,6 +2725,7 @@ test('describe: every task of the 8 shipped school units (with their renderers) 
     bootCultura(),
     bootClima(),
     bootNa(),
+    { ...bootReligion(), types: {} },
   ].map((x) => ({ u: x.u ?? x.content, types: { ...KFExam.types, ...x.types } }));
   const warns = [];
   const warn = console.warn;
@@ -2747,4 +2750,339 @@ test('describe: every task of the 8 shipped school units (with their renderers) 
     console.warn = warn;
   }
   assert.deepEqual(warns, []);
+});
+
+// ---------- religion: «El arca de Noé», Religión Católica 3.º, temas 1–3 ----------
+// Expected values from the plan (.pi/plan-religion.md: stations, settings, the 12 guide questions verbatim) and the book notes
+// (.pi/book-re/temas1-3.md, section «Verified key answers» = the book wording the child learns for the exam).
+
+const bootReligion = () => {
+  const node = () => ({ attrs: {}, dataset: {}, style: {}, setAttribute() {}, append() {}, set innerHTML(_) {}, classList: { add() {} } });
+  const sb = {
+    console,
+    Math,
+    KF: { lang: 'uk', i18n: () => (key) => key, gameData: () => ({}) },
+    KFG: { shuffle: (a) => [...a], canSay: () => false },
+    document: { createElementNS: node, createElement: node },
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  for (const f of ['shared/exam/exam.js', 'shared/exam/types.js', 'games/religion/content.js', 'games/religion/art.js']) {
+    vm.runInContext(read(f), sb, { filename: f });
+  }
+  return { E: sb.KFExam, content: clone(sb.RE_CONTENT), raw: sb.RE_CONTENT, art: sb.REArt };
+};
+const RE_STATIONS = ['noe', 'vocacion', 'compromiso', 'alianza', 'adviento', 'nacimiento', 'celebrar', 'preguntas'];
+// The exam guide, verbatim (plan «Guide questions verbatim»).
+const RE_GUIDE = [
+  '¿De qué avisa Dios a Noé? ¿Qué tiene que hacer Noé?',
+  '¿Qué es la «vocación»? ¿Qué significa la palabra «vocación»?',
+  '¿Qué es la vocación cristiana?',
+  '¿Qué es un «compromiso»?',
+  '¿Qué hizo Moisés al salir de Egipto? ¿Y cuándo bajó del monte Sinaí?',
+  '¿A qué se llama historia de salvación?',
+  '¿En quién confiamos los cristianos?',
+  '¿Cuándo una persona es responsable?',
+  '¿Qué es el Adviento? ¿Qué significa?',
+  '¿Qué celebramos los cristianos en Navidad?',
+  '¿Cuándo es Nochebuena? ¿Qué día celebramos la Navidad?',
+  '¿De qué maneras podemos celebrar el nacimiento de Jesús?',
+];
+// Guide question n (1-based) → the station that asks it as a choice (plan: S1 Q1, S2 Q2–3, S3 Q4/Q7/Q8, S4 Q5–6, S5 Q9, S6 Q10–11, S7 Q12).
+const RE_HOME = { 1: 'noe', 2: 'vocacion', 3: 'vocacion', 4: 'compromiso', 5: 'alianza', 6: 'alianza', 7: 'compromiso', 8: 'compromiso' };
+Object.assign(RE_HOME, { 9: 'adviento', 10: 'nacimiento', 11: 'nacimiento', 12: 'celebrar' });
+// Key facts of each answer, lowercase, from «Verified key answers» (every one must be in the built answer of q<n>-build).
+const RE_FACTS = {
+  1: ['diluvio', 'arca', 'familia', 'pareja de cada animal'],
+  2: ['llamada'],
+  3: ['llamada', 'dios', 'cada persona'],
+  4: ['obligación que aceptamos de manera voluntaria'],
+  5: ['desierto', 'sinaí', 'mandamientos'],
+  6: ['amor y misericordia', 'dios y la humanidad'],
+  7: ['confiamos en dios', 'nos quieren'],
+  8: ['verdad', 'hace lo que dice', 'ayuda', 'escucha'],
+  9: ['llegada', 'venida', 'nacimiento de jesús'],
+  10: ['nacimiento', 'jesús', 'paz', 'amor', 'salvación'],
+  11: ['24', '25 de diciembre', 'nochebuena'],
+  12: [],
+};
+// Q12: the book's ways (p. 42); a built answer names at least 4 of them, and never shopping.
+const RE_WAYS = [/villancico/, /tarjeta/, /belén/, /familia/, /visitar/, /iglesia/, /pesebre|beso/, /don(ar|amos)|juguetes|alimentos/];
+const joined = (items) =>
+  items
+    .join(' ')
+    .replace(/\s+([,.;:!?»)])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .toLowerCase();
+
+test('religion: valid; unit settings as planned; 8 stations in order; exam of 20 (preguntas 6, the rest 2)', () => {
+  const { E, content: u } = bootReligion();
+  assert.deepEqual([...E.validate(clone(u))], []);
+  assert.deepEqual([...E.validate(clone(u), E.types)], [], 'valid with the generic renderers (no own types)');
+  assert.equal(u.slug, 'religion');
+  assert.equal(u.lang, 'es');
+  assert.equal(u.title, 'El arca de Noé');
+  assert.equal(u.subject, 'Religión Católica · 3.º');
+  assert.equal(u.unitLabel, 'Temas 1–3 · Prueba de Religión');
+  assert.equal(u.testHook, '__re');
+  assert.deepEqual({ ...u.practice }, { strikes: 3 });
+  assert.equal(u.practiceCoin, 0.5);
+  assert.equal(u.round, 8);
+  assert.equal(u.readFirst, false);
+  assert.deepEqual(clone(u.sampling.caps), { order: 4, sort: 1, pairs: 1, label: 1 });
+  assert.deepEqual(clone(u.sampling.examCaps), { order: 2, sort: 1, pairs: 1, label: 1 });
+  assert.ok(!u.exam.sendOff, 'no sendOff');
+  assert.deepEqual(
+    u.stations.map((s) => s.id),
+    RE_STATIONS,
+  );
+  assert.deepEqual(clone(u.exam.perStation), {
+    noe: 2,
+    vocacion: 2,
+    compromiso: 2,
+    alianza: 2,
+    adviento: 2,
+    nacimiento: 2,
+    celebrar: 2,
+    preguntas: 6,
+  });
+  for (const s of u.stations) {
+    if (s.id === 'preguntas') assert.ok(s.tasks.length >= 24, `preguntas: ${s.tasks.length} tasks (12 × build + key)`);
+    else assert.ok(s.tasks.length >= 10 && s.tasks.length <= 14, `${s.id}: ${s.tasks.length} tasks (plan: 10–14)`);
+    assert.ok(new Set(s.tasks.map((t) => t.type)).size >= 3, `${s.id}: mixed types`);
+  }
+});
+
+test('religion: every station has a uk glossary of 5–10 pairs; Cyrillic nowhere else; no «Abrahán»; Moisés in the alianza', () => {
+  const { content: u } = bootReligion();
+  for (const s of u.stations) {
+    assert.ok(s.vocab?.length >= 5 && s.vocab.length <= 10, `${s.id}: ${s.vocab?.length} glossary pairs`);
+    for (const [es, uk] of s.vocab) {
+      assert.ok(!CYR.test(es), `${s.id}: Cyrillic in the Spanish term «${es}»`);
+      assert.ok(CYR.test(uk), `${s.id}: «${es}» → «${uk}» is not Ukrainian`);
+    }
+  }
+  const noVocab = JSON.stringify({ ...u, stations: u.stations.map(({ vocab, ...s }) => s) });
+  assert.ok(!CYR.test(noVocab), 'Cyrillic outside the glossaries');
+  // book p. 8 says «Abrahán» for the man with the tablets: a book error, the game says Moisés
+  assert.ok(!/abrah[aá]n|abraham/i.test(JSON.stringify(u)), '«Abrahán» in the content');
+  assert.match(JSON.stringify(u.stations.find((s) => s.id === 'alianza')), /Moisés/);
+});
+
+test('religion: readings — Noé, Moisés, the birth of Jesus (4–6 paragraphs), the study sheet = 12 paragraphs «N. guide question — answer»', () => {
+  const { content: u } = bootReligion();
+  const st = Object.fromEntries(u.stations.map((s) => [s.id, s]));
+  for (const id of ['noe', 'alianza', 'nacimiento']) {
+    const n = st[id].text?.paragraphs.length;
+    assert.ok(n >= 4 && n <= 6, `${id}: ${n} paragraphs`);
+    assert.ok(st[id].text.title, `${id}: reading title`);
+  }
+  const sheet = st.preguntas.text?.paragraphs ?? [];
+  assert.equal(sheet.length, 12);
+  sheet.forEach((p, i) => {
+    assert.ok(p.startsWith(`${i + 1}. ${RE_GUIDE[i]}`), `sheet ${i + 1}: «${p.slice(0, 70)}…»`);
+    for (const f of RE_FACTS[i + 1]) assert.ok(p.toLowerCase().includes(f), `sheet ${i + 1} lacks «${f}»`);
+  });
+});
+
+test('religion: preguntas has q1-build…q12-build (order, q = the guide question verbatim) and q1-key…q12-key (choice or fill)', () => {
+  const { content: u } = bootReligion();
+  const pre = u.stations.find((s) => s.id === 'preguntas');
+  const byId = new Map(pre.tasks.map((t) => [t.id, t]));
+  RE_GUIDE.forEach((q, i) => {
+    const n = i + 1;
+    const b = byId.get(`q${n}-build`);
+    assert.ok(b, `no q${n}-build`);
+    assert.equal(b.type, 'order', `q${n}-build type`);
+    assert.equal(b.q, q, `q${n}-build question`);
+    assert.ok(b.items.length >= 3 && b.items.length <= 6, `q${n}-build: ${b.items.length} chunks (plan: 3–6)`);
+    assert.equal(new Set(b.items).size, b.items.length, `q${n}-build: repeated chunk`);
+    const k = byId.get(`q${n}-key`);
+    assert.ok(k, `no q${n}-key`);
+    assert.ok(['choice', 'fill'].includes(k.type), `q${n}-key type ${k.type}`);
+    // the key word of a fill is a word of the answer the child builds
+    if (k.type === 'fill') assert.ok(joined(b.items).includes(k.answer), `q${n}-key «${k.answer}» is not in the q${n} answer`);
+  });
+});
+
+test('religion: each built answer says what the book says («Verified key answers»)', () => {
+  const { content: u } = bootReligion();
+  const pre = u.stations.find((s) => s.id === 'preguntas');
+  const built = (n) => joined(pre.tasks.find((t) => t.id === `q${n}-build`).items);
+  for (const [n, facts] of Object.entries(RE_FACTS))
+    for (const f of facts) assert.ok(built(n).includes(f), `q${n}: «${built(n)}» lacks «${f}»`);
+  // Q11: Nochebuena = the night of the 24th to the 25th, Navidad = the 25th
+  assert.match(built(11), /noche del 24 al 25 de diciembre/);
+  assert.match(built(11), /(día )?25 de diciembre celebramos la navidad|la navidad (es|se celebra) el (día )?25 de diciembre/);
+  assert.doesNotMatch(built(11), /\b(23|26|31)\b/);
+  // Q12: at least 4 of the book ways, no shopping
+  const w = RE_WAYS.filter((r) => r.test(built(12))).length;
+  assert.ok(w >= 4, `q12 names ${w} of the book ways: «${built(12)}»`);
+  assert.ok(!/compr|escaparate|consum/.test(built(12)), `q12 mentions shopping: «${built(12)}»`);
+});
+
+test('religion: each guide question is a choice in its own station (verbatim), and its right option is the book answer', () => {
+  const { content: u } = bootReligion();
+  const KEY = {
+    1: [/diluvio/, /arca/],
+    2: [/llamada/],
+    3: [/dios/, /cada persona|bautismo/],
+    4: [/obligación/, /voluntaria/],
+    5: [/desierto/, /mandamientos/],
+    6: [/amor y misericordia/],
+    7: [/dios/],
+    8: [/verdad|hace lo que dice|escucha/],
+    9: [/llegada|venida/],
+    10: [/nacimiento/, /jesús/],
+    11: [/24/, /25/],
+    12: [/villancico|belén|tarjeta|iglesia|pesebre|donar|familia/],
+  };
+  for (const [n, home] of Object.entries(RE_HOME)) {
+    const s = u.stations.find((x) => x.id === home);
+    const t = s.tasks.find((x) => x.type === 'choice' && x.q === RE_GUIDE[n - 1]);
+    assert.ok(t, `${home}: no choice with the guide question ${n} «${RE_GUIDE[n - 1]}»`);
+    const right = t.options[t.answer].toLowerCase();
+    for (const r of KEY[n]) assert.match(right, r, `Q${n} right option «${right}»`);
+    // a distractor never carries the key fact (it would be a second right answer)
+    for (const [i, o] of t.options.entries()) {
+      if (i === t.answer) continue;
+      assert.ok(!KEY[n].every((r) => r.test(o.toLowerCase())), `Q${n}: distractor «${o}» also looks right`);
+    }
+  }
+});
+
+test('religion: the right option of a text choice is not clearly the longest', () => {
+  const { content: u } = bootReligion();
+  for (const t of u.stations.flatMap((s) => s.tasks)) {
+    if (t.type !== 'choice' || t.pics) continue;
+    const ok = t.options[t.answer].length;
+    const mx = Math.max(...t.options.filter((_, i) => i !== t.answer).map((o) => o.length));
+    assert.ok(!(ok > mx * 1.3 && ok - mx > 6), `«${t.options[t.answer]}» stands out in «${t.q}»`);
+  }
+});
+
+test('religion: station facts from the book — Noé, the vocation true/false and people, responsable, the celebration sort', () => {
+  const { content: u } = bootReligion();
+  const st = (id) => u.stations.find((s) => s.id === id);
+  const all = (id) => JSON.stringify(st(id)).toLowerCase();
+  // S1 (p. 11–12): 40 días y 40 noches, la paloma, el arcoíris
+  assert.match(all('noe'), /40 días y 40 noches|cuarenta días y cuarenta noches/);
+  assert.match(all('noe'), /paloma/);
+  assert.match(all('noe'), /arcoíris/);
+  // S2 (Repasamos p. 18): «solo cuando se es mayor» is false; padre Usera's mission = hacer el bien en la Tierra (true)
+  const tf = st('vocacion').tasks.filter((t) => t.type === 'tf');
+  for (const t of tf) {
+    if (/solo .*mayor/i.test(t.q)) assert.equal(t.truth, false, `«${t.q}»`);
+    if (/solo la tienen .*biblia|solo .*cristianos|leyendo libros/i.test(t.q)) assert.equal(t.truth, false, `«${t.q}»`);
+    if (t.truth === false) assert.ok(t.fix?.trim(), `a false statement needs its fix: «${t.q}»`);
+  }
+  assert.ok(
+    tf.some((t) => /mayor/i.test(t.q) && t.truth === false),
+    'no tf «solo se tiene vocación cuando se es mayor» (false)',
+  );
+  // S2 pairs (p. 15–16): Greta at 8 (the planet), Madre Teresa at 18 (amar a Dios y a los demás), papa Francisco at 16 (sacerdote)
+  const pairs = st('vocacion')
+    .tasks.filter((t) => t.type === 'pairs')
+    .flatMap((t) => t.pairs);
+  const partner = (who) => pairs.filter(([a, b]) => who.test(a) || who.test(b)).map(([a, b]) => (who.test(a) ? b : a));
+  assert.ok(partner(/Greta/).length > 0, 'no pairs with Greta Thunberg');
+  for (const p of partner(/Greta/)) assert.match(p, /\b8\b|planeta/i);
+  for (const p of partner(/Teresa/)) assert.match(p, /\b18\b|amar a Dios/i);
+  for (const p of partner(/Francisco/)) assert.match(p, /\b16\b|sacerdote/i);
+  // S3 (p. 24): the four signs of a responsible person go to the same bin, and it is not the «no» bin
+  for (const t of st('compromiso').tasks.filter((x) => x.type === 'sort')) {
+    const signs = t.items.filter(
+      (it) => /dice la verdad|hace lo que dice|siempre (nos )?escucha/i.test(it.text) && !/^no\b/i.test(it.text),
+    );
+    if (!signs.length) continue;
+    const bins = new Set(signs.map((it) => it.bin));
+    assert.equal(bins.size, 1, `responsable signs in several bins: ${[...bins]}`);
+    const bin = t.bins.find((b) => b.id === [...bins][0]);
+    assert.ok(!/\bno\b/i.test(bin.label), `responsable signs in «${bin.label}»`);
+  }
+  // S7 (p. 42): shopping is never a Christian way of celebrating; the book ways never go with shopping
+  const sorts = st('celebrar').tasks.filter((x) => x.type === 'sort');
+  assert.ok(sorts.length > 0, 'celebrar: no sort');
+  for (const t of sorts) {
+    const shop = t.items.filter((it) => /compr|escaparate/i.test(it.text));
+    const ways = t.items.filter((it) => /villancico|belén|iglesia|don(ar|amos)|tarjeta|pesebre/i.test(it.text));
+    for (const a of shop) for (const b of ways) assert.notEqual(a.bin, b.bin, `«${a.text}» and «${b.text}» in one bin`);
+  }
+});
+
+test('religion: Advent, Christmas Eve and the belén facts are never contradicted by a true/false', () => {
+  const { content: u } = bootReligion();
+  for (const t of u.stations.flatMap((s) => s.tasks).filter((x) => x.type === 'tf')) {
+    const q = t.q.toLowerCase();
+    // p. 46: Adviento significa llegada, venida; 4 velas = 4 domingos
+    if (/adviento significa (llegada|venida)/.test(q)) assert.equal(t.truth, true, t.q);
+    if (/corona.*\b(3|5|6|tres|cinco|seis) velas/.test(q)) assert.equal(t.truth, false, t.q);
+    // p. 41: Navidad = 25 de diciembre
+    if (/navidad (es|se celebra|celebramos)( el)? (día )?(24|26|6) de/.test(q)) assert.equal(t.truth, false, t.q);
+    if (/navidad (es|se celebra|celebramos)( el)? (día )?25 de diciembre/.test(q)) assert.equal(t.truth, true, t.q);
+    // p. 42: the Magos arrive on 6 January
+    if (/magos .*llegan el 6 de enero/.test(q)) assert.equal(t.truth, true, t.q);
+  }
+});
+
+test('religion: the ark theme — scoreIcon 🕊️, «¡Mar en calma!», no football word in any string or list the player sees', () => {
+  const { raw } = bootReligion();
+  assert.equal(raw.strings?.scoreIcon, '🕊️');
+  assert.equal(raw.strings.noCards, '¡Mar en calma!');
+  const CHIP_CARDS = ['kSort', 'pickCard', 'kOrder', 'orderNeedAll'];
+  // shown only with exam.sendOff / exam.var, which this unit does not use (sentOffTitle stays: the practice send-off shows it)
+  const SEND_OFF_ONLY = ['examInfoOff', 'varBtn', 'varNeed', 'varDone', 'varDoneText', 'sentOffText'];
+  assert.ok(!raw.exam.sendOff && !raw.exam.var);
+  const merged = { ...engineDefaults('DEFAULT_STRINGS'), ...raw.strings };
+  for (const k of [...CHIP_CARDS, ...SEND_OFF_ONLY]) delete merged[k];
+  const left = Object.entries(merged)
+    .filter(([, v]) => FOOTBALL.test(strOf(v)))
+    .map(([k, v]) => `${k}: «${strOf(v)}»`);
+  assert.deepEqual(left, []);
+  const lists = { ...engineDefaults('DEFAULT_LISTS'), ...raw.lists };
+  for (const [k, xs] of Object.entries(lists)) for (const x of xs) assert.ok(!FOOTBALL.test(x), `lists.${k}: «${x}»`);
+  // the unit's own text («tarjetas» for Christmas is a book way, «campo» = the shepherds' field: both allowed)
+  const shown = JSON.stringify(raw.stations.map(({ vocab, ...st }) => st)) + raw.title + raw.intro + (raw.exam.title ?? '');
+  const hit = shown.match(/⚽|🟨|🟥|\bgol(es|azo)?\b|partido|árbitro|expuls|\bVAR\b/gi);
+  assert.equal(hit, null, `football words in the content: ${hit}`);
+});
+
+test('religion: every art key and label scene exists; belén spots as in the art contract', () => {
+  const { content: u, art } = bootReligion();
+  assert.ok(art, 'window.REArt');
+  const tasks = u.stations.flatMap((s) => s.tasks);
+  const keys = new Set();
+  for (const t of tasks) {
+    if (t.art) keys.add(t.art);
+    if (t.pics) for (const o of t.options) keys.add(o);
+  }
+  for (const k of keys) assert.ok(art.has(k), `art «${k}» does not exist`);
+  for (const t of tasks.filter((x) => x.type === 'label')) {
+    const sc = art.scene(t.scene);
+    assert.ok(sc, `scene «${t.scene}» does not exist`);
+    const spots = new Set(sc.spots.map((p) => p.id));
+    for (const l of t.labels) assert.ok(spots.has(l.id), `${t.scene}: no hotspot «${l.id}»`);
+  }
+  if (tasks.some((x) => x.type === 'label' && x.scene === 'belen'))
+    assert.deepEqual([...art.scene('belen').spots.map((p) => p.id)].sort(), [
+      'angel',
+      'estrella',
+      'jose',
+      'magos',
+      'maria',
+      'mula-buey',
+      'nino',
+      'pastores',
+    ]);
+});
+
+test('religion: every reading paragraph has a clip in shared/audio.js', () => {
+  const { content: u } = bootReligion();
+  const audio = { window: {} };
+  vm.createContext(audio);
+  vm.runInContext(read('shared/audio.js'), audio);
+  const es = new Set(audio.window.KF_AUDIO?.es ?? audio.KF_AUDIO.es);
+  const texts = u.stations.flatMap((s) => s.text?.paragraphs ?? []);
+  assert.ok(texts.length >= 24, `${texts.length} paragraphs`);
+  for (const t of texts) assert.ok(es.has(buildSlug(t)), `no clip for «${t.slice(0, 50)}…»: run scripts/build-audio.mjs`);
 });

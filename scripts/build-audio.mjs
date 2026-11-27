@@ -11,6 +11,7 @@
 //          + every paragraph of every station reading (`station.text`) and the `say` of every `tone` task of games/lengua-mundo/content.js
 //            (a paragraph is far too long for a file name: slugs over 60 characters are cut to 48 + '-' + a hash, see slug()),
 //          + every paragraph of every station reading of games/cultura-asturiana/content.js (CA_CONTENT),
+//          + every paragraph of every station reading of games/religion/content.js (RE_CONTENT),
 //          + the station notes and `listen` sentences of games/lengua-poemas/content.js (LP_CONTENT),
 //          + the station notes and `listen` sentences (the weather forecasts) of games/sociales-clima/content.js (SC_CONTENT),
 //          + the station notes (rule notes) of games/naturales-animales/content.js (NA_CONTENT),
@@ -122,6 +123,7 @@ const FILES = [
   'games/lengua-mundo/content.js',
   'games/english-animals/content.js',
   'games/cultura-asturiana/content.js',
+  'games/religion/content.js',
   'games/lengua-poemas/content.js',
   'games/sociales-clima/content.js',
   'games/naturales-animales/content.js',
@@ -146,6 +148,8 @@ const english = sb.EA_CONTENT
   : [];
 // Cultura Asturiana (1.er trimestre): the station readings, paragraph by paragraph. CA_CONTENT may be missing.
 const cultura = sb.CA_CONTENT ? sb.CA_CONTENT.stations.flatMap((s) => s.text?.paragraphs ?? []) : [];
+// Religión temas 1–3 (El arca de Noé): the station readings and the study sheet, paragraph by paragraph. RE_CONTENT may be missing.
+const religion = sb.RE_CONTENT ? sb.RE_CONTENT.stations.flatMap((s) => s.text?.paragraphs ?? []) : [];
 // Lengua Tema 3 (La liga de las palabras): the station rule notes and the `listen` sentences. LP_CONTENT may be missing.
 const poemas = sb.LP_CONTENT
   ? [
@@ -175,6 +179,7 @@ const SOURCES = {
     ...dictado.map((t) => t.say),
     ...lengua,
     ...cultura,
+    ...religion,
     ...new Set([...poemas, ...clima, ...animales]),
   ].map(same),
   'es-slow': dictado.filter((t) => t.type === 'cloze').map((t) => same(t.say)),

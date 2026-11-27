@@ -1,4 +1,4 @@
-// Spaced review reminders: the catalog badge «🔁 N» on the 8 KFExam school units and the «due» status on the mistakes screen.
+// Spaced review reminders: the catalog badge «🔁 N» on the 9 KFExam school units and the «due» status on the mistakes screen.
 // Expected values: .pi/plan-review-reminder.md (§1 schedule 1 / 3 / 7 UTC days, §3 screen, §4 badge, §5 «Also» list).
 // The log is seeded with KF.mistake at fixed clock times, so the answer-order stamps (lw / lr) are known:
 // F = a wrong at 10:00 then a clean right at 11:00 that day (fixed, level 1, due the next UTC day); W = a wrong only.
@@ -19,6 +19,7 @@ const UNITS = [
   'cultura-asturiana',
   'sociales-clima',
   'naturales-animales',
+  'religion',
 ];
 // games with a review round: the school units + math-exam (.pi/plan-math-review.md §5)
 const REVIEW_GAMES = [...UNITS, 'math-exam'];
@@ -38,7 +39,7 @@ const card = (page, slug) => page.locator(`#games-list a.game-card[href="games/$
 // ---------- catalog: markup ----------
 
 test.describe('catalog badge', () => {
-  test('exactly the 8 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
+  test('exactly the 9 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
     page,
   }) => {
     await open(page, '/');
@@ -81,7 +82,7 @@ test.describe('catalog badge', () => {
     await expect(badge(page, 'naturales-animales')).toHaveAttribute('aria-label', 'Сафарі-експедиція — Питань на повторення: 1');
     await expect(badge(page, 'math-exam')).toHaveText('🔁 1');
     await expect(page.locator('#games-list .game-review:visible')).toHaveCount(3);
-    await expect(page.locator('#games-list .game-review')).toHaveCount(9);
+    await expect(page.locator('#games-list .game-review')).toHaveCount(REVIEW_GAMES.length);
   });
 
   test('es: aria-label in Spanish, no Cyrillic on the catalog with a badge', async ({ page }) => {

@@ -577,6 +577,7 @@ const PRACTICE_UNITS = [
   ['cultura-asturiana', 'CA_CONTENT', '__ca'],
   ['sociales-clima', 'SC_CONTENT', '__sc'],
   ['naturales-animales', 'NA_CONTENT', '__na'],
+  ['religion', 'RE_CONTENT', '__re'],
 ];
 for (const [slug, content, hook] of PRACTICE_UNITS) {
   test(`${slug}: the sent-off finish of a station round (the 3 longest wrong questions) fits; its buttons are on screen`, async ({
