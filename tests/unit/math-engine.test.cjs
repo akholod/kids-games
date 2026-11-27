@@ -811,3 +811,134 @@ test('es: texts per task type (printed with MATH_ES_DUMP=1)', () => {
   if (process.env.MATH_ES_DUMP) console.log(dump.join('\n'));
   assert.equal(dump.length, 9 + 6 + 2 + 2);
 });
+
+// ---------- Review round planning (.pi/plan-math-review.md §1–§2, §6) ----------
+// Skill key = `<topic>.<level>.v1`; a level must exist in the live LEVELS (valor 1–9, columna 1–6, redondeo 1–2, problemas 1–2).
+
+test('parseSkillKey: a canonical key of an existing level → { key, topic, level }', () => {
+  assert.deepEqual(M.parseSkillKey('valor.2.v1'), { key: 'valor.2.v1', topic: 'valor', level: 2 });
+  assert.deepEqual(M.parseSkillKey('valor.9.v1'), { key: 'valor.9.v1', topic: 'valor', level: 9 }); // last valor level
+  assert.deepEqual(M.parseSkillKey('columna.6.v1'), { key: 'columna.6.v1', topic: 'columna', level: 6 });
+  assert.deepEqual(M.parseSkillKey('problemas.2.v1'), { key: 'problemas.2.v1', topic: 'problemas', level: 2 });
+});
+
+test('parseSkillKey: removed / out-of-range levels, unknown topics, other versions and malformed keys → null (never clamped)', () => {
+  for (const k of [
+    'valor.99.v1',
+    'valor.10.v1', // one past the last valor level
+    'columna.7.v1',
+    'redondeo.3.v1',
+    'valor.0.v1',
+    'valor.02.v1',
+    'valor.-1.v1',
+    'valor.2.5.v1',
+    'nope.1.v1',
+    'Valor.2.v1',
+    'valor.2.v2',
+    'valor.2.v1 ',
+    ' valor.2.v1',
+    'valor.2',
+    'valor..v1',
+    'valor.two.v1',
+    'valor.2.v1.x',
+    'constructor.1.v1',
+    '__proto__.1.v1',
+    'toString.1.v1',
+    'a/b',
+    '',
+  ])
+    assert.equal(M.parseSkillKey(k), null, JSON.stringify(k));
+});
+
+const sk = (key) => {
+  const [topic, level] = key.split('.');
+  return { key, topic, level: Number(level) };
+};
+
+test('reviewPlan: [] → { count: 0, skills: [] }; only invalid keys → the same', () => {
+  assert.deepEqual(M.reviewPlan([]), { count: 0, skills: [] });
+  assert.deepEqual(M.reviewPlan(['valor.99.v1', 'nope.1.v1', 'valor.1.v2']), { count: 0, skills: [] });
+});
+
+test('reviewPlan: invalid keys are skipped, a duplicate counts and plays once (first rank kept)', () => {
+  assert.deepEqual(M.reviewPlan(['valor.2.v1', 'valor.99.v1', 'valor.2.v1', 'nope.1.v1', 'columna.1.v1']), {
+    count: 2,
+    skills: [sk('valor.2.v1'), sk('columna.1.v1')],
+  });
+});
+
+test('reviewPlan: 10 valid skills → count 10, the first 8 by rank are played', () => {
+  // two topics alternate already, so interleaving keeps this order
+  const keys = [
+    'valor.1.v1',
+    'columna.1.v1',
+    'valor.2.v1',
+    'columna.2.v1',
+    'valor.3.v1',
+    'columna.3.v1',
+    'valor.4.v1',
+    'columna.4.v1',
+    'valor.5.v1',
+    'columna.5.v1',
+  ];
+  const plan = M.reviewPlan(keys);
+  assert.equal(plan.count, 10);
+  assert.deepEqual(plan.skills, keys.slice(0, 8).map(sk));
+});
+
+test('reviewPlan: 9 skills of one topic → count 9, the first 8 in rank order', () => {
+  const keys = [9, 8, 7, 6, 5, 4, 3, 2, 1].map((l) => `valor.${l}.v1`);
+  const plan = M.reviewPlan(keys);
+  assert.equal(plan.count, 9);
+  assert.deepEqual(
+    plan.skills.map((s) => s.key),
+    ['valor.9.v1', 'valor.8.v1', 'valor.7.v1', 'valor.6.v1', 'valor.5.v1', 'valor.4.v1', 'valor.3.v1', 'valor.2.v1'],
+  );
+});
+
+test('reviewPlan: interleaved by topic — the largest remaining other group, a tie by rank; within a topic rank kept', () => {
+  assert.deepEqual(
+    M.reviewPlan(['valor.3.v1', 'valor.1.v1', 'columna.2.v1', 'columna.1.v1', 'redondeo.1.v1']).skills.map((s) => s.key),
+    ['valor.3.v1', 'columna.2.v1', 'valor.1.v1', 'columna.1.v1', 'redondeo.1.v1'],
+  );
+  // the largest group goes first even when a smaller one holds rank 1
+  assert.deepEqual(
+    M.reviewPlan(['redondeo.1.v1', 'valor.1.v1', 'valor.2.v1', 'valor.3.v1']).skills.map((s) => s.key),
+    ['valor.1.v1', 'redondeo.1.v1', 'valor.2.v1', 'valor.3.v1'],
+  );
+  // the same topic twice in a row only when no other group is left
+  assert.deepEqual(
+    M.reviewPlan(['valor.1.v1', 'valor.2.v1', 'valor.3.v1', 'columna.1.v1']).skills.map((s) => s.key),
+    ['valor.1.v1', 'columna.1.v1', 'valor.2.v1', 'valor.3.v1'],
+  );
+});
+
+test('reviewPlan: interleaves only the 8 that are played (skills past the 8th never pull ahead)', () => {
+  const keys = [...[1, 2, 3, 4, 5, 6, 7, 8].map((l) => `valor.${l}.v1`), 'columna.1.v1', 'redondeo.1.v1'];
+  const plan = M.reviewPlan(keys);
+  assert.equal(plan.count, 10);
+  assert.deepEqual(
+    plan.skills.map((s) => s.key),
+    keys.slice(0, 8),
+  );
+});
+
+test('reviewPlan: deterministic, no Math.random, the input array untouched', () => {
+  const keys = ['columna.1.v1', 'valor.1.v1', 'valor.2.v1', 'redondeo.2.v1', 'problemas.1.v1', 'valor.3.v1'];
+  const copy = [...keys];
+  const real = Math.random;
+  let calls = 0;
+  Math.random = () => {
+    calls++;
+    return real();
+  };
+  try {
+    const a = M.reviewPlan(keys);
+    const b = M.reviewPlan(keys);
+    assert.deepEqual(a, b);
+    assert.equal(calls, 0);
+  } finally {
+    Math.random = real;
+  }
+  assert.deepEqual(keys, copy);
+});

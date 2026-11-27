@@ -29,6 +29,13 @@
       strikeRed: 'Арбітр виводить тебе з поля.',
       sentOffTitle: '¡Expulsado! 🟥',
       sentOffText: '{n} помилки — арбітр виводить тебе з поля. Цього разу монет немає. Спробуй ще раз — вийде!',
+      reviewLabel: '🔁 Повторення',
+      reviewDone: 'Повторення завершено!',
+      reviewResult: 'Правильно: {score}/{n}. Монет: {coins}.',
+      reviewMistakes: '📋 Мої помилки',
+      reviewRule: 'Без вилучень — тренуйся спокійно.',
+      reviewHelped: 'З підказкою — спробуй ще раз без неї.',
+      reviewEmpty: 'Зараз немає питань для повторення.',
     },
     es: {
       coins: 'Monedas',
@@ -50,6 +57,13 @@
       strikeRed: 'El árbitro te saca del campo.',
       sentOffTitle: '¡Expulsado! 🟥',
       sentOffText: 'Con {n} fallos el árbitro te saca del campo. Esta vez no hay monedas. ¡Inténtalo otra vez, tú puedes!',
+      reviewLabel: '🔁 Repaso',
+      reviewDone: '¡Repaso terminado!',
+      reviewResult: 'Aciertos: {score}/{n}. Monedas: {coins}.',
+      reviewMistakes: '📋 Mis fallos',
+      reviewRule: 'Sin expulsiones: practica con calma.',
+      reviewHelped: 'Con ayuda: inténtalo otra vez sin pista.',
+      reviewEmpty: 'Ahora no hay preguntas para repasar.',
     },
   });
   T.apply();
@@ -249,15 +263,26 @@
     begin({ mode: 'exam', tasks });
   };
 
+  // Review round: one fresh task per skill of the plan (the logged level, even when it is still locked in training).
+  const today = () => new Date().toISOString().slice(0, 10);
+  const reviewPlan = (log, day) => M.reviewPlan(KFMistakes.reviewRows(log, day).map((r) => r.key));
+  const startReview = () => {
+    if (!MISTAKES) return;
+    const plan = reviewPlan(KF.mistakes(SLUG), today());
+    if (!plan.skills.length) return openMistakes(T('reviewEmpty'));
+    begin({ mode: 'review', tasks: plan.skills.map((sk) => M.makeTask(sk.topic, sk.level, Math.random, KF.lang)) });
+  };
+
   const begin = (opts) => {
     session = { ...opts, index: 0, score: 0, results: [], startCoins: KF.get().coins, byTopic: {}, cards: 0 };
+    $('cards').hidden = opts.mode === 'review'; // a review round has no cards
     drawCards();
     show('play');
     nextTask();
   };
 
   // Cards = mistakes of the round; the last one allowed is red (exam: the 2nd, restart; training: the 3rd, round over).
-  const cardLimit = () => (session.mode === 'exam' ? 2 : STRIKES);
+  const cardLimit = () => (session.mode === 'review' ? 0 : session.mode === 'exam' ? 2 : STRIKES);
   const drawCards = () => {
     const last = cardLimit() - 1;
     $('cards').replaceChildren(...Array.from({ length: session.cards }, (_, i) => h('i', { class: i === last ? 'red' : 'yellow' })));
@@ -269,11 +294,16 @@
     const task = session.tasks[session.index];
     session.task = task;
     session.mistakes = 0;
+    session.resolved = false;
+    session.helped = false;
     const st = stationOf(task.topic);
+    const where = `${st.name} · nivel ${task.level} · ${session.index + 1}/${session.tasks.length}`;
     $('play-label').textContent =
       session.mode === 'exam'
         ? `Partido-examen · ${session.index + 1}/${session.tasks.length}`
-        : `${st.name} · nivel ${task.level} · ${session.index + 1}/${session.tasks.length}`;
+        : session.mode === 'review'
+          ? `${T('reviewLabel')} · ${where}`
+          : where;
     $('prompt-es').textContent = task.es.replace(/(\d|__) (UM|C|D|U)\b/g, '$1\u00a0$2');
     $('prompt-es').classList.toggle('long', task.es.length > 110);
     $('prompt-ua').textContent = task.hint || '';
@@ -284,6 +314,8 @@
   };
 
   const setUa = (on) => {
+    // Review: opening a non-empty explanation before the answer makes a right answer «helped» (closing does not undo it).
+    if (on && session?.mode === 'review' && !session.resolved && $('prompt-ua').textContent) session.helped = true;
     $('ua-btn').setAttribute('aria-pressed', String(on));
     $('prompt-ua').hidden = !on || !$('prompt-ua').textContent;
   };
@@ -292,6 +324,11 @@
   // Called once per task when it is resolved.
   const resolveTask = (correct, error) => {
     const task = session.task;
+    const review = session.mode === 'review';
+    if (review) {
+      if (session.resolved) return; // answer once
+      session.resolved = true;
+    }
     session.results[session.index] = correct;
     if (correct) session.score++;
     const bt = session.byTopic[task.topic] || { right: 0, total: 0 };
@@ -299,20 +336,28 @@
     if (correct) bt.right++;
     session.byTopic[task.topic] = bt;
     const exam = session.mode === 'exam';
-    // Training coins are held until the round ends without the 3rd mistake (see finish).
-    KF.answer(SLUG, correct, exam ? undefined : { coin: 0 });
-    recordTopic(task.topic, correct);
     const key = `${task.topic}.${task.level}.v1`;
-    if (correct) KF.mistake(SLUG, key, 'r');
+    if (review) {
+      // ½ coin for the skill's first success (r or s) of the UTC day; read the counters before logging this answer.
+      const c = KF.mistakes(SLUG).days[today()]?.[key];
+      const coin = correct && (c?.r || 0) + (c?.s || 0) === 0 ? 0.5 : 0;
+      KF.answer(SLUG, correct, { coin });
+    } else {
+      // Training coins are held until the round ends without the 3rd mistake (see finish).
+      KF.answer(SLUG, correct, exam ? undefined : { coin: 0 });
+      recordTopic(task.topic, correct);
+    }
+    if (correct) KF.mistake(SLUG, key, review && session.helped ? 's' : 'r');
     else KF.mistake(SLUG, key, 'w', { q: task.es, a: answerText(task), ...(error?.code ? { code: error.code } : {}) });
     drawDots();
-    if (!correct) {
+    if (!correct && !review) {
       session.cards++;
       drawCards();
     }
-    const red = !correct && session.cards >= cardLimit();
+    const red = !review && !correct && session.cards >= cardLimit();
     const card =
       !correct &&
+      !review &&
       h(
         'div',
         { class: 'ref' },
@@ -334,7 +379,12 @@
       );
 
     const box = correct
-      ? h('div', { class: 'fb-box ok' }, h('p', { class: 'fb-title', text: `${pick(PRAISE)} ✅` }))
+      ? h(
+          'div',
+          { class: 'fb-box ok' },
+          h('p', { class: 'fb-title', text: `${pick(PRAISE)} ✅` }),
+          review && session.helped && h('p', { text: T('reviewHelped') }),
+        )
       : h(
           'div',
           { class: 'fb-box miss' },
@@ -342,6 +392,7 @@
           error?.es && h('p', { text: error.es }),
           !ES && error?.ua && h('p', { class: 'fb-ua', text: `🇺🇦 ${error.ua}` }),
           h('p', { text: `Respuesta correcta: ${answerText(task)}` }),
+          review && h('p', { class: 'fb-rule', text: T('reviewRule') }),
         );
     const last = session.index === session.tasks.length - 1;
     const next =
@@ -367,6 +418,7 @@
   // 3rd mistake of a training round: no coins, no bonus; levels, passed flags and perfect flags stay as they were.
   const finishSentOff = () => {
     ctrl = null;
+    resetFinish();
     const { score, tasks } = session;
     KF.finishGame(SLUG, { score, max: tasks.length, bonus: 0 });
     $('finish').dataset.sendoff = '1';
@@ -378,11 +430,56 @@
     $('again-btn').focus({ preventScroll: true });
   };
 
+  // The finish nodes are shared: clear what a review or a sent-off round left before any other finish.
+  const resetFinish = () => {
+    const el = $('finish');
+    delete el.dataset.sendoff;
+    delete el.dataset.review;
+    el.querySelector('.review-strip')?.remove();
+    $('finish-eyebrow')?.remove();
+    $('finish-score').classList.remove('score-pill');
+    $('finish-text').classList.remove('msg');
+    $('again-btn').textContent = T('again');
+  };
+
+  // Review round: no bonus, no levels / records; the coins were paid per answer. Math progress stays as it was.
+  const finishReview = () => {
+    if (session.finished) return;
+    session.finished = true;
+    const { score, tasks } = session;
+    const n = tasks.length;
+    KF.finishGame(SLUG, { score, max: n, bonus: 0 });
+    const coins = Math.round(Math.max(0, KF.get().coins - session.startCoins) * 10) / 10;
+    const el = $('finish');
+    el.dataset.review = '1';
+    $('finish-title').before(h('p', { id: 'finish-eyebrow', class: 'eyebrow', text: T('reviewLabel') }));
+    $('finish-title').textContent = T('reviewDone');
+    $('finish-score').classList.add('score-pill');
+    $('finish-score').replaceChildren(`${score} / ${n}`, h('small', { text: '⚽' }));
+    // one tile per question: its station's icon, ✓ right or ↻ to practise again
+    $('finish-score').after(
+      h(
+        'ol',
+        { class: 'review-strip', 'aria-hidden': 'true' },
+        tasks.map((t, i) =>
+          h('li', { class: session.results[i] ? 'ok' : 'again', style: `--i:${i}`, text: stationOf(t.topic)?.icon || '•' }),
+        ),
+      ),
+    );
+    $('finish-text').classList.add('msg');
+    $('finish-text').textContent = T('reviewResult', { score, n, coins });
+    $('finish-report').hidden = true;
+    $('again-btn').textContent = T('reviewMistakes');
+    show('finish');
+    $('again-btn').focus({ preventScroll: true });
+  };
+
   const finish = () => {
     ctrl = null;
+    resetFinish();
+    if (session.mode === 'review') return finishReview();
     const { score, tasks, mode, topic, level } = session;
     const max = tasks.length;
-    delete $('finish').dataset.sendoff;
     // Held training coins: one per right answer, paid once at a normal finish (the daily budget applies).
     if (mode === 'train' && !session.paid) {
       session.paid = true;
@@ -447,7 +544,9 @@
     $('again-btn').focus({ preventScroll: true });
   };
 
-  $('again-btn').addEventListener('click', () => (session.mode === 'exam' ? startExam() : startTraining(session.topic, session.level)));
+  $('again-btn').addEventListener('click', () =>
+    session.mode === 'review' ? openMistakes() : session.mode === 'exam' ? startExam() : startTraining(session.topic, session.level),
+  );
   $('hub-btn').addEventListener('click', () => {
     ctrl = null;
     renderHub();
@@ -456,6 +555,7 @@
   $('exam-btn').addEventListener('click', startExam);
 
   // ---------- My mistakes (shared/mistakes.js) ----------
+  const MISTAKES = !!window.KFMistakes;
   // A key is a skill `topic.level.v1`: shown as its station, the level's title and the last wrong example (question + right answer).
   const mistakeInfo = (key) => {
     const m = /^([a-z]+)\.(\d+)\.v1$/.exec(key);
@@ -471,29 +571,33 @@
     };
   };
   let mistakeLog = null;
-  const openMistakes = () => {
+  const openMistakes = (note = '') => {
     ctrl = null;
     session = null;
     mistakeLog = KF.mistakes(SLUG);
     show('mistakes');
     KFMistakes.render($('mistakes'), {
       slug: SLUG,
-      today: new Date().toISOString().slice(0, 10),
+      today: today(),
       log: mistakeLog,
       describe: mistakeInfo,
       onBack: () => closeMistakes(),
+      review: { count: reviewPlan(mistakeLog, today()).count, onStart: () => startReview() },
     });
+    if (note)
+      $('mistakes')
+        .querySelector('.kfm-head')
+        ?.after(h('p', { class: 'kfm-note', id: 'review-note', role: 'status', text: note }));
   };
   const closeMistakes = () => {
     renderHub();
     show('hub');
     $('mistakes-btn').focus({ preventScroll: true });
   };
-  const MISTAKES = !!window.KFMistakes;
   $('mistakes-btn').hidden = !MISTAKES;
   if (MISTAKES) {
     $('mistakes-btn').textContent = KFMistakes.label();
-    $('mistakes-btn').addEventListener('click', openMistakes);
+    $('mistakes-btn').addEventListener('click', () => openMistakes());
   }
 
   // ---------- Shared widgets ----------
@@ -1409,7 +1513,8 @@
         closeMistakes();
         return true;
       }
-      if ($('play').hidden) return false;
+      const reviewFinish = !$('finish').hidden && $('finish').dataset.review === '1';
+      if ($('play').hidden && !reviewFinish) return false;
       ctrl = null;
       renderHub();
       show('hub');
@@ -1439,6 +1544,8 @@
         return session;
       },
       openMistakes: () => MISTAKES && openMistakes(),
+      startReview: () => startReview(),
+      reviewPlan: (log, day) => reviewPlan(log, day),
     };
   renderHub();
   if (MISTAKES && KFMistakes.deepLink()) openMistakes();

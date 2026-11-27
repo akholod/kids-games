@@ -20,6 +20,8 @@ const UNITS = [
   'sociales-clima',
   'naturales-animales',
 ];
+// games with a review round: the school units + math-exam (.pi/plan-math-review.md §5)
+const REVIEW_GAMES = [...UNITS, 'math-exam'];
 
 // KF.mistake(slug, key, o) for each outcome letter of `outs` ('w' | 's' | 'r'), at the clock time `when`.
 const log = async (page, when, slug, key, outs) => {
@@ -36,13 +38,13 @@ const card = (page, slug) => page.locator(`#games-list a.game-card[href="games/$
 // ---------- catalog: markup ----------
 
 test.describe('catalog badge', () => {
-  test('exactly the 8 school units have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
+  test('exactly the 8 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
     page,
   }) => {
     await open(page, '/');
     const slugs = await page.locator('#games-list .game-review').evaluateAll((els) => els.map((e) => e.dataset.slug));
-    expect(slugs.sort()).toEqual([...UNITS].sort());
-    for (const s of UNITS) {
+    expect(slugs.sort()).toEqual([...REVIEW_GAMES].sort());
+    for (const s of REVIEW_GAMES) {
       await expect(badge(page, s)).toBeHidden();
       expect(await badge(page, s).evaluate((e) => e.hidden)).toBe(true);
       await expect(badge(page, s)).toHaveAttribute('href', `games/${s}/?fallos`);
@@ -68,7 +70,8 @@ test.describe('catalog badge', () => {
     await log(page, at(TODAY, '09:00'), SP, 'x/u2', 'ww');
     await F(page, TODAY, SP, 'x/fixed'); // fixed today, due tomorrow
     await log(page, at(TODAY, '11:30'), 'naturales-animales', 'x/u', 'w');
-    for (const other of ['math-exam', 'word-match', 'chytanka', 'dictado']) await log(page, at(TODAY, '11:40'), other, 'x/u', 'w');
+    for (const other of ['word-match', 'chytanka', 'dictado']) await log(page, at(TODAY, '11:40'), other, 'x/u', 'w');
+    await log(page, at(TODAY, '11:40'), 'math-exam', 'valor.1.v1', 'w');
     await page.clock.setFixedTime(at(TODAY, '12:00'));
 
     await expect(badge(page, SP)).toBeVisible();
@@ -76,8 +79,9 @@ test.describe('catalog badge', () => {
     await expect(badge(page, SP)).toHaveAttribute('aria-label', 'El planeta donde vivimos — Питань на повторення: 3');
     await expect(badge(page, 'naturales-animales')).toHaveText('🔁 1');
     await expect(badge(page, 'naturales-animales')).toHaveAttribute('aria-label', 'Сафарі-експедиція — Питань на повторення: 1');
-    await expect(page.locator('#games-list .game-review:visible')).toHaveCount(2);
-    await expect(page.locator('#games-list .game-review')).toHaveCount(8);
+    await expect(badge(page, 'math-exam')).toHaveText('🔁 1');
+    await expect(page.locator('#games-list .game-review:visible')).toHaveCount(3);
+    await expect(page.locator('#games-list .game-review')).toHaveCount(9);
   });
 
   test('es: aria-label in Spanish, no Cyrillic on the catalog with a badge', async ({ page }) => {

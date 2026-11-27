@@ -237,6 +237,7 @@
     },
     {
       slug: 'math-exam',
+      reviewRound: true,
       title: 'Examen de mates',
       emoji: '📝',
       category: 'math',

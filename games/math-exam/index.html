@@ -75,6 +75,7 @@
 .fb-box.ok{background:#e3f4cb}
 .fb-box.miss{background:#fff1d1}
 .cards{display:flex;gap:6px;align-items:center}
+.cards[hidden]{display:none}
 .cards i{display:block;width:16px;height:22px;border-radius:3px;border:2px solid #ffffff55}
 .cards i.yellow{background:#ffd23f;border-color:#ffd23f}
 .cards i.red{background:#e2453c;border-color:#e2453c}
@@ -274,6 +275,8 @@ dialog::backdrop{background:#0a2a1d99}
   .side .kbd-hint{font-size:.8rem}
 }
 @media(hover:none){.kbd-hint,.choice kbd{display:none}}
+/* review finish on short laptops (1280×650): under this page's header it needs a little less air than in the school units */
+@media(max-height:700px){#finish[data-review] h1{margin-bottom:10px}#finish[data-review] .score-pill{margin-bottom:10px}}
 </style>
 <script src="../../shared/site.js"></script>
 </head>

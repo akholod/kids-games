@@ -89,5 +89,9 @@ Levels: 1 'Juntar y quitar' (direct wording: "…Llegan 1268 más. ¿Cuántos af
 - `makeExam({ count = 12, weights })` → mixed array of tasks across topics/levels (kinds: choice, number, packs, decompose, column, round, problema, fix); `weights` = `{ topicKey: number }` to bias toward weak topics.
 - `weakWeights(stats)` → weights from per-topic stats `{ [topic]: { right, total } }` (lower accuracy → higher weight, min weight > 0).
 
+## Review round (mistake log → skills)
+- Skill key = `<topic>.<level>.v1` (the mistake-log key). `parseSkillKey(key)` → `{ key, topic, level }` or `null`: strict (canonical number, `v1`, topic in `LEVELS`, the exact level exists; never clamped like `makeTask` does, so `valor.99.v1`, `valor.0.v1`, `valor.02.v1`, `v2`, unknown topics → `null`).
+- `reviewPlan(keys)` → `{ count, skills }`: invalid keys dropped, duplicates once, `count` = all valid skills, `skills` = the first 8 (log order = rank), spread over topics (the topic with most skills left that differs from the previous one goes next, ties by rank). No RNG: the caller makes one fresh `makeTask(skill.topic, skill.level)` per skill.
+
 ## Persistence (done in index.html, not engine)
 `KF.gameData('math-exam')` / `KF.gameData('math-exam', data)` — store `{ topics: { [topic]: { right, total } }, levels: { [topic]: unlockedLevel } }`.

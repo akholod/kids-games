@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'math-review',
+    date: '2026-11-27',
+    sites: ['uk', 'es'],
+    icon: '🔁',
+    game: 'math-exam',
+    uk: {
+      title: 'Повторення в Examen de mates',
+      text: 'В Examen de mates теж можна потренувати помилки! На екрані «📋 Мої помилки» натисни «🔁 Потренувати помилки» — і отримаєш нові приклади з тем, які були важкими.',
+    },
+    es: {
+      title: 'Repaso en Examen de mates',
+      text: '¡Ahora también puedes repasar tus fallos en Examen de mates! En «📋 Mis fallos» pulsa «🔁 Repasar mis fallos» y te saldrán ejercicios nuevos de los temas más difíciles.',
+    },
+  },
+  {
     id: 'review-reminder',
     date: '2026-11-26',
     sites: ['uk', 'es'],

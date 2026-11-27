@@ -362,7 +362,17 @@ interface MathExamTask {
   [k: string]: any;
 }
 
+interface MathExamSkill {
+  key: string;
+  topic: MathExamTopic;
+  level: number;
+}
+
 interface MathExamAPI {
+  /** `topic.level.v1` → its skill; null for anything but a known topic, an existing level and v1 (never clamped). */
+  parseSkillKey(key: string): MathExamSkill | null;
+  /** Review round: valid skills deduped; `count` = all of them, `skills` = the first 8, spread over topics (no RNG). */
+  reviewPlan(keys: readonly string[]): { count: number; skills: MathExamSkill[] };
   fmt(n: number): string;
   PLACES: { key: string; es: string; ua: string; value: number }[];
   TOPICS: { key: string; es: string; ua: string }[];

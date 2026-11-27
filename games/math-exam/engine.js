@@ -1226,7 +1226,51 @@
     return out;
   };
 
+  // ---------- Review round: skill keys `topic.level.v1` from the mistake log ----------
+  const REVIEW_MAX = 8;
+
+  // Strict: canonical key, version v1, a known topic and a level that exists (no clamping, unlike makeTask).
+  const parseSkillKey = (key) => {
+    const m = typeof key === 'string' ? /^([a-z]+)\.(0|[1-9]\d*)\.v1$/.exec(key) : null;
+    if (!m || !Object.hasOwn(LEVELS, m[1])) return null;
+    const level = Number(m[2]);
+    return LEVELS[m[1]].some((l) => l.level === level) ? { key, topic: /** @type {MathExamTopic} */ (m[1]), level } : null;
+  };
+
+  // Valid skills in the log's order (deduped); `count` = all of them, `skills` = the first 8, spread over topics: the topic with
+  // most skills left that differs from the previous one goes next (ties: the better rank). No randomness.
+  const reviewPlan = (keys = []) => {
+    const seen = new Set();
+    const all = [];
+    for (const k of keys) {
+      const s = parseSkillKey(k);
+      if (s && !seen.has(s.key)) {
+        seen.add(s.key);
+        all.push(s);
+      }
+    }
+    const groups = new Map();
+    all.slice(0, REVIEW_MAX).forEach((s, rank) => {
+      if (!groups.has(s.topic)) groups.set(s.topic, []);
+      groups.get(s.topic).push({ s, rank });
+    });
+    const skills = [];
+    let prev = null;
+    while (groups.size) {
+      const cands = [...groups.entries()].filter(([t]) => t !== prev);
+      const [topic, list] = (cands.length ? cands : [...groups.entries()]).reduce((a, b) =>
+        b[1].length > a[1].length || (b[1].length === a[1].length && b[1][0].rank < a[1][0].rank) ? b : a,
+      );
+      skills.push(list.shift().s);
+      if (!list.length) groups.delete(topic);
+      prev = topic;
+    }
+    return { count: all.length, skills };
+  };
+
   globalThis.MathExam = {
+    parseSkillKey,
+    reviewPlan,
     fmt,
     PLACES,
     TOPICS,
