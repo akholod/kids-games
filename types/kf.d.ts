@@ -227,6 +227,189 @@ interface KFAuth {
   logout(opts?: { force?: boolean }): Promise<{ ok: boolean; lost?: boolean }>;
 }
 
+// ---- card exchanger (BACKEND.md «Card exchanger») ----
+
+type KFTradeCollection = 'cards' | 'creatures';
+/** The manifest's `cat`: football cards `common | futsal | rare | legend`, creatures `common | rare | legend`. */
+type KFTradeRarity = 'common' | 'futsal' | 'rare' | 'legend';
+
+/** One deposited copy: the offer (`offerStatus`) and its token (`tokenStatus`). Times are ms since epoch. */
+interface KFTradeEntry {
+  id: number;
+  /** Where the token is now (1 = general). */
+  exchangerId: number;
+  /** Where the card was deposited. */
+  originId: number;
+  collection: KFTradeCollection;
+  /** The deposited card. */
+  cardId: string;
+  rarity: KFTradeRarity;
+  depositedAt: number;
+  /** depositedAt + 72 h: the system fallback in the general exchanger. */
+  fallbackAt: number;
+  offerStatus: 'available' | 'taken' | 'returned';
+  tokenStatus: 'waiting' | 'redeemed' | 'cancelled';
+  receivedCard: string | null;
+  receivedSource: 'player' | 'system' | null;
+  doneAt: number | null;
+}
+
+interface KFTradeFriend {
+  id: number;
+  name: string;
+  avatar: string;
+}
+
+interface KFTradeExchanger {
+  id: number;
+  kind: 'friend' | 'general';
+  status: 'pending' | 'active' | 'closing' | 'closed' | 'declined' | 'expired';
+  rev: number;
+  friend: KFTradeFriend | null;
+  inviterId: number | null;
+  invitedByMe: boolean;
+  createdAt: number;
+  /** Invitation expiry. */
+  expiresAt: number | null;
+  closingAt: number | null;
+  /** closingAt + 72 h. */
+  closesAt: number | null;
+  closedAt: number | null;
+  closedBy: number | null;
+}
+
+type KFTradeNotificationKind =
+  | 'invite'
+  | 'invite_accepted'
+  | 'invite_declined'
+  | 'invite_expired'
+  | 'closing'
+  | 'closed'
+  | 'award'
+  | 'offer_taken'
+  | 'refund';
+
+/** `payload` per kind: see BACKEND.md «Notification kinds». */
+interface KFTradeNotification {
+  id: number;
+  kind: KFTradeNotificationKind;
+  ref: string;
+  payload: any;
+  createdAt: number;
+}
+
+interface KFTradeLimits {
+  openTokens: number;
+  depositsPerDay: number;
+  exchangers: number;
+  invitesPerDay: number;
+  inviteExpiryDays: number;
+  requestsPerMinute: number;
+  closingHours: number;
+  fallbackHours: number;
+}
+
+/** `GET /api/trade` (also carried by every answer and by the 'trade' event). */
+interface KFTradeView {
+  eligible: boolean;
+  generalId: number;
+  limits: KFTradeLimits;
+  usage: { openTokens: number; depositsToday: number; exchangers: number; invitesToday: number } | null;
+  /** Current server progress.rev; when newer than the local base the client has already pulled (or is pulling). */
+  progressRev: number;
+  entries: KFTradeEntry[];
+  exchangers: KFTradeExchanger[];
+  notifications: KFTradeNotification[];
+}
+
+interface KFTradePlayer extends KFTradeFriend {
+  /** An open exchanger with me, if any. */
+  exchanger: { id: number; status: KFTradeExchanger['status'] } | null;
+}
+
+/** A friend's available offer; `owned` = I already own that card (cannot be chosen). */
+interface KFTradeOffer {
+  id: number;
+  collection: KFTradeCollection;
+  cardId: string;
+  rarity: KFTradeRarity;
+  depositedAt: number;
+  owned: boolean;
+}
+
+interface KFTradeOutcome {
+  kind: 'invite' | 'respond' | 'deposit' | 'redeem' | 'close' | 'ack';
+  exchangerId?: number;
+  status?: KFTradeExchanger['status'];
+  /** invite: crossed invitations were merged into an accepted exchanger. */
+  crossed?: boolean;
+  /** deposit/redeem: the token's id. */
+  entryId?: number;
+  collection?: KFTradeCollection;
+  /** deposit: the deposited card; redeem: the received card. */
+  cardId?: string;
+  rarity?: KFTradeRarity;
+  tokenId?: number;
+  offerId?: number;
+  source?: 'player' | 'system';
+  closingAt?: number;
+  closesAt?: number;
+  acked?: number;
+}
+
+/** Answer of a mutation (`ok: true`). The inventory is already reconciled into `KF.get()` when `progress` is present. */
+interface KFTradeMutation {
+  outcome: KFTradeOutcome;
+  exchanger?: KFTradeExchanger;
+  entry?: KFTradeEntry;
+  progress?: { rev: number; state: KFState };
+  trade: KFTradeView;
+  replayed?: boolean;
+}
+
+/**
+ * Client errors (no server answer): `'auth'` (guest / session lost), `'offline'` (no network or the answer was not seen:
+ * the action is kept and retried with the same operationId), `'unsafe'` (no Web Locks: `KF.syncSafe` is false).
+ * `'conflict'` = progress changed meanwhile (already reconciled; retry once). Server codes: `not_eligible`, `no_duplicate`,
+ * `no_missing`, `limit`, `closed`, `offer_unavailable`, `token_done`, `idempotency_mismatch`, `not_found`, `bad_request`, …
+ */
+interface KFTradeFail {
+  ok: false;
+  error: string;
+  retryAfter?: number;
+  /** error `limit`: which limit. */
+  limit?: 'tokens' | 'deposits' | 'exchangers' | 'invites' | 'invite_same' | 'pair' | 'rate';
+  /** error `not_eligible` on an invitation: the invited friend is not eligible. */
+  who?: 'friend';
+  /** limit `pair`: the existing exchanger. */
+  exchangerId?: number;
+}
+
+type KFTradeResult<T> = ({ ok: true } & T) | KFTradeFail;
+
+interface KFTradeAPI {
+  /** `GET /api/trade`. Resolves a not-yet-answered earlier action first; pulls progress when the server awarded cards meanwhile. */
+  load(): Promise<KFTradeResult<KFTradeView>>;
+  /** Eligible active players (friend picker). */
+  players(): Promise<KFTradeResult<{ players: KFTradePlayer[] }>>;
+  /** One exchanger with my entries in it and the friend's available offers. */
+  get(id: number): Promise<KFTradeResult<{ exchanger: KFTradeExchanger; entries: KFTradeEntry[]; offers: KFTradeOffer[]; progressRev: number; serverTime: number }>>;
+  invite(friendId: number): Promise<KFTradeResult<KFTradeMutation>>;
+  respond(id: number, accept: boolean): Promise<KFTradeResult<KFTradeMutation>>;
+  /** Put ONE duplicate (count >= 2) into exchanger `id` (1 = general). */
+  deposit(id: number, cardId: string, collection?: KFTradeCollection): Promise<KFTradeResult<KFTradeMutation>>;
+  /** Friend exchangers: spend token `tokenId` on the friend's offer `offerId`. */
+  redeem(id: number, tokenId: number, offerId: number): Promise<KFTradeResult<KFTradeMutation>>;
+  /** Active → closing (72 h); a pending invitation is cancelled / declined. */
+  close(id: number): Promise<KFTradeResult<KFTradeMutation>>;
+  /** Marks notifications as read (≤ 100 ids). */
+  ack(ids: number[]): Promise<KFTradeResult<KFTradeMutation>>;
+  /** `?parent` only: moves the sandbox clock forward and runs the lazy passes (emits 'trade' when something changed). */
+  _sandboxAdvance?(hours: number): void;
+  /** `?parent` only: forgets the sandbox exchanger data (re-seeded on the next call). */
+  _sandboxReset?(): void;
+}
+
 // ---- events ----
 
 interface KFEvents {
@@ -239,6 +422,8 @@ interface KFEvents {
   /** slug of the game that reached its daily cap */
   'earn-cap': string;
   auth: { user: KFUser | null; status: KFAuthStatus };
+  /** The fresh trade view after an answer / a load that changed the trade state (inventory changes also fire 'change'). */
+  trade: KFTradeView;
 }
 
 // ---- KF ----
@@ -256,8 +441,12 @@ interface KFAPI {
   PACK_PRICE: number;
   PACK_SIZE: number;
   TEST_MODE: boolean;
+  /** false without Web Locks (`navigator.locks`): tabs are not coordinated, trade actions must stay disabled. */
+  syncSafe: boolean;
   AVATARS: string[];
   auth: KFAuth;
+  /** Card exchanger. */
+  trade: KFTradeAPI;
   /** Three-way state merge (exposed for unit tests). */
   _merge3(base: any, local: any, server: any): KFState;
 
@@ -313,8 +502,12 @@ interface KFAPI {
   sellDuplicate(id: string, col?: KFCollection): number;
   sellAllDuplicates(col?: KFCollection): number;
   exportCode(): string;
+  /** Guests and the `?parent` sandbox only. Refused (returns false, nothing changes) for a real logged-in account. */
   importCode(code: string): boolean;
-  reset(): void;
+  /** Guests and the `?parent` sandbox only. Returns false (nothing changes) for a real logged-in account. */
+  reset(): boolean;
+  /** false while a real account is logged in: `importCode()` / `reset()` are refused (the catalog explains why). */
+  parentToolsAllowed(): boolean;
 }
 
 // ---- kf-ui.js ----

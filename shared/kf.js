@@ -765,20 +765,78 @@
     }
   };
 
-  // Logged-in user (never in test mode) and its sync slot { base, baseRev, dirty, outbox }.
+  // Logged-in user (never in test mode) and its sync slot { base, baseRev, dirty, outbox, pending, tradeOp }.
+  // `pending` = the PUT that was (or is about to be) sent and whose outcome is not known yet:
+  // { writerId, seq, baseRev, state (the submitted snapshot), results } — persisted BEFORE the request, so any tab or a
+  // reload can resolve it (resend the same snapshot + seq; the server answers an already-accepted seq without applying it).
   let user = TEST_MODE ? null : readJSON(USER_KEY);
   let sync = null;
   /** @type {KFAuthStatus} */
   let authStatus = user ? 'pending' : 'guest';
+  // Generations checked on every async completion: `gen` = account (login/logout/another tab switched the user),
+  // `slotGen` = the sync slot object was replaced (load(): this tab re-read it, e.g. after a storage event).
+  let gen = 0;
+  let slotGen = 0;
+  // The slot JSON as last written/read by this tab, and whether the last write failed (then storage is not the truth).
+  let lastRaw = null;
+  let persistFailed = false;
+
+  const validPending = (p) => {
+    const ok =
+      p &&
+      typeof p === 'object' &&
+      typeof p.writerId === 'string' &&
+      p.writerId.length > 0 &&
+      p.writerId.length <= 40 &&
+      Number.isInteger(p.seq) &&
+      p.seq > 0 &&
+      Number.isInteger(p.baseRev) &&
+      p.state &&
+      typeof p.state === 'object' &&
+      Array.isArray(p.results);
+    return ok ? { writerId: p.writerId, seq: p.seq, baseRev: p.baseRev, state: merge(fresh(), p.state), results: p.results } : null;
+  };
+
+  // The trade action sent (or about to be) whose answer was not seen: { operationId, path, payload, inventory }.
+  // Persisted before sending; kept on an uncertain failure and resent with the same operationId (the server replays it).
+  const OP_RE = /^[A-Za-z0-9_-]{8,64}$/;
+  const validOp = (o) =>
+    o &&
+    typeof o === 'object' &&
+    typeof o.operationId === 'string' &&
+    OP_RE.test(o.operationId) &&
+    typeof o.path === 'string' &&
+    o.path.startsWith('/trade') &&
+    o.payload &&
+    typeof o.payload === 'object' &&
+    !Array.isArray(o.payload) &&
+    typeof o.inventory === 'boolean'
+      ? { operationId: o.operationId, path: o.path, payload: o.payload, inventory: o.inventory }
+      : null;
 
   const load = () => {
+    slotGen++;
     if (user) {
-      const slot = readJSON(slotKey(user.id)) || {};
+      let raw = null;
+      try {
+        raw = store.getItem(slotKey(user.id));
+      } catch {
+        // unreadable storage: start empty
+      }
+      lastRaw = raw;
+      let slot = {};
+      try {
+        slot = (raw && JSON.parse(raw)) || {};
+      } catch {
+        // damaged slot: start empty
+      }
       sync = {
         base: merge(fresh(), slot.base || {}),
         baseRev: slot.baseRev || 0,
         dirty: !!slot.dirty,
         outbox: slot.outbox || [],
+        pending: validPending(slot.pending),
+        tradeOp: validOp(slot.tradeOp),
       };
       return pruneMistakes(merge(fresh(), slot.state || {}), today());
     }
@@ -797,17 +855,21 @@
 
   const persist = () => {
     try {
-      if (sync) store.setItem(slotKey(user.id), JSON.stringify({ state, ...sync }));
-      else store.setItem(KEY, JSON.stringify(state));
+      if (sync) {
+        const raw = JSON.stringify({ state, ...sync });
+        store.setItem(slotKey(user.id), raw);
+        lastRaw = raw;
+      } else store.setItem(KEY, JSON.stringify(state));
+      persistFailed = false;
     } catch {
       // storage full or disabled — progress lives only in memory
+      persistFailed = true;
     }
   };
 
   const save = () => {
     if (sync) {
       sync.dirty = true;
-      localVer++;
       if (authStatus !== 'expired') {
         setStatus('pending');
         schedulePush();
@@ -974,10 +1036,62 @@
   let pushTimer = 0;
   let retryTimer = 0;
   let failures = 0;
-  let localVer = 0;
   let inflight = null;
   let syncing = null;
+  let syncingGen = -1;
   let lastPull = 0;
+  // The highest write seq the server confirmed for this browser (GET ?writer=): new seqs always start above it.
+  let knownAck = 0;
+
+  // Web Locks: one account-scoped lock around pull/push reconciliation, shared by all tabs of the browser.
+  // Without them (old browsers) sync behaves as before and `KF.syncSafe` is false (trade actions must stay disabled).
+  const LOCKS =
+    !TEST_MODE && typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function'
+      ? navigator.locks
+      : null;
+  const REQUEST_TIMEOUT = 30000; // a hung request must not hold the account lock for ever
+
+  // Stable per-browser writer id (localStorage; every tab and every account of the browser share it).
+  const WRITER_KEY = 'kf-writer';
+  const seqKey = (id) => `kf-wseq-u${id}`;
+  let memWriter = '';
+  const getWriter = () => {
+    let id = '';
+    try {
+      id = store.getItem(WRITER_KEY) || '';
+    } catch {
+      // memory only
+    }
+    if (/^[\w-]{8,40}$/.test(id)) return id;
+    id = memWriter || uuid().slice(0, 40);
+    memWriter = id;
+    try {
+      store.setItem(WRITER_KEY, id);
+    } catch {
+      // memory only
+    }
+    return id;
+  };
+  // The next write seq of the account: a counter kept outside the sync slot (a dropped slot must never restart it),
+  // never below what the server confirmed.
+  const nextSeq = (uid) => {
+    let n = 0;
+    try {
+      n = Number.parseInt(store.getItem(seqKey(uid)) || '0', 10) || 0;
+    } catch {
+      // memory only
+    }
+    n = Math.max(n, knownAck, memSeq[uid] || 0) + 1;
+    memSeq[uid] = n;
+    try {
+      store.setItem(seqKey(uid), String(n));
+    } catch {
+      // memory only
+    }
+    return n;
+  };
+  /** @type {Record<number, number>} */
+  const memSeq = {};
 
   const setStatus = (status) => {
     if (status === authStatus) return;
@@ -985,9 +1099,11 @@
     emit('auth', { user, status });
   };
 
-  const needsPush = () => !!sync && (sync.dirty || sync.outbox.length > 0);
+  const needsPush = () => !!sync && (sync.dirty || sync.outbox.length > 0 || !!sync.pending);
 
   const api = async (method, path, body, keepalive) => {
+    const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctl && !keepalive ? setTimeout(() => ctl.abort(), REQUEST_TIMEOUT) : 0;
     try {
       const res = await fetch(`/api${path}`, {
         method,
@@ -995,6 +1111,7 @@
         headers: { 'Content-Type': 'application/json' },
         body: body === undefined ? undefined : JSON.stringify(body),
         keepalive: keepalive || undefined,
+        signal: ctl && !keepalive ? ctl.signal : undefined,
       });
       let data = null;
       try {
@@ -1005,6 +1122,8 @@
       return { status: res.status, data: data || {} };
     } catch {
       return { status: 0, data: {} };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   };
 
@@ -1020,6 +1139,39 @@
     retryTimer = setTimeout(() => syncNow(), Math.min(300000, 5000 * 2 ** (failures - 1)));
   };
 
+  // Is `p` still the pending write of the current slot (this tab may have re-read the slot after a storage event)?
+  const isPending = (p) => !!sync?.pending && sync.pending.seq === p.seq && sync.pending.writerId === p.writerId;
+
+  // Another tab may have written the shared slot since this tab last looked: re-read it (called with the account lock held).
+  const reread = () => {
+    if (!user || persistFailed) return;
+    let raw = null;
+    try {
+      raw = store.getItem(slotKey(user.id));
+    } catch {
+      return;
+    }
+    if (raw === null || raw === lastRaw) return;
+    state = load();
+    emit('change', state);
+  };
+
+  // Run `fn` under the account's lock (one tab at a time does pull/push reconciliation). Not re-entrant:
+  // `fn` must call doPush/pull directly, never flush()/syncNow(). Without Web Locks it just runs.
+  const locked = (fn) => {
+    const uid = user?.id;
+    if (!LOCKS || uid === undefined) return fn();
+    return LOCKS.request(`kf-sync-${uid}`, async () => {
+      if (user?.id !== uid || !sync) return false;
+      reread();
+      return fn();
+    });
+  };
+
+  // May a snapshot at `rev` replace the base? The slot object was not replaced meanwhile (`sg` = slotGen when the
+  // request started): as before (the server is the truth, also after a rollback). Replaced: never older than the base now.
+  const installable = (rev, sg) => Number.isInteger(rev) && (slotGen === sg || rev > sync.baseRev);
+
   // Take the server state (at `rev`) into the local copy, merging unsent local changes.
   const absorb = (remoteState, rev) => {
     const remote = merge(fresh(), remoteState || {});
@@ -1034,7 +1186,6 @@
     sync.base = remote;
     sync.baseRev = rev;
     if (checkAchievements()) sync.dirty = true;
-    localVer++;
     persist();
     emit('change', state);
   };
@@ -1044,32 +1195,60 @@
     sync.outbox = sync.outbox.filter((r) => !ids.has(r.id));
   };
 
+  // The pending write `p` was accepted by the server. Later local changes are reconciled with the SUBMITTED snapshot
+  // as base. `remoteState` = the server's current state (answer to an already-accepted seq), else only `rev` of our write.
+  const settle = (p, remoteState, rev, sg) => {
+    sync.pending = null;
+    dropResults(p.results);
+    const ok = installable(rev, sg);
+    if (ok) {
+      sync.base = clone(p.state);
+      sync.baseRev = rev;
+    }
+    sync.dirty = !same(state, p.state);
+    if (ok && remoteState) absorb(remoteState, rev);
+    else persist();
+  };
+
   const doPush = async (keepalive) => {
     clearTimeout(pushTimer);
     const uid = user?.id;
-    for (let i = 0; i < 4 && user?.id === uid && authStatus !== 'expired'; i++) {
-      if (!needsPush()) break;
-      const ver = localVer;
-      const sent = clone(state);
-      const results = sync.outbox.slice(0, 100);
-      const r = await api('PUT', '/progress', { baseRev: sync.baseRev, state: sent, results }, keepalive && i === 0);
-      if (user?.id !== uid) return false;
+    const g = gen;
+    for (let i = 0; i < 4 && gen === g && user?.id === uid && authStatus !== 'expired'; i++) {
+      if (!sync.pending) {
+        if (!needsPush()) break;
+        // persisted BEFORE sending: whoever finds it (another tab, a reload) resolves it instead of re-submitting
+        sync.pending = {
+          writerId: getWriter(),
+          seq: nextSeq(uid),
+          baseRev: sync.baseRev,
+          state: clone(state),
+          results: sync.outbox.slice(0, 100),
+        };
+        persist();
+      }
+      const p = sync.pending;
+      const sg = slotGen;
+      const body = { baseRev: p.baseRev, state: p.state, results: p.results, writerId: p.writerId, writeSeq: p.seq };
+      const r = await api('PUT', '/progress', body, keepalive && i === 0);
+      if (gen !== g || user?.id !== uid || !sync) return false;
+      // slot replaced by another tab while waiting: only a response for the very same pending write still counts
+      if (!isPending(p)) break;
       if (r.status === 200) {
         failures = 0;
-        dropResults(results);
-        sync.base = sent;
-        sync.baseRev = r.data.rev;
-        sync.dirty = localVer !== ver;
-        persist();
+        settle(p, r.data.state, r.data.rev, sg);
       } else if (r.status === 409) {
-        dropResults(results);
-        absorb(r.data.state, r.data.rev);
+        // not accepted (an accepted seq would have answered 200): the snapshot was not applied
+        sync.pending = null;
+        dropResults(p.results);
+        if (installable(r.data.rev, sg)) absorb(r.data.state, r.data.rev);
+        else persist();
       } else {
         fail(r.status);
         return false;
       }
     }
-    if (user && !needsPush()) {
+    if (user && sync && !needsPush()) {
       setStatus('synced');
       return true;
     }
@@ -1079,7 +1258,7 @@
 
   const flush = (keepalive) => {
     if (!user || !sync) return Promise.resolve(false);
-    inflight ||= doPush(keepalive)
+    inflight ||= Promise.resolve(locked(() => doPush(keepalive)))
       .catch(() => false)
       .finally(() => {
         inflight = null;
@@ -1093,12 +1272,24 @@
   };
 
   const pull = async () => {
-    const r = await api('GET', '/progress');
-    if (!user) return;
+    const uid = user?.id;
+    const g = gen;
+    const sg = slotGen;
+    const w = getWriter();
+    const r = await api('GET', `/progress?writer=${encodeURIComponent(w)}`);
+    if (!user || user.id !== uid || gen !== g || !sync) return;
     if (r.status !== 200) return fail(r.status);
-    if (inflight) return; // a push started meanwhile; it will reconcile
+    if (!LOCKS && inflight) return; // a push started meanwhile; it will reconcile
     failures = 0;
-    if (r.data.state && r.data.rev !== sync.baseRev) absorb(r.data.state, r.data.rev);
+    const ack = Number.isInteger(r.data.writeAck) ? r.data.writeAck : null;
+    if (ack !== null) knownAck = Math.max(knownAck, ack);
+    const p = sync.pending;
+    if (p && ack !== null && p.writerId === w && p.seq <= ack) {
+      // the lost PUT was applied: base = the submitted snapshot, then merge the server state
+      settle(p, r.data.state, r.data.rev, sg);
+    } else if (r.data.state && r.data.rev !== sync.baseRev && installable(r.data.rev, sg)) {
+      absorb(r.data.state, r.data.rev);
+    }
     adoptServerUser(r.data.user);
     lastPull = Date.now();
     setStatus(needsPush() ? 'pending' : 'synced');
@@ -1118,19 +1309,27 @@
     return true;
   };
 
-  // Pull, then push whatever is left. Safe to call any time.
+  // Pull, then push whatever is left (an unresolved pending write is resent first: same snapshot, same seq).
+  // Safe to call any time.
+  // A run started for another account (`syncingGen`) is never reused: its pull/push stop when the account changes,
+  // so the new account starts its own run at once (the old run just finishes on its own).
   const syncNow = () => {
-    syncing ||= (async () => {
+    if (syncing && syncingGen === gen) return syncing;
+    syncingGen = gen;
+    const run = (async () => {
       if (inflight) await inflight;
       if (!user) return;
-      await pull();
-      if (user && needsPush() && authStatus !== 'expired') await flush();
+      await locked(async () => {
+        await pull();
+        if (user && sync && needsPush() && authStatus !== 'expired') await (LOCKS ? doPush(false) : flush());
+      });
     })()
       .catch(() => {})
       .finally(() => {
-        syncing = null;
+        if (syncing === run) syncing = null;
       });
-    return syncing;
+    syncing = run;
+    return run;
   };
 
   const guestState = () => {
@@ -1140,6 +1339,7 @@
 
   // Shared by login() and register(): the server session is already set.
   const startSession = async (u, hasGuestProgress) => {
+    gen++;
     user = u;
     try {
       store.setItem(USER_KEY, JSON.stringify(user));
@@ -1253,6 +1453,7 @@
       } catch {
         // ignore
       }
+      gen++;
       user = null;
       state = load();
       authStatus = 'guest';
@@ -1410,6 +1611,806 @@
   /** @type {KFAuth} */
   const authApi = TEST_MODE ? makeSandboxAuth() : auth;
 
+  // ---- Card exchanger (/api/trade*, BACKEND.md): the server owns the inventory change; this side only sends, reconciles and reports ----
+
+  // Operation ids: unique per user action, kept (in the account slot) until the server's answer is known.
+  const newOpId = () =>
+    uuid()
+      .replace(/[^\w-]/g, '-')
+      .slice(0, 64);
+  let tradeSig = { uid: 0, sig: '' };
+
+  // Why a trade request must not even try (no network used): not logged in / session lost, no Web Locks, offline.
+  const tradeGate = () => {
+    if (!user || authStatus === 'expired') return 'auth';
+    if (!LOCKS) return 'unsafe';
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+    return '';
+  };
+
+  // A definite server refusal → { ok: false, error, retryAfter?, limit?, who?, exchangerId? }.
+  const tradeRefusal = (data) => {
+    const out = { ok: false, error: typeof data.error === 'string' ? data.error : 'offline' };
+    for (const k of ['retryAfter', 'limit', 'who', 'exchangerId']) if (data[k] !== undefined) out[k] = data[k];
+    return out;
+  };
+
+  // The server awarded cards while the player was away (general match, fallback, closing returns): pull them in.
+  const catchUp = async (rev) => {
+    for (let i = 0; i < 2 && user && sync && Number.isInteger(rev) && rev > sync.baseRev; i++) await syncNow();
+  };
+
+  // A trade answer carried a progress snapshot: normal reconciliation (merges local changes made meanwhile, runs achievements).
+  const installProgress = (progress, sg) => {
+    if (!sync || !progress || !Number.isInteger(progress.rev) || !progress.state) return;
+    if (progress.rev !== sync.baseRev && installable(progress.rev, sg)) absorb(progress.state, progress.rev);
+    if (needsPush()) {
+      if (authStatus !== 'expired') setStatus('pending');
+      schedulePush();
+    }
+  };
+
+  const tradeRead = async (path) => {
+    const bad = tradeGate();
+    if (bad) return { ok: false, error: bad };
+    const uid = user.id;
+    const g = gen;
+    const r = await api('GET', path);
+    if (!user || user.id !== uid || gen !== g) return { ok: false, error: 'auth' };
+    if (r.status === 0 || r.status === 401 || r.status >= 500) {
+      fail(r.status);
+      return { ok: false, error: r.status === 401 ? 'auth' : 'offline' };
+    }
+    if (r.status !== 200) return tradeRefusal(r.data);
+    failures = 0;
+    await catchUp(r.data.progressRev);
+    return { ok: true, ...r.data };
+  };
+
+  // Before deposit/redeem (account lock held): resolve any pending PUT, pull + flush until nothing is dirty or pending.
+  const tradePreflight = async (g) => {
+    for (let i = 0; i < 3; i++) {
+      await pull();
+      if (needsPush() && user && sync && authStatus !== 'expired' && authStatus !== 'offline') await doPush(false);
+      if (gen !== g || !user || !sync || authStatus === 'expired') return { ok: false, error: 'auth' };
+      if (authStatus === 'offline') return { ok: false, error: 'offline' };
+      if (!needsPush()) return null;
+    }
+    return { ok: false, error: 'conflict' }; // the player keeps changing the progress: try again
+  };
+
+  // Send one stored operation (account lock held).
+  const runTradeOp = async (op) => {
+    const uid = user.id;
+    const g = gen;
+    if (op.inventory) {
+      const stop = await tradePreflight(g);
+      if (stop) return stop;
+    }
+    const sg = slotGen;
+    sync.tradeOp = op;
+    persist(); // BEFORE sending
+    const body = { operationId: op.operationId, ...op.payload };
+    if (op.inventory) body.baseRev = sync.baseRev;
+    const r = await api('POST', op.path, body);
+    if (gen !== g || user?.id !== uid || !sync) return { ok: false, error: 'auth' };
+    if (r.status === 0 || r.status >= 500) {
+      // the answer was not seen: the operation stays stored and is resent with the same id
+      fail(r.status);
+      return { ok: false, error: 'offline' };
+    }
+    if (sync.tradeOp?.operationId === op.operationId) sync.tradeOp = null; // a definite answer
+    persist();
+    if (r.status === 401) {
+      fail(401);
+      return { ok: false, error: 'auth' };
+    }
+    failures = 0;
+    if (r.status === 200) {
+      if (r.data.progress) installProgress(r.data.progress, sg);
+      return { ok: true, ...r.data };
+    }
+    if (r.data.error === 'conflict') {
+      installProgress(r.data.progress, sg);
+      return { ok: false, error: 'conflict' };
+    }
+    return tradeRefusal(r.data);
+  };
+
+  const tradeEmit = (view) => {
+    if (view && user) {
+      tradeSig = { uid: user.id, sig: JSON.stringify([view.eligible, view.entries, view.exchangers, view.notifications]) };
+      emit('trade', view);
+    }
+  };
+
+  const tradeMutate = async (path, payload, inventory) => {
+    const bad = tradeGate();
+    if (bad) return { ok: false, error: bad };
+    const uid = user.id;
+    const g = gen;
+    const res = await locked(async () => {
+      if (gen !== g || user?.id !== uid || !sync) return { ok: false, error: 'auth' };
+      const old = sync.tradeOp;
+      if (old && !(old.path === path && same(old.payload, payload) && old.inventory === inventory)) {
+        // an earlier action whose answer was never seen: finish it first (the server replays it by operationId)
+        const prev = await runTradeOp(old);
+        if (prev.ok) tradeEmit(prev.trade);
+        if (sync?.tradeOp) return { ok: false, error: 'offline' };
+      }
+      const op = sync?.tradeOp || { operationId: newOpId(), path, payload, inventory };
+      return runTradeOp(op);
+    });
+    const out = res || { ok: false, error: 'auth' };
+    if (out.ok) {
+      tradeEmit(out.trade);
+      await catchUp(out.trade?.progressRev);
+    }
+    return out;
+  };
+
+  const tradeId = (id) => Number.isInteger(id) && id > 0;
+  const BAD = { ok: false, error: 'bad_request' };
+
+  const tradeApi = {
+    async load() {
+      if (!tradeGate() && sync?.tradeOp) {
+        const op = sync.tradeOp;
+        const done = await locked(() => (sync?.tradeOp?.operationId === op.operationId ? runTradeOp(op) : null));
+        if (done?.ok) tradeEmit(done.trade);
+      }
+      const out = await tradeRead('/trade');
+      if (out.ok && user) {
+        const sig = JSON.stringify([out.eligible, out.entries, out.exchangers, out.notifications]);
+        if (tradeSig.uid !== user.id || tradeSig.sig !== sig) tradeEmit(out);
+      }
+      return out;
+    },
+    players: () => tradeRead('/trade/players'),
+    get: (id) => (tradeId(id) ? tradeRead(`/trade/${id}`) : Promise.resolve(BAD)),
+    invite: (friendId) => (tradeId(friendId) ? tradeMutate('/trade/friends', { friendId }, false) : Promise.resolve(BAD)),
+    respond: (id, accept) => (tradeId(id) ? tradeMutate(`/trade/${id}/respond`, { accept: !!accept }, false) : Promise.resolve(BAD)),
+    deposit: (id, cardId, collection = 'cards') =>
+      tradeId(id) && typeof cardId === 'string' && collectionOf(collection)
+        ? tradeMutate(`/trade/${id}/deposit`, { collection, cardId }, true)
+        : Promise.resolve(BAD),
+    redeem: (id, tokenId, offerId) =>
+      tradeId(id) && tradeId(tokenId) && tradeId(offerId)
+        ? tradeMutate(`/trade/${id}/redeem`, { tokenId, offerId }, true)
+        : Promise.resolve(BAD),
+    close: (id) => (tradeId(id) ? tradeMutate(`/trade/${id}/close`, {}, false) : Promise.resolve(BAD)),
+    ack: (ids) =>
+      Array.isArray(ids) && ids.length <= 100 && ids.every(tradeId)
+        ? tradeMutate('/trade/notifications/ack', { ids }, false)
+        : Promise.resolve(BAD),
+  };
+
+  // ---- Test mode: the same KF.trade API on fake data in sessionStorage 'kf-test-trade' (never the network) ----
+  // Fixtures (seeded once per tab; ids: friends 101–104, exchangers 2–3, entries/notifications from 1):
+  //  - friends 101–103 eligible with shirts, 104 not eligible (hidden from players(); inviting him → not_eligible who:'friend');
+  //  - general pool: offers of football commons (2) and a rare creature from friends; my waiting token for a football rare
+  //    (nothing suitable: waits) and an OVERDUE one (80 h) for a common creature → resolved by the system fallback on the first call;
+  //  - exchanger 2: an incoming invitation from 101 (pending); exchanger 3: active with 102, with 102's offers of both collections
+  //    and one of my own waiting tokens (football common).
+  // The sandbox player's own cards/creatures change through the normal state (album updates, achievements run).
+  // KF.trade._sandboxAdvance(hours) moves the clock (72 h closing / fallback, 7-day invitation expiry) and runs the lazy passes.
+  const makeSandboxTrade = () => {
+    const TKEY = 'kf-test-trade';
+    const HOUR = 36e5;
+    const DAY = 24 * HOUR;
+    const GENERAL = 1;
+    const FALLBACK = 72 * HOUR;
+    const CLOSING = 72 * HOUR;
+    const INVITE = 7 * DAY;
+    const LIMITS = {
+      openTokens: 10,
+      depositsPerDay: 10,
+      exchangers: 2,
+      invitesPerDay: 5,
+      inviteExpiryDays: 7,
+      requestsPerMinute: 30,
+      closingHours: 72,
+      fallbackHours: 72,
+    };
+    const NAMES = LANG === 'es' ? ['Marco', 'Sofía', 'Daniel', 'Olga'] : ['Марко', 'Софія', 'Данило', 'Оля'];
+    const SHIRTS = ['k:stripes:red:white:7', 'k:hoops:blue:yellow:10', 'k:sash:green:white:9', 'k:halves:purple:white:1'];
+    /** @typedef {{ id: number, owner: number, ex: number, origin: number, col: string, cardId: string, rarity: string, at: number, offer: string, token: string, got: string|null, src: string|null, done: number|null }} SbxEntry */
+    /** @typedef {{ id: number, status: string, inviter: number, friend: number, createdAt: number, expiresAt: number, closingAt: number|null, closedAt: number|null, closer: number|null, rev: number }} SbxEx */
+    /** @typedef {{ id: number, kind: string, ref: string, payload: any, createdAt: number, acked: boolean }} SbxNote */
+    /** @type {{ v: number, shift: number, rev: number, eligible: boolean, next: { ex: number, entry: number, note: number }, entries: SbxEntry[], exchangers: SbxEx[], notes: SbxNote[], invites: { friend: number, at: number }[] }} */
+    let box;
+
+    const pickCard = (/** @type {string} */ col, /** @type {string} */ cat, /** @type {number} */ i) => {
+      const list = COLLECTIONS[col].items.filter((c) => c.cat === cat);
+      return list.length ? list[i % list.length].id : null;
+    };
+    const seed = () => {
+      const t = Date.now();
+      const b = {
+        v: 1,
+        shift: 0,
+        rev: 1,
+        eligible: false,
+        next: { ex: 4, entry: 1, note: 1 },
+        entries: /** @type {SbxEntry[]} */ ([]),
+        exchangers: /** @type {SbxEx[]} */ ([]),
+        notes: /** @type {SbxNote[]} */ ([]),
+        invites: [],
+      };
+      const entry = (owner, ex, col, cat, i, ageH) => {
+        const cardId = pickCard(col, cat, i);
+        if (cardId) {
+          b.entries.push({
+            id: b.next.entry++,
+            owner,
+            ex,
+            origin: ex,
+            col,
+            cardId,
+            rarity: cat,
+            at: t - ageH * HOUR,
+            offer: 'available',
+            token: 'waiting',
+            got: null,
+            src: null,
+            done: null,
+          });
+        }
+      };
+      // general: my overdue token (creature common), my waiting token (football rare), the pool of friends' offers
+      entry(0, GENERAL, 'creatures', 'common', 0, 80);
+      entry(0, GENERAL, 'cards', 'rare', 0, 1);
+      entry(101, GENERAL, 'cards', 'common', 1, 30);
+      entry(102, GENERAL, 'cards', 'common', 2, 10);
+      entry(103, GENERAL, 'creatures', 'rare', 1, 5);
+      // the friends' offers have no token of their own that matters here
+      for (const e of b.entries) if (e.owner) e.token = 'cancelled';
+      // incoming invitation (exchanger 2) and an active exchanger with 102 (exchanger 3)
+      b.exchangers.push({
+        id: 2,
+        status: 'pending',
+        inviter: 101,
+        friend: 101,
+        createdAt: t - HOUR,
+        expiresAt: t - HOUR + INVITE,
+        closingAt: null,
+        closedAt: null,
+        closer: null,
+        rev: 0,
+      });
+      b.exchangers.push({
+        id: 3,
+        status: 'active',
+        inviter: 0,
+        friend: 102,
+        createdAt: t - 2 * DAY,
+        expiresAt: t - 2 * DAY + INVITE,
+        closingAt: null,
+        closedAt: null,
+        closer: null,
+        rev: 1,
+      });
+      b.notes.push({
+        id: b.next.note++,
+        kind: 'invite',
+        ref: 'invite:2',
+        payload: { exchangerId: 2, from: { id: 101, name: NAMES[0], avatar: SHIRTS[0] }, expiresAt: t - HOUR + INVITE },
+        createdAt: t - HOUR,
+        acked: false,
+      });
+      const n0 = b.entries.length;
+      entry(102, 3, 'cards', 'common', 3, 20);
+      entry(102, 3, 'cards', 'rare', 1, 18);
+      entry(102, 3, 'creatures', 'common', 1, 12);
+      entry(102, 3, 'creatures', 'common', 2, 6);
+      for (const e of b.entries.slice(n0)) e.token = 'cancelled';
+      entry(0, 3, 'cards', 'common', 4, 2);
+      return b;
+    };
+    const read = () => {
+      const raw = readJSON(TKEY);
+      box = raw && raw.v === 1 && Array.isArray(raw.entries) ? raw : seed();
+    };
+    const write = () => {
+      try {
+        store.setItem(TKEY, JSON.stringify(box));
+      } catch {
+        // memory only
+      }
+    };
+    read();
+
+    const now = () => Date.now() + box.shift;
+    const meId = () => authApi.user?.id ?? 0;
+    const friendOf = (/** @type {number} */ id) => {
+      const i = id - 101;
+      return i >= 0 && i < NAMES.length ? { id, name: NAMES[i], avatar: SHIRTS[i] } : null;
+    };
+    const own = (/** @type {string} */ col, /** @type {string} */ id) => state[COLLECTIONS[col].key][id] || 0;
+    const missing = (/** @type {string} */ col, /** @type {string} */ cat) =>
+      COLLECTIONS[col].items.filter((c) => c.cat === cat && !own(col, c.id)).map((c) => c.id);
+    const give = (/** @type {string} */ col, /** @type {string} */ id, /** @type {number} */ n) => {
+      const bag = state[COLLECTIONS[col].key];
+      bag[id] = Math.max(0, (bag[id] || 0) + n);
+    };
+    const note = (kind, ref, payload) => {
+      if (box.notes.some((n) => n.kind === kind && n.ref === ref)) return;
+      box.notes.push({ id: box.next.note++, kind, ref, payload, createdAt: now(), acked: false });
+    };
+    const item = (/** @type {SbxEntry} */ e) => ({ entryId: e.id, collection: e.col, cardId: e.cardId, rarity: e.rarity });
+    const ackInvite = (/** @type {number} */ exId) => {
+      for (const n of box.notes) if (n.kind === 'invite' && n.ref === `invite:${exId}`) n.acked = true;
+    };
+    const openCount = () => box.exchangers.filter((x) => ['pending', 'active', 'closing'].includes(x.status)).length;
+    const dayStart = () => Math.floor(now() / DAY) * DAY;
+
+    const entryView = (/** @type {SbxEntry} */ e) => ({
+      id: e.id,
+      exchangerId: e.ex,
+      originId: e.origin,
+      collection: e.col,
+      cardId: e.cardId,
+      rarity: e.rarity,
+      depositedAt: e.at,
+      fallbackAt: e.at + FALLBACK,
+      offerStatus: e.offer,
+      tokenStatus: e.token,
+      receivedCard: e.got,
+      receivedSource: e.src,
+      doneAt: e.done,
+    });
+    const exView = (/** @type {SbxEx} */ x) => ({
+      id: x.id,
+      kind: 'friend',
+      status: x.status,
+      rev: x.rev,
+      friend: friendOf(x.friend),
+      inviterId: x.inviter === 0 ? meId() : x.inviter,
+      invitedByMe: x.inviter === 0,
+      createdAt: x.createdAt,
+      expiresAt: x.expiresAt,
+      closingAt: x.closingAt,
+      closesAt: x.closingAt == null ? null : x.closingAt + CLOSING,
+      closedAt: x.closedAt,
+      closedBy: x.closer == null ? null : x.closer === 0 ? meId() : x.closer,
+    });
+    const generalView = () => ({
+      id: GENERAL,
+      kind: 'general',
+      status: 'active',
+      rev: 0,
+      friend: null,
+      inviterId: null,
+      invitedByMe: false,
+      createdAt: 0,
+      expiresAt: null,
+      closingAt: null,
+      closesAt: null,
+      closedAt: null,
+      closedBy: null,
+    });
+    const mine = () => box.entries.filter((e) => e.owner === 0);
+    const tradeView = () => {
+      const t = now();
+      const recent = (/** @type {number | null} */ at) => at == null || t - at < 7 * DAY;
+      const m = mine();
+      return {
+        eligible: box.eligible,
+        generalId: GENERAL,
+        limits: { ...LIMITS },
+        usage: box.eligible
+          ? {
+              openTokens: m.filter((e) => e.token === 'waiting').length,
+              depositsToday: m.filter((e) => e.at >= dayStart()).length,
+              exchangers: openCount(),
+              invitesToday: box.exchangers.filter((x) => x.inviter === 0 && x.createdAt >= dayStart()).length,
+            }
+          : null,
+        progressRev: box.rev,
+        entries: (box.eligible ? m : [])
+          .filter((e) => recent(e.done))
+          .sort((a, b) => b.id - a.id)
+          .map(entryView),
+        exchangers: (box.eligible ? box.exchangers : [])
+          .filter((x) => recent(x.closedAt))
+          .sort((a, b) => b.id - a.id)
+          .map(exView),
+        notifications: box.notes
+          .filter((n) => !n.acked)
+          .map(({ id, kind, ref, payload, createdAt }) => ({ id, kind, ref, payload, createdAt })),
+      };
+    };
+
+    // The lazy passes of the server (every read and mutation): invitation expiry, finalize of closed exchangers, general matching.
+    const finalize = (/** @type {SbxEx} */ x) => {
+      const sum = { returned: [], cancelled: [], movedToGeneral: [] };
+      for (const e of box.entries.filter((en) => en.origin === x.id)) {
+        if (e.offer === 'available') {
+          e.offer = 'returned';
+          if (e.owner === 0) {
+            give(e.col, e.cardId, 1);
+            sum.returned.push(item(e));
+          }
+          if (e.token === 'waiting' && e.ex === x.id) {
+            e.token = 'cancelled';
+            e.done = now();
+            if (e.owner === 0) sum.cancelled.push(item(e));
+          }
+        } else if (e.offer === 'taken' && e.token === 'waiting' && e.ex === x.id) {
+          e.ex = GENERAL;
+          if (e.owner === 0) sum.movedToGeneral.push(item(e));
+        }
+      }
+      x.status = 'closed';
+      x.closedAt = (x.closingAt ?? now()) + CLOSING;
+      x.rev++;
+      note('closed', `closed:${x.id}`, { exchangerId: x.id, ...sum });
+      return sum.returned.length > 0;
+    };
+    const lazy = () => {
+      let inv = false;
+      const t = now();
+      for (const x of box.exchangers) {
+        if (x.status === 'pending' && x.expiresAt <= t) {
+          x.status = 'expired';
+          x.closedAt = t;
+          x.rev++;
+          ackInvite(x.id);
+          if (x.inviter === 0) note('invite_expired', `invite_expired:${x.id}`, { exchangerId: x.id });
+        } else if (x.status === 'closing' && (x.closingAt ?? 0) + CLOSING <= t) inv = finalize(x) || inv;
+      }
+      // my waiting general tokens, oldest first
+      const waiting = box.entries
+        .filter((e) => e.owner === 0 && e.ex === GENERAL && e.token === 'waiting')
+        .sort((a, b) => a.at - b.at || a.id - b.id);
+      for (const e of waiting) {
+        // a deposit was a duplicate, so its own card is never "missing" (the fixtures do not own it)
+        const miss = missing(e.col, e.rarity).filter((id) => id !== e.cardId);
+        if (!miss.length) {
+          // packs completed the rarity: the deposited copy comes back, never a replacement
+          give(e.col, e.cardId, 1);
+          note('refund', `refund:${e.id}`, { ...item(e), reason: 'complete', offer: e.offer === 'available' ? 'removed' : 'system' });
+          if (e.offer === 'available') e.offer = 'returned';
+          e.token = 'cancelled';
+          e.done = t;
+          inv = true;
+          continue;
+        }
+        const pool = box.entries
+          .filter(
+            (o) =>
+              o.origin === GENERAL &&
+              o.offer === 'available' &&
+              o.owner !== 0 &&
+              o.col === e.col &&
+              o.rarity === e.rarity &&
+              miss.includes(o.cardId),
+          )
+          .sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        let card = null;
+        let src = null;
+        if (pool) {
+          pool.offer = 'taken';
+          card = pool.cardId;
+          src = 'player';
+        } else if (t >= e.at + FALLBACK) {
+          card = miss[0];
+          src = 'system';
+        }
+        if (!card) continue;
+        give(e.col, card, 1);
+        e.token = 'redeemed';
+        e.got = card;
+        e.src = src;
+        e.done = t;
+        note('award', `award:${e.id}`, { ...item(e), receivedCard: card, source: src });
+        inv = true;
+      }
+      if (inv) box.rev++;
+      return inv;
+    };
+
+    /** Run the passes, persist, report an inventory change. */
+    const pass = () => {
+      if (!box.eligible && (state.stats.correct + state.stats.wrong > 0 || state.stats.packs > 0)) box.eligible = true;
+      const before = JSON.stringify([box.entries, box.exchangers, box.notes]);
+      const inv = lazy();
+      write();
+      if (inv) commit();
+      return before !== JSON.stringify([box.entries, box.exchangers, box.notes]);
+    };
+    const gate = () => (authApi.user ? null : { ok: false, error: 'auth' });
+    const fail = (/** @type {string} */ error, /** @type {object} */ extra = {}) => ({ ok: false, error, ...extra });
+    const progress = () => ({ rev: box.rev, state: clone(state) });
+
+    const done = (/** @type {any} */ body, withProgress) => {
+      box.rev += withProgress ? 1 : 0;
+      write();
+      const out = { ok: true, ...body, trade: tradeView() };
+      if (withProgress) out.progress = progress();
+      emit('trade', out.trade);
+      return out;
+    };
+    const memberEx = (/** @type {number} */ id) => box.exchangers.find((x) => x.id === id) || null;
+
+    return {
+      async load() {
+        const bad = gate();
+        if (bad) return bad;
+        const changed = pass();
+        const view = tradeView();
+        if (changed) emit('trade', view);
+        return { ok: true, ...view };
+      },
+      async players() {
+        const bad = gate();
+        if (bad) return bad;
+        pass();
+        if (!box.eligible) return fail('not_eligible');
+        const players = NAMES.map((_, i) => friendOf(101 + i))
+          .filter((f) => f && f.id !== 104)
+          .map((f) => {
+            const x = box.exchangers.find((y) => y.friend === f?.id && ['pending', 'active', 'closing'].includes(y.status));
+            return { ...f, exchanger: x ? { id: x.id, status: x.status } : null };
+          });
+        return { ok: true, players };
+      },
+      async get(id) {
+        const bad = gate();
+        if (bad) return bad;
+        pass();
+        if (id === GENERAL) {
+          const entries = mine()
+            .filter((e) => e.ex === id || e.origin === id)
+            .sort((a, b) => b.id - a.id)
+            .map(entryView);
+          return { ok: true, exchanger: generalView(), entries, offers: [], progressRev: box.rev, serverTime: now() };
+        }
+        const x = memberEx(id);
+        if (!x) return fail('not_found');
+        const entries = mine()
+          .filter((e) => e.ex === id || e.origin === id)
+          .sort((a, b) => b.id - a.id)
+          .map(entryView);
+        const offers =
+          x.status === 'active' || x.status === 'closing'
+            ? box.entries
+                .filter((e) => e.origin === id && e.offer === 'available' && e.owner !== 0)
+                .sort((a, b) => a.at - b.at || a.id - b.id)
+                .map((o) => ({
+                  id: o.id,
+                  collection: o.col,
+                  cardId: o.cardId,
+                  rarity: o.rarity,
+                  depositedAt: o.at,
+                  owned: own(o.col, o.cardId) > 0,
+                }))
+            : [];
+        return { ok: true, exchanger: exView(x), entries, offers, progressRev: box.rev, serverTime: now() };
+      },
+      async invite(friendId) {
+        const bad = gate();
+        if (bad) return bad;
+        if (!Number.isInteger(friendId) || friendId <= 0 || friendId === meId()) return fail('bad_request');
+        pass();
+        if (!box.eligible) return fail('not_eligible');
+        const f = friendOf(friendId);
+        if (!f) return fail('not_found');
+        if (friendId === 104) return fail('not_eligible', { who: 'friend' });
+        const t = now();
+        const existing = box.exchangers.find((x) => x.friend === friendId && ['pending', 'active', 'closing'].includes(x.status));
+        if (existing) {
+          if (existing.status === 'pending' && existing.inviter === friendId) {
+            if (openCount() > LIMITS.exchangers) return fail('limit', { limit: 'exchangers' });
+            existing.status = 'active';
+            existing.rev++;
+            ackInvite(existing.id);
+            return done(
+              { outcome: { kind: 'invite', exchangerId: existing.id, status: 'active', crossed: true }, exchanger: exView(existing) },
+              false,
+            );
+          }
+          return fail('limit', { limit: 'pair', exchangerId: existing.id });
+        }
+        if (openCount() >= LIMITS.exchangers) return fail('limit', { limit: 'exchangers' });
+        if (box.exchangers.filter((x) => x.inviter === 0 && x.createdAt >= dayStart()).length >= LIMITS.invitesPerDay)
+          return fail('limit', { limit: 'invites', retryAfter: Math.ceil((dayStart() + DAY - t) / 1000) });
+        const same = box.invites.filter((i) => i.friend === friendId && i.at > t - DAY).sort((a, b) => b.at - a.at)[0];
+        if (same) return fail('limit', { limit: 'invite_same', retryAfter: Math.ceil((same.at + DAY - t) / 1000) });
+        const x = {
+          id: box.next.ex++,
+          status: 'pending',
+          inviter: 0,
+          friend: friendId,
+          createdAt: t,
+          expiresAt: t + INVITE,
+          closingAt: null,
+          closedAt: null,
+          closer: null,
+          rev: 0,
+        };
+        box.exchangers.push(x);
+        box.invites.push({ friend: friendId, at: t });
+        return done({ outcome: { kind: 'invite', exchangerId: x.id, status: 'pending' }, exchanger: exView(x) }, false);
+      },
+      async respond(id, accept) {
+        const bad = gate();
+        if (bad) return bad;
+        if (typeof accept !== 'boolean') return fail('bad_request');
+        pass();
+        if (!box.eligible) return fail('not_eligible');
+        const x = memberEx(id);
+        if (!x || x.inviter === 0) return fail('not_found');
+        if (x.status !== 'pending' || x.expiresAt <= now()) return fail('closed');
+        if (accept && openCount() > LIMITS.exchangers) return fail('limit', { limit: 'exchangers' });
+        x.status = accept ? 'active' : 'declined';
+        if (!accept) x.closedAt = now();
+        x.rev++;
+        ackInvite(x.id);
+        return done({ outcome: { kind: 'respond', exchangerId: x.id, status: x.status }, exchanger: exView(x) }, false);
+      },
+      async deposit(id, cardId, collection = 'cards') {
+        const bad = gate();
+        if (bad) return bad;
+        const coll = collectionOf(collection);
+        const card = coll && typeof cardId === 'string' ? coll.byId.get(cardId) : null;
+        if (!coll || !card || !Number.isInteger(id) || id <= 0) return fail('bad_request');
+        pass();
+        if (!box.eligible) return fail('not_eligible');
+        let origin = GENERAL;
+        if (id !== GENERAL) {
+          const x = memberEx(id);
+          if (!x) return fail('not_found');
+          if (x.status !== 'active') return fail('closed');
+          origin = x.id;
+        }
+        if (own(collection, cardId) < 2) return fail('no_duplicate');
+        const m = mine();
+        if (m.filter((e) => e.token === 'waiting').length >= LIMITS.openTokens) return fail('limit', { limit: 'tokens' });
+        if (m.filter((e) => e.at >= dayStart()).length >= LIMITS.depositsPerDay)
+          return fail('limit', { limit: 'deposits', retryAfter: Math.ceil((dayStart() + DAY - now()) / 1000) });
+        const covered = m.filter((e) => e.token === 'waiting' && e.col === collection && e.rarity === card.cat).length;
+        if (missing(collection, card.cat).length - covered <= 0) return fail('no_missing');
+        give(collection, cardId, -1);
+        const e = {
+          id: box.next.entry++,
+          owner: 0,
+          ex: origin,
+          origin,
+          col: collection,
+          cardId,
+          rarity: card.cat,
+          at: now(),
+          offer: 'available',
+          token: 'waiting',
+          got: null,
+          src: null,
+          done: null,
+        };
+        box.entries.push(e);
+        const x = memberEx(origin);
+        if (x) x.rev++;
+        lazy(); // the new token may be served at once (general)
+        commit();
+        return done(
+          {
+            outcome: { kind: 'deposit', exchangerId: origin, collection, cardId, rarity: card.cat, entryId: e.id },
+            entry: entryView(e),
+            ...(x ? { exchanger: exView(x) } : {}),
+          },
+          true,
+        );
+      },
+      async redeem(id, tokenId, offerId) {
+        const bad = gate();
+        if (bad) return bad;
+        if (![id, tokenId, offerId].every((n) => Number.isInteger(n) && n > 0) || id === GENERAL) return fail('bad_request');
+        pass();
+        if (!box.eligible) return fail('not_eligible');
+        const x = memberEx(id);
+        if (!x) return fail('not_found');
+        if (x.status !== 'active' && x.status !== 'closing') return fail('closed');
+        if (x.status === 'closing' && (x.closingAt ?? 0) + CLOSING <= now()) return fail('closed');
+        const token = box.entries.find((e) => e.id === tokenId);
+        if (token?.owner !== 0 || token.ex !== id) return fail('not_found');
+        if (token.token !== 'waiting') return fail('token_done');
+        const offer = box.entries.find((e) => e.id === offerId);
+        if (
+          !offer ||
+          offer.origin !== id ||
+          offer.offer !== 'available' ||
+          offer.owner === 0 ||
+          offer.col !== token.col ||
+          offer.rarity !== token.rarity ||
+          own(offer.col, offer.cardId) > 0
+        )
+          return fail('offer_unavailable');
+        give(offer.col, offer.cardId, 1);
+        token.token = 'redeemed';
+        token.got = offer.cardId;
+        token.src = 'player';
+        token.done = now();
+        offer.offer = 'taken';
+        x.rev++;
+        commit();
+        return done(
+          {
+            outcome: {
+              kind: 'redeem',
+              exchangerId: id,
+              tokenId,
+              offerId,
+              collection: offer.col,
+              cardId: offer.cardId,
+              rarity: offer.rarity,
+              source: 'player',
+              entryId: tokenId,
+            },
+            exchanger: exView(x),
+            entry: entryView(token),
+          },
+          true,
+        );
+      },
+      async close(id) {
+        const bad = gate();
+        if (bad) return bad;
+        if (!Number.isInteger(id) || id <= 0 || id === GENERAL) return fail('bad_request');
+        pass();
+        const x = memberEx(id);
+        if (!x) return fail('not_found');
+        const t = now();
+        if (x.status === 'pending') {
+          x.status = x.inviter === 0 ? 'closed' : 'declined';
+          x.closer = 0;
+          x.closedAt = t;
+          x.rev++;
+          ackInvite(x.id);
+          return done({ outcome: { kind: 'close', exchangerId: id, status: x.status }, exchanger: exView(x) }, false);
+        }
+        if (x.status !== 'active') return fail('closed');
+        x.status = 'closing';
+        x.closer = 0;
+        x.closingAt = t;
+        x.rev++;
+        return done(
+          { outcome: { kind: 'close', exchangerId: id, status: 'closing', closingAt: t, closesAt: t + CLOSING }, exchanger: exView(x) },
+          false,
+        );
+      },
+      async ack(ids) {
+        const bad = gate();
+        if (bad) return bad;
+        if (!Array.isArray(ids) || ids.length > 100 || !ids.every((n) => Number.isInteger(n))) return fail('bad_request');
+        pass();
+        let acked = 0;
+        for (const n of box.notes) {
+          if (!n.acked && ids.includes(n.id)) {
+            n.acked = true;
+            acked++;
+          }
+        }
+        return done({ outcome: { kind: 'ack', acked } }, false);
+      },
+      _sandboxAdvance(/** @type {number} */ hours) {
+        box.shift += Number(hours) * HOUR;
+        if (pass()) emit('trade', tradeView());
+      },
+      _sandboxReset() {
+        try {
+          store.removeItem(TKEY);
+        } catch {
+          // ignore
+        }
+        box = seed();
+        write();
+      },
+    };
+  };
+
+  /** @type {KFTradeAPI} */
+  const tradeImpl = TEST_MODE ? makeSandboxTrade() : tradeApi;
+
   /** @type {KFAPI} */
   const KF = {
     lang: LANG,
@@ -1424,8 +2425,11 @@
     PACK_PRICE,
     PACK_SIZE,
     TEST_MODE,
+    // false without Web Locks: tabs are not coordinated, so trade actions must stay disabled (the ?parent sandbox is always safe)
+    syncSafe: TEST_MODE || !!LOCKS,
     AVATARS,
     auth: authApi,
+    trade: tradeImpl,
     _merge3: merge3,
 
     get: () => state,
@@ -1676,7 +2680,12 @@
     // Progress transfer between devices: short base64 code.
     exportCode: () => btoa(unescape(encodeURIComponent(JSON.stringify(state)))),
 
+    // Real logged-in accounts: the progress belongs to the server too, so import/reset are refused (false);
+    // guests and the ?parent sandbox keep them. Ask `parentToolsAllowed()` to explain the refusal.
+    parentToolsAllowed: () => !user,
+
     importCode(code) {
+      if (user) return false;
       try {
         const data = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
         if (data?.v !== 1) return false;
@@ -1689,8 +2698,10 @@
     },
 
     reset() {
+      if (user) return false;
       state = initial();
       save();
+      return true;
     },
   };
 
@@ -1698,6 +2709,7 @@
   window.addEventListener('storage', (e) => {
     if (TEST_MODE) return;
     if (e.key === USER_KEY || e.key === null) {
+      gen++;
       user = readJSON(USER_KEY);
       state = load();
       if (!user) authStatus = 'guest';

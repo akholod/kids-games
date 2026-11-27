@@ -53,20 +53,20 @@ const T = KF.i18n({
     'group.futsal': 'Футзал',
     'group.rare': 'Рідкісні',
     'group.legend': 'Легенди',
-    'sell.all': '🔁 Обміняти повторки ({n}) · +{coins} 🪙',
+    'sell.all': '🪙 Продати повторки ({n}) · +{coins} 🪙',
     'tile.new': 'НОВА',
     'tile.secret': 'Таємна легенда: ще не знайдена',
     'tile.missing': '{name}: ще не знайдена',
     'tile.have': ({ name, cat, n }) => `${name}, ${cat}${n > 1 ? `, у тебе ${n}` : ''}`,
     'empty.mine': 'Тут поки порожньо. Відкрий пакунок — і тут зʼявляться твої картки!',
     'empty.done': 'Ти зібрав тут усі картки! 🏆',
-    'sell.title': 'Обміняти всі повторки?',
+    'sell.title': 'Продати всі повторки за монети?',
     'sell.text': 'Повторок: {n}. За них ти отримаєш +{coins} 🪙. По одній картці кожного футболіста залишиться в альбомі.',
     'sell.yes': 'Так, +{coins} 🪙',
     'detail.dups': ({ n }) =>
       `У тебе ${T('nCards', { n })}: одна в альбомі і ${n - 1} ${plural(n - 1, 'повторка', 'повторки', 'повторок')}.`,
     'detail.one': 'Ця картка вже у твоєму альбомі.',
-    'detail.sell': 'Обміняти повторку · +{coins} 🪙',
+    'detail.sell': '🪙 Продати за монети · +{coins}',
     'detail.note': 'Одна картка завжди залишається в альбомі.',
     'card.pos': 'Картка {i} / {n}',
     'card.prev': 'Попередня картка',
@@ -139,7 +139,7 @@ const T = KF.i18n({
     'sum.allNew': 'Усі картки нові! 🎉',
     'sum.someNew': 'Нових карток: {n} 🎉',
     'sum.noNew': 'Цього разу — повторки',
-    'sum.dupText': 'Повторки можна обміняти на монети в альбомі.',
+    'sum.dupText': 'Повторки можна продати за монети або покласти в обмінник.',
     'sum.newText': 'Вони вже у твоєму альбомі.',
     'pack.again': 'Ще пакунок · {price} 🪙',
     'pack.againNeed': ({ n }) => `Для нового пакунка треба ще ${T('nCoins', { n })}.`,
@@ -267,6 +267,158 @@ const T = KF.i18n({
     'news.play': 'Грати →',
     'news.open': 'Відкрити →',
     'news.ok': 'Круто!',
+    'tools.locked':
+      'У профілі гравця прогрес зберігається на сервері, тому відновити його з коду чи скинути тут не можна. Це можна зробити лише для гостя: спершу вийдіть із профілю.',
+    // card exchanger
+    't.days': ({ n }) => `${n} ${plural(n, 'день', 'дні', 'днів')}`,
+    't.hours': ({ n }) => `${n} ${plural(n, 'годину', 'години', 'годин')}`,
+    't.mins': ({ n }) => `${n} ${plural(n, 'хвилину', 'хвилини', 'хвилин')}`,
+    'tr.btn': 'Обмінник',
+    'tr.btnLabel': ({ n }) => (n ? `Обмінник: нового ${n}` : 'Обмінник'),
+    'tr.eyebrow': '🔁 Обмінник карток',
+    'tr.title': 'Обмінник',
+    'tr.colLabel': 'Колекція',
+    'tr.tabs': 'Де мінятися',
+    'tr.general': '🌍 Для всіх',
+    'tr.friends': '🤝 З друзями',
+    'tr.how': 'Як це працює',
+    'tr.how1': 'Поклади сюди повторку.',
+    'tr.how2': 'За неї ти отримаєш квиток 🎟️.',
+    'tr.how3': 'Квиток стане новою карткою тієї ж рідкості, якої ще немає в альбомі.',
+    'tr.howGeneral': 'Картку дасть хтось із гравців або сам обмінник — не пізніше ніж через 3 дні.',
+    'tr.add': '➕ Покласти повторку',
+    'tr.waiting': 'Квитки чекають',
+    'tr.received': 'Нові картки',
+    'tr.wait': 'Чекає на нову картку',
+    'tr.waitLeft': ({ left }) => `⏳ не пізніше ніж через ${left}`,
+    'tr.waitSoon': '⏳ ось-ось!',
+    'tr.gave': 'за «{name}»',
+    'tr.fromPlayer': 'від когось із гравців',
+    'tr.fromSystem': 'від обмінника',
+    'tr.emptyGeneral': 'Тут поки порожньо. Поклади повторку — і чекай на нову картку!',
+    'tr.invite': '➕ Запросити когось',
+    'tr.inviteFull': 'З друзями можна мати 2 обмінники. Закрий один, щоб покликати когось ще.',
+    'tr.emptyFriends': 'Ще немає обмінників з друзями. Поклич когось!',
+    'tr.friendsText': 'Тут ви бачите картки одне одного й самі обираєте, що забрати.',
+    'tr.pair': 'Ти + {name}',
+    'st.active': 'Можна мінятися',
+    'st.closing': ({ left }) => `Закриється через ${left}`,
+    'st.sent': 'Чекаємо на відповідь',
+    'st.invites': 'Кличе тебе!',
+    'tr.yes': 'Так 🤝',
+    'tr.cancel': 'Скасувати',
+    'tr.go': 'Відкрити →',
+    'tr.pickTitle': 'Кого покликати?',
+    'tr.pickText': 'Обери, з ким хочеш мінятися.',
+    'tr.pickEmpty': 'Поки що нема з ким мінятися. Інші гравці зʼявляться тут, коли пограють.',
+    'tr.pickHas': 'Уже є обмінник',
+    'tr.invited': '📨 {name} отримає запрошення! Коли буде «Так», можна мінятися.',
+    'tr.crossed': '🤝 {name} теж кличе тебе — обмінник уже відкрито!',
+    'tr.offers': '{name} пропонує',
+    'tr.offersEmpty': '{name} поки нічого не пропонує в цій колекції.',
+    'tr.offersHint': 'Щоб забрати картку, потрібен квиток 🎟️ тієї ж рідкості. Квиток дають за повторку, яку ти кладеш сюди.',
+    'tr.tickets': ({ n }) => `у тебе 🎟️ ${n}`,
+    'tr.myTickets': 'Твої квитки тут',
+    'tr.myTicketsEmpty': 'Квитків ще немає. Поклади повторку!',
+    'tr.ticketHere': 'Обери картку: {cat}',
+    'tr.myOffers': 'Ти пропонуєш',
+    'tr.offerWait': 'чекає',
+    'tr.offerTaken': '✓ забрали',
+    'tr.offerBack': 'повернулася',
+    'tr.owned': '✓ Уже є',
+    'tr.needTicket': '🎟️ Потрібен квиток',
+    'tr.take': 'Забрати',
+    'tr.takeLabel': 'Забрати «{name}»',
+    'tr.ownedLabel': '{name}: уже є в альбомі',
+    'tr.needLabel': '{name}: потрібен квиток «{cat}»',
+    'tr.takeTitle': 'Забрати «{name}»?',
+    'tr.takeText': 'Твій квиток «{cat}» обміняється на цю картку.',
+    'tr.takeYes': 'Так, забрати!',
+    'tr.took': 'Ура! «{name}» тепер у твоєму альбомі 🎉',
+    'tr.close': 'Закрити обмінник',
+    'tr.closeTitle': 'Закрити обмінник?',
+    'tr.close1': 'Ще 3 дні ви обоє зможете забирати картки.',
+    'tr.close2': 'Потім картки, що залишилися, повернуться власникам.',
+    'tr.close3': 'Якщо твою картку забрали, а квиток ще не витрачено, він перейде в «Для всіх».',
+    'tr.closeYes': 'Так, закрити',
+    'tr.closeNo': 'Ні, залишити',
+    'tr.closing': ({ left }) => `Обмінник закриється через ${left}. Класти картки вже не можна, а забирати — ще можна.`,
+    'tr.closeDone': 'Добре! Обмінник закриється через 3 дні.',
+    'tr.dupsTitle': 'Яку повторку покласти?',
+    'tr.dupsText': 'Натисни на картку. Вона піде в обмінник «{where}».',
+    'tr.noDups': 'У цій колекції ще немає повторок. Відкривай пакунки!',
+    'tr.putTitle': 'Покласти «{name}»?',
+    'tr.putGeneral': 'Ти отримаєш квиток. Нова картка прийде не пізніше ніж через 3 дні.',
+    'tr.putFriend': 'Ти отримаєш квиток і зможеш обрати картку, яку пропонує {name}.',
+    'tr.putYes': 'Так, покласти',
+    'tr.putDone': 'Готово! Квиток 🎟️ уже чекає.',
+    'tr.putDoneFriend': 'Готово! Тепер обери картку, яку пропонує {name}.',
+    'tr.putGot': 'Ура! Одразу нова картка: «{name}» 🎉',
+    'tr.ok': 'Круто!',
+    'tr.guest': 'Мінятися можна у своєму профілі. Увійди — і вперед!',
+    'tr.login': '👤 Увійти',
+    'tr.notEligible': 'Спочатку зроби вправу або відкрий пакунок — і можна мінятися!',
+    'tr.toGames': '⚽ До ігор',
+    'tr.offline': '📶 Для обміну потрібен інтернет. Перевір Wi‑Fi і спробуй ще.',
+    'tr.unsafe': 'У цьому браузері обмінник не працює. Онови браузер або візьми інший пристрій.',
+    'tr.retry': 'Спробувати ще',
+    'tr.loading': 'Хвилинку…',
+    'tr.fail': 'Щось пішло не так. Спробуй ще раз.',
+    'tr.stale': 'Ой, цю картку вже забрали 🙈 Обери іншу.',
+    'tr.closed': 'Цей обмінник уже закривається або закритий.',
+    'tr.noDup': 'Цієї повторки вже немає.',
+    'tr.noMissing': 'Для цієї рідкості більше нема на що міняти. Спробуй іншу повторку!',
+    'tr.gone': 'Цього обмінника вже немає.',
+    'lim.tokens': 'Уже 10 квитків чекають. Коли якийсь обміняється, можна класти ще.',
+    'lim.deposits': ({ left }) => `Сьогодні вже 10 карток. Ще можна буде через ${left}.`,
+    'lim.exchangers': 'З друзями можна мати 2 обмінники. Спершу закрий один.',
+    'lim.invites': ({ left }) => `Сьогодні вже 5 запрошень. Ще можна буде через ${left}.`,
+    'lim.inviteSame': ({ name, left }) => `${name} уже має твоє запрошення. Ще раз можна через ${left}.`,
+    'lim.pair': 'Обмінник «Ти + {name}» уже є.',
+    'lim.rate': 'Забагато натискань 🙂 Зачекай хвилинку.',
+    'lim.friend': '{name} ще не може мінятися: спершу треба пограти.',
+    'deal.trade': '🔁 Покласти в обмінник',
+    'deal.where': 'Куди покласти повторку?',
+    'deal.whereText': 'Ти віддаєш одну повторку й отримуєш картку тієї ж рідкості, якої ще немає.',
+    'deal.general': 'Для всіх',
+    'deal.generalSub': 'нова картка прийде до 3 днів',
+    'deal.friendSub': 'картку обираєш ти',
+    'deal.open': '🔁 Відкрити обмінник',
+    'deal.see': 'Подивитися',
+    'nt.title': 'Ось що сталося',
+    'nt.ok': 'Круто!',
+    'nt.open': 'Відкрити обмінник',
+    'nt.more': ({ n }) => `І ще ${n} — усе в обміннику.`,
+    'nt.award': 'Нова картка! 🎉',
+    'nt.awardPlayer': 'Від когось із гравців · за «{gave}»',
+    'nt.awardSystem': 'Від обмінника · за «{gave}»',
+    'nt.taken': 'Твою картку обміняли 🎁',
+    'nt.takenText': '{name} тепер має «{card}».',
+    'nt.closing': '{name} закриває обмінник',
+    'nt.closingText': ({ left }) => `Встигни забрати картки: обмінник закриється через ${left}.`,
+    'nt.closed': 'Обмінник закрито',
+    'nt.closedName': 'Обмінник «Ти + {name}» закрито',
+    'nt.closedText': 'Усе, що було можна, уже обміняно 👍',
+    'nt.returned': 'Повернулася в альбом',
+    'nt.moved': 'Квиток тепер у «Для всіх»',
+    'nt.movedText': 'Нова картка «{cat}» прийде звідти.',
+    'nt.refund': 'У тебе вже є всі такі картки!',
+    'nt.refundText': '«{card}» повернулася в альбом.',
+    'nt.accepted': '{name} каже «Так»! 🤝',
+    'nt.acceptedText': 'Тепер можна мінятися.',
+    'nt.declined': '{name} поки не хоче мінятися',
+    'nt.declinedText': 'Можна покликати когось іншого.',
+    'nt.expired': 'Запрошення вже не діє',
+    'nt.expiredText': 'Минуло 7 днів. Можна покликати ще раз.',
+    'iv.title': '{name} кличе тебе міняти картки!',
+    'iv.1': 'Ви кладете повторки у спільний обмінник.',
+    'iv.2': 'Ви бачите картки одне одного й обираєте ті, яких бракує.',
+    'iv.3': 'Міняються картки однакової рідкості. Монети не потрібні!',
+    'iv.yes': 'Так, мінятися! 🤝',
+    'iv.no': 'Ні, дякую',
+    'iv.done': 'Готово! Обмінник «Ти + {name}» відкрито 🤝',
+    'iv.declined': 'Добре, цього разу без обміну.',
+    'iv.gone': 'Це запрошення вже не діє.',
   },
   es: {
     title: 'Keeper Fun Games — juega y colecciona cartas',
@@ -318,19 +470,19 @@ const T = KF.i18n({
     'group.futsal': 'Fútbol sala',
     'group.rare': 'Raras',
     'group.legend': 'Leyendas',
-    'sell.all': '🔁 Cambiar repetidas ({n}) · +{coins} 🪙',
+    'sell.all': '🪙 Vender repetidas ({n}) · +{coins} 🪙',
     'tile.new': 'NUEVA',
     'tile.secret': 'Leyenda secreta: aún no la tienes',
     'tile.missing': '{name}: aún no la tienes',
     'tile.have': ({ name, cat, n }) => `${name}, ${cat}${n > 1 ? `, tienes ${n}` : ''}`,
     'empty.mine': 'Aquí aún no hay nada. ¡Abre un sobre y aquí saldrán tus cartas!',
     'empty.done': '¡Ya tienes todas las cartas de aquí! 🏆',
-    'sell.title': '¿Cambiar todas las repetidas?',
+    'sell.title': '¿Vender todas las repetidas por monedas?',
     'sell.text': 'Repetidas: {n}. Te dan +{coins} 🪙. Una carta de cada futbolista se queda en el álbum.',
     'sell.yes': 'Sí, +{coins} 🪙',
     'detail.dups': ({ n }) => `Tienes ${T('nCards', { n })}: una en el álbum y ${n - 1} ${es2(n - 1, 'repetida', 'repetidas')}.`,
     'detail.one': 'Esta carta ya está en tu álbum.',
-    'detail.sell': 'Cambiar repetida · +{coins} 🪙',
+    'detail.sell': '🪙 Vender por monedas · +{coins}',
     'detail.note': 'Una carta siempre se queda en el álbum.',
     'card.pos': 'Carta {i} / {n}',
     'card.prev': 'Carta anterior',
@@ -403,7 +555,7 @@ const T = KF.i18n({
     'sum.allNew': '¡Todas son nuevas! 🎉',
     'sum.someNew': ({ n }) => `${es2(n, 'Carta nueva', 'Cartas nuevas')}: ${n} 🎉`,
     'sum.noNew': 'Esta vez, repetidas',
-    'sum.dupText': 'Puedes cambiar las repetidas por monedas en el álbum.',
+    'sum.dupText': 'Las repetidas se pueden vender por monedas o dejar en el intercambio.',
     'sum.newText': 'Ya están en tu álbum.',
     'pack.again': 'Otro sobre · {price} 🪙',
     'pack.againNeed': ({ n }) => `Para otro sobre ${es2(n, 'te falta', 'te faltan')} ${T('nCoins', { n })}.`,
@@ -533,8 +685,163 @@ const T = KF.i18n({
     'news.play': 'Jugar →',
     'news.open': 'Abrir →',
     'news.ok': '¡Genial!',
+    'tools.locked':
+      'En un perfil, el progreso se guarda en el servidor, así que aquí no se puede recuperar con un código ni borrar. Eso solo se puede hacer como invitado: primero sal del perfil.',
+    // card exchanger
+    't.days': ({ n }) => `${n} ${es2(n, 'día', 'días')}`,
+    't.hours': ({ n }) => `${n} ${es2(n, 'hora', 'horas')}`,
+    't.mins': ({ n }) => `${n} ${es2(n, 'minuto', 'minutos')}`,
+    'tr.btn': 'Intercambio',
+    'tr.btnLabel': ({ n }) => (n ? `Intercambio: ${n} ${es2(n, 'novedad', 'novedades')}` : 'Intercambio'),
+    'tr.eyebrow': '🔁 Intercambio de cartas',
+    'tr.title': 'Intercambio',
+    'tr.colLabel': 'Colección',
+    'tr.tabs': 'Dónde intercambiar',
+    'tr.general': '🌍 Para todos',
+    'tr.friends': '🤝 Con amigos',
+    'tr.how': 'Cómo funciona',
+    'tr.how1': 'Deja aquí una carta repetida.',
+    'tr.how2': 'A cambio te dan un ticket 🎟️.',
+    'tr.how3': 'El ticket se convierte en una carta nueva de la misma rareza que aún no tienes.',
+    'tr.howGeneral': 'Te la da otro jugador o el propio intercambio, como mucho en 3 días.',
+    'tr.add': '➕ Dejar una repetida',
+    'tr.waiting': 'Tickets esperando',
+    'tr.received': 'Cartas nuevas',
+    'tr.wait': 'Esperando una carta nueva',
+    'tr.waitLeft': ({ left }) => `⏳ como mucho en ${left}`,
+    'tr.waitSoon': '⏳ ¡ya casi!',
+    'tr.gave': 'por «{name}»',
+    'tr.fromPlayer': 'de un jugador',
+    'tr.fromSystem': 'del intercambio',
+    'tr.emptyGeneral': 'Aquí aún no hay nada. ¡Deja una repetida y espera tu carta nueva!',
+    'tr.invite': '➕ Invitar a alguien',
+    'tr.inviteFull': 'Puedes tener 2 intercambios con amigos. Cierra uno para invitar a otra persona.',
+    'tr.emptyFriends': 'Aún no tienes intercambios con amigos. ¡Invita a alguien!',
+    'tr.friendsText': 'Aquí veis las cartas del otro y elegís cuál os lleváis.',
+    'tr.pair': 'Tú + {name}',
+    'st.active': 'Podéis intercambiar',
+    'st.closing': ({ left }) => `Se cierra en ${left}`,
+    'st.sent': 'Esperando respuesta',
+    'st.invites': '¡Te invita!',
+    'tr.yes': 'Sí 🤝',
+    'tr.cancel': 'Cancelar',
+    'tr.go': 'Abrir →',
+    'tr.pickTitle': '¿A quién invitas?',
+    'tr.pickText': 'Elige con quién quieres intercambiar.',
+    'tr.pickEmpty': 'Aún no hay con quién intercambiar. Los demás saldrán aquí cuando jueguen.',
+    'tr.pickHas': 'Ya tenéis intercambio',
+    'tr.invited': '📨 ¡{name} recibirá tu invitación! Cuando diga «Sí», podréis intercambiar.',
+    'tr.crossed': '🤝 ¡{name} también te había invitado! El intercambio ya está abierto.',
+    'tr.offers': '{name} ofrece',
+    'tr.offersEmpty': '{name} aún no ofrece nada en esta colección.',
+    'tr.offersHint': 'Para llevarte una carta necesitas un ticket 🎟️ de la misma rareza. Te lo dan por cada repetida que dejas aquí.',
+    'tr.tickets': ({ n }) => `tienes 🎟️ ${n}`,
+    'tr.myTickets': 'Tus tickets aquí',
+    'tr.myTicketsEmpty': 'Aún no tienes tickets. ¡Deja una repetida!',
+    'tr.ticketHere': 'Elige una carta: {cat}',
+    'tr.myOffers': 'Tú ofreces',
+    'tr.offerWait': 'esperando',
+    'tr.offerTaken': '✓ se la llevaron',
+    'tr.offerBack': 'ha vuelto',
+    'tr.owned': '✓ Ya la tienes',
+    'tr.needTicket': '🎟️ Falta ticket',
+    'tr.take': 'Llevármela',
+    'tr.takeLabel': 'Llevarme «{name}»',
+    'tr.ownedLabel': '{name}: ya está en tu álbum',
+    'tr.needLabel': '{name}: necesitas un ticket «{cat}»',
+    'tr.takeTitle': '¿Te llevas «{name}»?',
+    'tr.takeText': 'Tu ticket «{cat}» se cambia por esta carta.',
+    'tr.takeYes': '¡Sí, me la llevo!',
+    'tr.took': '¡Bien! «{name}» ya está en tu álbum 🎉',
+    'tr.close': 'Cerrar el intercambio',
+    'tr.closeTitle': '¿Cerrar el intercambio?',
+    'tr.close1': 'Durante 3 días los dos podréis seguir llevándoos cartas.',
+    'tr.close2': 'Después, las cartas que nadie se llevó vuelven a su dueño.',
+    'tr.close3': 'Si se llevaron tu carta y aún no has usado tu ticket, pasará a «Para todos».',
+    'tr.closeYes': 'Sí, cerrar',
+    'tr.closeNo': 'No, seguir',
+    'tr.closing': ({ left }) => `El intercambio se cierra en ${left}. Ya no se pueden dejar cartas, pero aún te puedes llevar alguna.`,
+    'tr.closeDone': '¡Vale! El intercambio se cerrará en 3 días.',
+    'tr.dupsTitle': '¿Qué repetida dejas?',
+    'tr.dupsText': 'Toca una carta. Irá al intercambio «{where}».',
+    'tr.noDups': 'En esta colección aún no tienes repetidas. ¡Abre sobres!',
+    'tr.putTitle': '¿Dejar «{name}»?',
+    'tr.putGeneral': 'Te dan un ticket. La carta nueva llegará como mucho en 3 días.',
+    'tr.putFriend': 'Te dan un ticket y podrás elegir una de las cartas que ofrece {name}.',
+    'tr.putYes': 'Sí, dejarla',
+    'tr.putDone': '¡Listo! Tu ticket 🎟️ ya está esperando.',
+    'tr.putDoneFriend': '¡Listo! Ahora elige una de las cartas que ofrece {name}.',
+    'tr.putGot': '¡Bien! Carta nueva al momento: «{name}» 🎉',
+    'tr.ok': '¡Genial!',
+    'tr.guest': 'Para intercambiar, entra en tu perfil. ¡Y a por ello!',
+    'tr.login': '👤 Entrar',
+    'tr.notEligible': 'Primero haz un ejercicio o abre un sobre, ¡y ya podrás intercambiar!',
+    'tr.toGames': '⚽ A los juegos',
+    'tr.offline': '📶 Para intercambiar hace falta internet. Mira el wifi y prueba otra vez.',
+    'tr.unsafe': 'En este navegador el intercambio no funciona. Actualiza el navegador o usa otro dispositivo.',
+    'tr.retry': 'Probar otra vez',
+    'tr.loading': 'Un momento…',
+    'tr.fail': 'Algo ha salido mal. Prueba otra vez.',
+    'tr.stale': 'Vaya, alguien ya se ha llevado esa carta 🙈 Elige otra.',
+    'tr.closed': 'Este intercambio ya se está cerrando o está cerrado.',
+    'tr.noDup': 'Ya no tienes esa repetida.',
+    'tr.noMissing': 'Para esta rareza ya no hay nada que cambiar. ¡Prueba con otra repetida!',
+    'tr.gone': 'Este intercambio ya no existe.',
+    'lim.tokens': 'Ya tienes 10 tickets esperando. Cuando se cambie alguno, podrás dejar más.',
+    'lim.deposits': ({ left }) => `Hoy ya has dejado 10 cartas. Podrás dejar más en ${left}.`,
+    'lim.exchangers': 'Puedes tener 2 intercambios con amigos. Primero cierra uno.',
+    'lim.invites': ({ left }) => `Hoy ya has enviado 5 invitaciones. Podrás enviar más en ${left}.`,
+    'lim.inviteSame': ({ name, left }) => `${name} ya tiene tu invitación. Podrás invitar otra vez en ${left}.`,
+    'lim.pair': 'Ya tienes el intercambio «Tú + {name}».',
+    'lim.rate': 'Demasiados toques 🙂 Espera un minuto.',
+    'lim.friend': '{name} aún no puede intercambiar: primero tiene que jugar un poco.',
+    'deal.trade': '🔁 Dejar en el intercambio',
+    'deal.where': '¿Dónde dejas la repetida?',
+    'deal.whereText': 'Das una repetida y recibes una carta de la misma rareza que aún no tienes.',
+    'deal.general': 'Para todos',
+    'deal.generalSub': 'la carta nueva llega en 3 días o antes',
+    'deal.friendSub': 'eliges tú la carta',
+    'deal.open': '🔁 Abrir el intercambio',
+    'deal.see': 'Verla',
+    'nt.title': 'Mira lo que ha pasado',
+    'nt.ok': '¡Genial!',
+    'nt.open': 'Abrir el intercambio',
+    'nt.more': ({ n }) => `Y ${n} más: lo tienes todo en el intercambio.`,
+    'nt.award': '¡Carta nueva! 🎉',
+    'nt.awardPlayer': 'De otro jugador · por «{gave}»',
+    'nt.awardSystem': 'Del intercambio · por «{gave}»',
+    'nt.taken': 'Han cambiado tu carta 🎁',
+    'nt.takenText': '{name} ya tiene «{card}».',
+    'nt.closing': '{name} cierra el intercambio',
+    'nt.closingText': ({ left }) => `Llévate tus cartas a tiempo: el intercambio se cierra en ${left}.`,
+    'nt.closed': 'Intercambio cerrado',
+    'nt.closedName': 'Se ha cerrado «Tú + {name}»',
+    'nt.closedText': 'Todo lo que se podía cambiar ya está cambiado 👍',
+    'nt.returned': 'Ha vuelto a tu álbum',
+    'nt.moved': 'Tu ticket ahora está en «Para todos»',
+    'nt.movedText': 'De allí llegará tu carta nueva «{cat}».',
+    'nt.refund': '¡Ya tienes todas las cartas de esta rareza!',
+    'nt.refundText': '«{card}» ha vuelto a tu álbum.',
+    'nt.accepted': '¡{name} dice que sí! 🤝',
+    'nt.acceptedText': 'Ya podéis intercambiar.',
+    'nt.declined': '{name} ahora no quiere intercambiar',
+    'nt.declinedText': 'Puedes invitar a otra persona.',
+    'nt.expired': 'La invitación ya no vale',
+    'nt.expiredText': 'Han pasado 7 días. Puedes invitar otra vez.',
+    'iv.title': '¡{name} te invita a intercambiar cartas!',
+    'iv.1': 'Dejáis vuestras repetidas en un intercambio para los dos.',
+    'iv.2': 'Cada uno ve las cartas del otro y elige la que le falta.',
+    'iv.3': 'Se cambian cartas de la misma rareza. ¡Sin monedas!',
+    'iv.yes': '¡Sí, a intercambiar! 🤝',
+    'iv.no': 'No, gracias',
+    'iv.done': '¡Listo! Ya está abierto «Tú + {name}» 🤝',
+    'iv.declined': 'Vale, esta vez no.',
+    'iv.gone': 'Esta invitación ya no vale.',
   },
 });
+// Load-time dialogs come one at a time: the exchanger's invitations and notices first (they hold «what's new» while
+// they are being decided), then the news. The exchanger sets `hold`; the news section sets `release` (its own check).
+const Intro = { hold: false, release: () => {} };
 // Static markup and the pack template, before anything is drawn; CSS labels come in as custom properties.
 T.apply();
 for (const id of ['pack-tpl', 'pack-tpl-creatures']) T.apply(/** @type {HTMLTemplateElement} */ (document.getElementById(id)).content);
@@ -566,7 +873,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const $ = (id) => document.getElementById(id);
   // Markup here is built only from KF constants and safeCount() numbers.
   const setMarkup = (el, html) => el.replaceChildren(document.createRange().createContextualFragment(html));
-  const tabs = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[role="tab"]'))];
+  const tabs = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tabs > [role="tab"]'))]; // the main sections only (the exchanger has its own tabs)
   function showTab(name) {
     document.body.classList.toggle('games-view', name === 'games');
     tabs.forEach((tab) => {
@@ -659,6 +966,10 @@ function askDialog({ icon, title, text, primary, secondary }) {
       `<div class="stat">${T('stat.games')}: <b>${safeCount(s.games)}</b></div><div class="stat">${T('stat.correct')}: <b>${safeCount(s.correct)}</b></div><div class="stat">${T('stat.packs')}: <b>${safeCount(s.packs)}</b></div><div class="stat">${T('stat.cards')}: <b>${KF.CARDS.filter((c) => KF.get().cards?.[c.id] > 0).length} / ${KF.CARDS.length}</b></div>${KF.CREATURES?.length ? `<div class="stat">${T('stat.creatures')}: <b>${KF.CREATURES.filter((c) => KF.get().creatures?.[c.id] > 0).length} / ${KF.CREATURES.length}</b></div>` : ''}`,
     );
     $('export-code').value = KF.exportCode();
+    // A logged-in account: restore / reset are refused by KF (the server owns the progress), so explain instead of offering them.
+    const allowed = !KF.parentToolsAllowed || KF.parentToolsAllowed();
+    $('restore-box').hidden = $('reset-btn').hidden = !allowed;
+    $('tools-locked').hidden = allowed;
   }
   if (KF.TEST_MODE) {
     $('test-mode-text').className = 'test-note';
@@ -693,6 +1004,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     }
   });
   KF.on('change', render);
+  KF.on('auth', renderParents);
   render();
 })();
 
@@ -1359,10 +1671,17 @@ function askDialog({ icon, title, text, primary, secondary }) {
       $('detail-name').textContent = c.name(card);
       $('detail-cat').className = `cat-tag ${c.cls(card.cat)}`;
       $('detail-cat').textContent = c.label(card.cat);
+      deal.open = false; // another card: back to its two choices
+      deal.done = null;
+      deal.msg = '';
     }
     $('detail-count').textContent = n > 1 ? T('detail.dups', { n }) : T('detail.one');
-    $('detail-sell').hidden = $('detail-note').hidden = n < 2;
-    dd.classList.toggle('has-dups', cr && n > 1); // narrow screens: a smaller card leaves room for the sell button
+    // a duplicate: sell it for coins or put it in the exchanger (the panel stays open to show the result)
+    $('detail-deal').hidden = $('detail-note').hidden = n < 2 || deal.open;
+    $('deal-panel').hidden = !deal.open;
+    if (deal.open) drawDeal();
+    dd.classList.toggle('has-dups', cr && (n > 1 || deal.open)); // narrow screens: a smaller card leaves room for the buttons
+    dd.classList.toggle('deal-on', deal.open); // narrow screens: smaller still while the exchanger panel is open
     $('detail-sell').textContent = T('detail.sell', { coins: c.sell(card.cat) });
     $('detail-pos').textContent = at >= 0 ? T(c.pos, { i: at + 1, n: list.length }) : '';
     $('detail-prev').disabled = $('detail-next').disabled = list.length < 2;
@@ -1416,7 +1735,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (KF.sellDuplicate(viewId, viewCol.api)) drawDetail();
   });
   dd.addEventListener('keydown', (e) => {
-    if (zoomOpen()) return; // arrows scroll the magnified back
+    if (zoomOpen() || deal.open) return; // arrows scroll the magnified back; the exchanger panel keeps its own keys
     if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
       e.preventDefault();
       step(e.key === 'ArrowRight' ? 1 : -1);
@@ -1766,11 +2085,1291 @@ function askDialog({ icon, title, text, primary, secondary }) {
     (KF.canBuyPack() ? lastCol.openBtn : shownOwned(lastCol.root)[0] || $('tab-album')).focus();
   });
 
+  // ---- Card exchanger (KF.trade; BACKEND.md «Card exchanger», plan .pi/plan-trade.md) ----
+  // Ways in: the «🔁 Обмінник» button of both albums (badge = invitations + cards received since the last visit) and
+  // «Покласти в обмінник» in the card view. The exchanger dialog has four views: home (tabs «Для всіх» / «З друзями»),
+  // picker (whom to invite), room (one friend exchanger) and dups (which duplicate to put in). A small sheet inside it asks
+  // before anything irreversible. Counts change only through KF (the server answer is reconciled there, then 'change').
+  const TR = KF.trade;
+  const tradeOn = !!TR;
+  const GENERAL = 1;
+  const apiOf = (c) => (c.key === 'creatures' ? 'creatures' : 'cards');
+  const colOf = (api) => (api === 'creatures' ? COLS.creatures : COLS.football);
+  const me = () => KF.auth?.user || null;
+  /** @type {KFTradeView | null} */
+  let tv = null;
+  let skew = 0; // server clock − this clock (serverTime of get()): countdowns follow the server (and the ?parent sandbox clock)
+  const now = () => Date.now() + skew;
+  // "через …": the upper bound, rounded up (71 h → 3 дні)
+  const dur = (ms) => {
+    const m = Math.max(1, Math.ceil(ms / 6e4));
+    if (m > 1440) return T('t.days', { n: Math.ceil(m / 1440) });
+    if (m > 60) return T('t.hours', { n: Math.ceil(m / 60) });
+    return T('t.mins', { n: m });
+  };
+  // Why trading cannot even start: '' = it can (eligibility comes with the view).
+  const gate = () => (!me() ? 'guest' : !KF.syncSafe ? 'unsafe' : navigator.onLine === false ? 'offline' : '');
+  const stateOf = (err) =>
+    err === 'auth' ? 'guest' : err === 'not_eligible' ? 'ineligible' : err === 'offline' || err === 'unsafe' ? err : 'fail';
+  const once = async (fn) => {
+    let r = await fn();
+    if (!r.ok && r.error === 'conflict') r = await fn(); // progress changed meanwhile: KF has merged it, one retry
+    return r;
+  };
+
+  const cardName = (api, id) => {
+    const c = colOf(api),
+      card = c.byId.get(id);
+    return card ? c.name(card) : '?';
+  };
+  const rarityTag = (api, cat) => h('span', { className: `cat-tag ${colOf(api).cls(cat)}`, textContent: colOf(api).label(cat) });
+  function art(api, id) {
+    const c = colOf(api),
+      card = c.byId.get(id),
+      cr = c.key === 'creatures';
+    const el = h(
+      'span',
+      { className: `t-art${cr ? ' t-art-cr' : ''}` },
+      card ? (cr ? crFace(card, { thumb: true }) : face(card)) : h('span', { className: 't-art-q', textContent: '?' }),
+    );
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  }
+  // Names and shirts come from the server: always text / KFKit.svg, never markup.
+  function shirtOf(u) {
+    const el = h('span', { className: 'kf-avatar' }, KFKit.svg(KFKit.parse(u?.avatar, u || {})));
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  }
+  function btn(cls, text, fn, key = '') {
+    const b = h('button', { type: 'button', className: cls, textContent: text });
+    if (key) b.dataset.k = key;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  const icon = (s, cls = 'ic') => {
+    const el = h('span', { className: cls, textContent: s });
+    el.setAttribute('aria-hidden', 'true');
+    return el;
+  };
+  // Redraw a part without losing the keyboard focus (same data-k, else its first button).
+  function repaint(root, fn) {
+    const a = /** @type {HTMLElement} */ (document.activeElement);
+    const key = root.contains(a) ? a.dataset.k || '' : null;
+    fn();
+    if (key === null) return;
+    const to = (key && root.querySelector(`[data-k="${CSS.escape(key)}"]`)) || root.querySelector('button:not(:disabled)');
+    if (to) /** @type {HTMLElement} */ (to).focus();
+    else if (root.hasAttribute('tabindex')) root.focus();
+  }
+  function errText(r, name = '') {
+    const left = dur(Math.max(60, Number(r.retryAfter) || 3600) * 1000);
+    if (r.error === 'limit')
+      return (
+        {
+          tokens: T('lim.tokens'),
+          deposits: T('lim.deposits', { left }),
+          exchangers: T('lim.exchangers'),
+          invites: T('lim.invites', { left }),
+          invite_same: T('lim.inviteSame', { name, left }),
+          pair: T('lim.pair', { name }),
+        }[r.limit] || T('lim.rate')
+      );
+    const map = {
+      auth: T('tr.guest'),
+      offline: T('tr.offline'),
+      unsafe: T('tr.unsafe'),
+      not_eligible: r.who === 'friend' ? T('lim.friend', { name }) : T('tr.notEligible'),
+      no_duplicate: T('tr.noDup'),
+      no_missing: T('tr.noMissing'),
+      offer_unavailable: T('tr.stale'),
+      token_done: T('tr.stale'),
+      closed: T('tr.closed'),
+      not_found: T('tr.gone'),
+    };
+    return map[r.error] || T('tr.fail');
+  }
+  const friendName = (exId) => tv?.exchangers.find((x) => x.id === exId)?.friend?.name || '';
+  const activeRooms = () => (tv?.eligible ? tv.exchangers.filter((x) => x.status === 'active') : []);
+  const invitesIn = () => (tv?.eligible && me() ? tv.exchangers.filter((x) => x.status === 'pending' && !x.invitedByMe) : []);
+
+  // The trade view of the current player: loaded on demand, refreshed by every answer ('trade' event).
+  let loading = null;
+  function loadView() {
+    if (!tradeOn || gate()) return Promise.resolve(null);
+    const uid = me().id;
+    loading ||= TR.load().then(
+      (r) => {
+        loading = null;
+        if (r.ok && me()?.id === uid) setView(r);
+        return r;
+      },
+      () => {
+        loading = null;
+        return { ok: false, error: 'offline' };
+      },
+    );
+    return loading;
+  }
+  function setView(v) {
+    if (!me() || !v) return;
+    tv = v;
+    if (td.open) {
+      markSeen();
+      if (S.state === 'ineligible' && v.eligible) S.state = '';
+      paint();
+    } else badge();
+    if (dd.open && deal.open) drawDeal();
+  }
+
+  // Badge: invitations to answer + cards received since the exchanger was last opened (per player, per browser).
+  const seenKey = () => `kf-trade-seen-${me()?.id}`;
+  const seenAt = () => {
+    try {
+      return Number(store().getItem(seenKey())) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  function markSeen() {
+    try {
+      store().setItem(seenKey(), String(now()));
+    } catch {}
+    badge();
+  }
+  function badge() {
+    const since = seenAt();
+    const got =
+      tv?.eligible && me() ? tv.entries.filter((e) => e.tokenStatus === 'redeemed' && e.receivedCard && (e.doneAt || 0) > since).length : 0;
+    const inv = invitesIn().length;
+    const n = got + inv;
+    for (const b of document.querySelectorAll('[data-trade-open]')) {
+      const el = /** @type {HTMLElement} */ (b.querySelector('.trade-badge'));
+      el.hidden = !n;
+      el.textContent = String(n);
+      b.setAttribute('aria-label', T('tr.btnLabel', { n }));
+    }
+    $('tr-friends-n').hidden = !inv;
+    $('tr-friends-n').textContent = String(inv);
+  }
+
+  // Deposit (card view and the dups view): what to tell the player.
+  const deposit = (exId, api, id) => once(() => TR.deposit(exId, id, api));
+  function depositDone(r, exId) {
+    const e = r.entry;
+    if (exId === GENERAL && e?.tokenStatus === 'redeemed' && e.receivedCard) {
+      ackAward(e.id); // shown right here: no notice about it later
+      return { won: { api: e.collection, id: e.receivedCard }, text: T('tr.putGot', { name: cardName(e.collection, e.receivedCard) }) };
+    }
+    return { won: null, text: exId === GENERAL ? T('tr.putDone') : T('tr.putDoneFriend', { name: friendName(exId) }) };
+  }
+  function ackAward(entryId) {
+    const ids = (tv?.notifications || []).filter((n) => n.kind === 'award' && n.payload?.entryId === entryId).map((n) => n.id);
+    for (const id of ids) shownNotes.add(id);
+    if (ids.length) TR.ack(ids);
+  }
+
+  // ---- Card view: «Продати за монети» / «Покласти в обмінник» → where to (general or one of my active friend exchangers) ----
+  const deal = { open: false, busy: false, msg: '', done: null };
+  function openDeal() {
+    deal.open = true;
+    deal.msg = '';
+    deal.done = null;
+    drawDetail();
+    $('deal-panel').querySelector('button')?.focus();
+    if (!gate() && !tv)
+      loadView().then(() => {
+        if (dd.open && deal.open) drawDeal();
+      });
+  }
+  function closeDeal(refocus = true) {
+    if (!deal.open) return;
+    deal.open = deal.busy = false;
+    deal.done = null;
+    deal.msg = '';
+    drawDetail();
+    if (refocus) $('detail-deal').hidden ? detailFocus() : $('detail-trade').focus();
+  }
+  function dealDest(ic, title, sub, fn, key) {
+    const b = h(
+      'button',
+      { type: 'button', className: 'deal-dest', disabled: deal.busy },
+      ic,
+      h('span', {}, h('b', { textContent: title }), h('small', { textContent: sub })),
+    );
+    b.dataset.k = key;
+    b.addEventListener('click', fn);
+    return b;
+  }
+  function drawDeal() {
+    const p = $('deal-panel');
+    repaint(p, () => {
+      const kids = [];
+      const back = btn('btn deal-back', T('back'), () => closeDeal(), 'back');
+      const d = deal.done;
+      if (d) {
+        const msg = h('p', { className: 'deal-msg', textContent: d.text });
+        msg.dataset.kind = 'ok';
+        msg.setAttribute('role', 'status');
+        kids.push(d.won ? h('div', { className: 'deal-won' }, art(d.won.api, d.won.id), msg) : msg);
+        const row = [btn('btn', T('deal.open'), () => openTrade({ roomId: d.room, col: viewCol.key }), 'open')];
+        if (d.won)
+          row.unshift(
+            btn(
+              'btn btn-gold',
+              T('deal.see'),
+              () => {
+                const w = d.won;
+                deal.open = false;
+                deal.done = null;
+                openDetail(w.id, colOf(w.api));
+              },
+              'see',
+            ),
+          );
+        row.push(btn('btn deal-back', T('tr.ok'), () => closeDeal(), 'back'));
+        kids.push(h('div', { className: 'deal-row' }, ...row));
+      } else {
+        const g = gate();
+        const st = g || (!tv ? 'loading' : !tv.eligible ? 'ineligible' : '');
+        if (st) {
+          const text =
+            { guest: T('tr.guest'), unsafe: T('tr.unsafe'), offline: T('tr.offline'), ineligible: T('tr.notEligible') }[st] ||
+            T('tr.loading');
+          kids.push(h('p', { textContent: text, role: 'status' }));
+          const row = [];
+          if (st === 'guest')
+            row.push(
+              btn(
+                'btn',
+                T('tr.login'),
+                () => {
+                  dd.close();
+                  $('who-btn')?.click();
+                },
+                'login',
+              ),
+            );
+          if (st === 'offline') row.push(btn('btn', T('tr.retry'), () => drawDetail(), 'retry'));
+          kids.push(h('div', { className: 'deal-row' }, ...row, back));
+        } else {
+          kids.push(h('h3', { textContent: T('deal.where') }), h('p', { textContent: T('deal.whereText') }));
+          if (deal.msg) kids.push(h('p', { className: 'deal-msg', textContent: deal.msg, role: 'status' }));
+          if (deal.busy) kids.push(h('p', { textContent: T('tr.loading'), role: 'status' }));
+          kids.push(dealDest(icon('🌍'), T('deal.general'), T('deal.generalSub'), () => dealPut(GENERAL), 'g'));
+          for (const x of activeRooms())
+            kids.push(
+              dealDest(
+                shirtOf(x.friend),
+                T('tr.pair', { name: x.friend?.name || '' }),
+                T('deal.friendSub'),
+                () => dealPut(x.id),
+                `r${x.id}`,
+              ),
+            );
+          kids.push(h('div', { className: 'deal-row' }, back));
+        }
+      }
+      p.replaceChildren(...kids);
+    });
+  }
+  async function dealPut(exId) {
+    if (deal.busy) return;
+    const c = viewCol,
+      id = viewId;
+    deal.busy = true;
+    deal.msg = '';
+    drawDeal();
+    const r = await deposit(exId, apiOf(c), id);
+    deal.busy = false;
+    if (!dd.open || viewId !== id || !deal.open) return;
+    if (r.ok) {
+      const res = depositDone(r, exId);
+      deal.done = { ...res, room: exId === GENERAL ? 0 : exId };
+      if (res.won) KFUI.confetti();
+    } else deal.msg = errText(r);
+    drawDetail();
+  }
+  $('detail-trade').hidden = !tradeOn;
+  $('detail-trade').addEventListener('click', openDeal);
+  dd.addEventListener('cancel', (e) => {
+    if (!e.defaultPrevented && deal.open) {
+      e.preventDefault();
+      closeDeal();
+    }
+  });
+  dd.addEventListener('close', () => {
+    deal.open = deal.busy = false;
+    deal.done = null;
+  });
+
+  // ---- The exchanger dialog ----
+  const td = $('trade-dialog');
+  const body = $('tr-body');
+  const sheet = $('tr-sheet');
+  const sheetCard = $('tr-sheet-card');
+  /** view: home | picker | room | dups; state: '' | loading | guest | ineligible | offline | unsafe | fail */
+  const S = {
+    view: 'home',
+    tab: 'general',
+    col: 'football',
+    roomId: 0,
+    room: null,
+    players: null,
+    dupsTo: GENERAL,
+    msg: /** @type {{ text: string, kind: string } | null} */ (null),
+    state: '',
+    busy: false,
+  };
+  let trReturn = null;
+  let req = 0;
+
+  function openTrade({ tab = 'general', roomId = 0, col = colNow } = {}) {
+    if (!tradeOn) return;
+    const from = /** @type {HTMLElement} */ (document.activeElement);
+    if (dd.open) dd.close();
+    trReturn = from && !dd.contains(from) && from !== document.body ? from : null;
+    S.col = col === 'creatures' && CR.length ? 'creatures' : 'football';
+    S.tab = tab;
+    S.msg = null;
+    S.room = S.players = null;
+    S.view = roomId ? 'room' : 'home';
+    S.roomId = roomId;
+    closeSheet(false);
+    if (!td.open) td.showModal();
+    refresh(true);
+    focusStart();
+  }
+  function focusStart() {
+    const tab = $(`tr-tab-${S.tab}`);
+    if (S.view === 'home' && !$('tr-tabs').hidden) tab.focus();
+    else (body.querySelector('button:not(:disabled)') || (S.view === 'home' ? $('tr-close') : $('tr-back'))).focus();
+  }
+
+  // Loads what the current view needs (the trade view + the room or, for the clock, the general exchanger).
+  async function refresh(spin = false) {
+    const g = gate();
+    S.state = g;
+    if (g) return paint();
+    if (spin || !tv) {
+      S.state = 'loading';
+      paint();
+    }
+    const token = ++req;
+    const room = S.view === 'room' ? S.roomId : 0;
+    const [v, got] = await Promise.all([loadView(), TR.get(room || GENERAL)]);
+    const x = /** @type {any} */ (got); // ok: the exchanger, else KFTradeFail
+    if (token !== req || !td.open) return;
+    if (x?.ok && Number.isFinite(x.serverTime)) skew = x.serverTime - Date.now();
+    S.state = !v ? gate() || 'fail' : !v.ok ? stateOf(v.error) : !v.eligible ? 'ineligible' : '';
+    if (room && !S.state) {
+      if (x.ok) S.room = x;
+      else if (x.error === 'not_found' || x.error === 'closed') {
+        S.view = 'home';
+        S.tab = 'friends';
+        S.msg = { text: T('tr.gone'), kind: 'bad' };
+      } else S.state = stateOf(x.error);
+    }
+    markSeen();
+    paint();
+  }
+  async function refreshRoom() {
+    const id = S.roomId;
+    const x = await TR.get(id);
+    if (!td.open || S.view !== 'room' || S.roomId !== id) return;
+    if (x.ok) {
+      S.room = x;
+      if (Number.isFinite(x.serverTime)) skew = x.serverTime - Date.now();
+    }
+    paint();
+  }
+
+  // ---- Drawing ----
+  function paint() {
+    const v = S.view,
+      home = v === 'home';
+    const blocked = !!S.state && S.state !== 'loading';
+    $('tr-back').hidden = home;
+    $('tr-tabs').hidden = !home || blocked;
+    for (const t of /** @type {NodeListOf<HTMLElement>} */ ($('tr-tabs').querySelectorAll('[role=tab]'))) {
+      const on = t.dataset.tab === S.tab;
+      t.setAttribute('aria-selected', String(on));
+      t.tabIndex = on ? 0 : -1;
+    }
+    $('tr-cols').hidden = !CR.length || blocked || v === 'picker' || (home && S.tab === 'friends');
+    for (const b of /** @type {NodeListOf<HTMLElement>} */ ($('tr-cols').querySelectorAll('[data-col]'))) {
+      b.setAttribute('aria-pressed', String(b.dataset.col === S.col));
+      const n = colCount(COLS[b.dataset.col]);
+      const el = /** @type {HTMLElement} */ (b.querySelector('.tr-n'));
+      el.hidden = !n || b.dataset.col === S.col;
+      el.textContent = String(n);
+    }
+    const title = $('tr-title');
+    const x = S.room?.exchanger;
+    if (v === 'room' && x?.friend && !blocked) {
+      const vs = icon('🔁', 'tr-vs');
+      title.replaceChildren(shirtOf(me()), vs, shirtOf(x.friend), h('span', { textContent: T('tr.pair', { name: x.friend.name }) }));
+    } else title.textContent = T({ picker: 'tr.pickTitle', dups: 'tr.dupsTitle' }[v] || 'tr.title');
+    repaint(body, () => body.replaceChildren(...content()));
+  }
+  // The little number on the other collection's chip: what is there for you.
+  function colCount(c) {
+    const api = apiOf(c);
+    if (S.view === 'dups') return [...c.byId.values()].filter((card) => c.have(card.id) > 1).length;
+    if (S.view === 'room' && S.room) {
+      const toks = S.room.entries.filter((e) => e.exchangerId === S.roomId && e.tokenStatus === 'waiting' && e.collection === api);
+      return S.room.offers.filter((o) => o.collection === api && !o.owned && toks.some((t) => t.rarity === o.rarity)).length;
+    }
+    return (tv?.entries || []).filter((e) => e.collection === api && e.exchangerId === GENERAL && e.tokenStatus === 'waiting').length;
+  }
+  function msgEl() {
+    if (!S.msg) return null;
+    const p = h('p', { className: 'tr-msg', textContent: S.msg.text, role: 'status' });
+    p.dataset.kind = S.msg.kind;
+    return p;
+  }
+  const empty = (text) => h('p', { className: 'tr-empty', textContent: text });
+  function sec(title, n, ...kids) {
+    const h3 = h('h3', { textContent: title });
+    if (n) h3.append(h('small', { textContent: String(n) }));
+    return h('section', { className: 'tr-sec' }, h3, ...kids.filter(Boolean));
+  }
+  function content() {
+    if (S.state === 'loading')
+      return [h('div', { className: 'tr-skel' }), h('div', { className: 'tr-skel' }), h('div', { className: 'tr-skel' })];
+    if (S.state) return [statePanel(S.state)];
+    const out = { home: () => (S.tab === 'friends' ? friendsView() : generalView()), picker: pickerView, room: roomView, dups: dupsView }[
+      S.view
+    ]();
+    return [msgEl(), ...out].filter(Boolean);
+  }
+  function statePanel(st) {
+    const map = {
+      guest: ['👤', T('tr.guest'), T('tr.login'), () => (td.close(), $('who-btn')?.click())],
+      ineligible: [
+        '⚽',
+        T('tr.notEligible'),
+        T('tr.toGames'),
+        () => {
+          td.close();
+          $('tab-games').click();
+          $('tab-games').focus();
+        },
+      ],
+      offline: ['☁️', T('tr.offline'), T('tr.retry'), () => refresh(true)],
+      unsafe: ['🧭', T('tr.unsafe'), '', null],
+      fail: ['🙈', T('tr.fail'), T('tr.retry'), () => refresh(true)],
+    };
+    const [ic, text, label, fn] = map[st] || map.fail;
+    const p = h('p', { textContent: text });
+    p.setAttribute('role', 'status');
+    return h('div', { className: 'tr-state' }, icon(ic, 'tr-state-ic'), p, ...(fn ? [btn('btn', label, fn, 'state')] : []));
+  }
+
+  // A token as a paper ticket: the card you gave → «?» of its rarity (general: when the card comes at the latest).
+  function ticket(e, here = false) {
+    const label = colOf(e.collection).label(e.rarity);
+    const gave = T('tr.gave', { name: cardName(e.collection, e.cardId) });
+    const left = e.fallbackAt - now();
+    const when = here ? gave : left > 0 ? T('tr.waitLeft', { left: dur(left) }) : T('tr.waitSoon');
+    const head = here ? T('tr.ticketHere', { cat: label }) : T('tr.wait');
+    const q = icon('?', 'tk-q');
+    const el = h(
+      'div',
+      { className: `tk ${colOf(e.collection).cls(e.rarity)}` },
+      art(e.collection, e.cardId),
+      h(
+        'span',
+        { className: 'tk-mid' },
+        rarityTag(e.collection, e.rarity),
+        h('b', { textContent: head }),
+        h('small', { textContent: when }),
+      ),
+      q,
+    );
+    el.setAttribute('role', 'img');
+    el.setAttribute('aria-label', `${head}. ${label}. ${here ? gave : `${when}. ${gave}`}`);
+    return el;
+  }
+  const tickets = (list, here = false) => h('div', { className: 'tks' }, ...list.map((e) => ticket(e, here)));
+
+  function generalView() {
+    const api = apiOf(COLS[S.col]);
+    const mine = tv.entries.filter((e) => e.collection === api && e.exchangerId === GENERAL);
+    const waiting = mine.filter((e) => e.tokenStatus === 'waiting').sort((a, b) => a.fallbackAt - b.fallbackAt);
+    const got = mine.filter((e) => e.tokenStatus === 'redeemed' && e.receivedCard);
+    const steps = h('ol', { className: 'tr-steps' }, ...['tr.how1', 'tr.how2', 'tr.how3'].map((k) => h('li', { textContent: T(k) })));
+    const how = h(
+      'section',
+      { className: 'tr-how' },
+      h('h3', { textContent: T('tr.how') }),
+      steps,
+      h('p', { textContent: T('tr.howGeneral') }),
+      btn('btn', T('tr.add'), () => openDups(GENERAL), 'add'),
+    );
+    const grid = h(
+      'div',
+      { className: `tr-got${api === 'creatures' ? ' cr' : ''}` },
+      ...got.map((e) => {
+        const el = h(
+          'div',
+          { className: 'got' },
+          art(e.collection, e.receivedCard),
+          h('b', { textContent: cardName(e.collection, e.receivedCard) }),
+          h('span', {
+            textContent: `${T(e.receivedSource === 'system' ? 'tr.fromSystem' : 'tr.fromPlayer')} · ${T('tr.gave', { name: cardName(e.collection, e.cardId) })}`,
+          }),
+        );
+        return el;
+      }),
+    );
+    const right = h(
+      'div',
+      {},
+      sec(T('tr.waiting'), waiting.length, waiting.length ? tickets(waiting) : empty(T('tr.emptyGeneral'))),
+      ...(got.length ? [sec(T('tr.received'), got.length, grid)] : []),
+    );
+    return [h('div', { className: 'tr-two' }, how, right)];
+  }
+
+  function friendsView() {
+    const open = tv.exchangers.filter((x) => x.status === 'pending' || x.status === 'active' || x.status === 'closing');
+    const rank = (x) => (x.status === 'pending' && !x.invitedByMe ? 0 : x.status === 'active' ? 1 : x.status === 'closing' ? 2 : 3);
+    const rows = open.sort((a, b) => rank(a) - rank(b) || b.id - a.id).map(roomRow);
+    const full = (tv.usage?.exchangers ?? open.length) >= tv.limits.exchangers;
+    return [
+      h('p', { className: 'tr-hint', textContent: T('tr.friendsText') }),
+      rows.length ? h('div', { className: 'tr-rows' }, ...rows) : empty(T('tr.emptyFriends')),
+      h(
+        'div',
+        { className: 'tr-actions' },
+        full ? h('p', { className: 'tr-note', textContent: T('tr.inviteFull') }) : btn('btn', T('tr.invite'), openPicker, 'invite'),
+      ),
+    ];
+  }
+  function roomRow(x) {
+    const name = x.friend?.name || '';
+    const text = (pill, cls) =>
+      h('span', { className: 'tr-row-text' }, h('b', { textContent: name }), h('span', { className: `pill ${cls}`, textContent: pill }));
+    if (x.status === 'active' || x.status === 'closing') {
+      const closing = x.status === 'closing';
+      const b = h(
+        'button',
+        { type: 'button', className: 'tr-row' },
+        shirtOf(x.friend),
+        text(closing ? T('st.closing', { left: dur((x.closesAt || 0) - now()) }) : T('st.active'), closing ? 'gold' : ''),
+        h('span', { className: 'tr-row-go', textContent: T('tr.go') }),
+      );
+      b.dataset.k = `x${x.id}`;
+      b.addEventListener('click', () => openRoom(x.id));
+      return b;
+    }
+    const acts = x.invitedByMe
+      ? [btn('tr-link', T('tr.cancel'), () => act(() => TR.close(x.id), '', name), `c${x.id}`)]
+      : [
+          btn('btn btn-light', T('no'), () => act(() => TR.respond(x.id, false), T('iv.declined'), name), `n${x.id}`),
+          btn('btn', T('tr.yes'), () => act(() => TR.respond(x.id, true), T('iv.done', { name }), name), `y${x.id}`),
+        ];
+    for (const a of acts) a.disabled = S.busy;
+    return h(
+      'div',
+      { className: 'tr-row' },
+      shirtOf(x.friend),
+      text(x.invitedByMe ? T('st.sent') : T('st.invites'), x.invitedByMe ? 'grey' : 'hot'),
+      h('span', { className: 'tr-row-acts' }, ...acts),
+    );
+  }
+  // A friends-list action (answer / cancel an invitation): the fresh view comes with the 'trade' event.
+  async function act(fn, okText, name = '') {
+    if (S.busy) return;
+    S.busy = true;
+    paint();
+    const r = await fn();
+    S.busy = false;
+    if (!td.open) return;
+    S.msg = r.ok
+      ? okText
+        ? { text: okText, kind: 'ok' }
+        : null
+      : { text: r.error === 'closed' ? T('iv.gone') : errText(r, name), kind: 'bad' };
+    paint();
+  }
+
+  // ---- Friend picker: like the login player cards ----
+  async function openPicker() {
+    S.view = 'picker';
+    S.players = null;
+    S.msg = null;
+    S.state = gate() || 'loading';
+    paint();
+    if (S.state !== 'loading') return;
+    const token = ++req;
+    const r = /** @type {any} */ (await TR.players());
+    if (token !== req || S.view !== 'picker' || !td.open) return;
+    S.state = r.ok ? '' : stateOf(r.error);
+    S.players = r.ok ? r.players : null;
+    paint();
+    (body.querySelector('.player') || $('tr-back')).focus();
+  }
+  function pickerView() {
+    const list = S.players || [];
+    if (!list.length) return [empty(T('tr.pickEmpty'))];
+    const tiles = list.map((p, i) => {
+      const kit = h('span', { className: 'kit' }, KFKit.svg(KFKit.parse(p.avatar, p)));
+      kit.setAttribute('aria-hidden', 'true');
+      const has = p.exchanger && p.exchanger.status !== 'closed';
+      const b = h(
+        'button',
+        { type: 'button', className: `player${has ? ' is-has' : ''}`, disabled: S.busy },
+        ...(i < 9 ? [h('kbd', { textContent: String(i + 1) })] : []),
+        kit,
+        h('b', { textContent: p.name }),
+        ...(has ? [h('span', { className: 'tr-has', textContent: T('tr.pickHas') })] : []),
+      );
+      b.dataset.k = `p${p.id}`;
+      b.addEventListener('click', () => pick(p));
+      return b;
+    });
+    return [h('p', { className: 'tr-hint', textContent: T('tr.pickText') }), h('div', { className: 'players' }, ...tiles)];
+  }
+  async function pick(p) {
+    if (S.busy) return;
+    const ex = p.exchanger;
+    if (ex && (ex.status === 'active' || ex.status === 'closing')) return openRoom(ex.id);
+    if (ex) {
+      S.msg = { text: T('lim.pair', { name: p.name }), kind: 'bad' };
+      return paint();
+    }
+    S.busy = true;
+    paint();
+    const r = /** @type {any} */ (await TR.invite(p.id));
+    S.busy = false;
+    if (!td.open || S.view !== 'picker') return;
+    if (r.ok) {
+      S.view = 'home';
+      S.tab = 'friends';
+      S.msg = { text: T(r.outcome?.crossed ? 'tr.crossed' : 'tr.invited', { name: p.name }), kind: 'ok' };
+      paint();
+      return $('tr-tab-friends').focus();
+    }
+    if (r.error === 'limit' && r.limit === 'pair' && r.exchangerId) return openRoom(r.exchangerId);
+    S.msg = { text: errText(r, p.name), kind: 'bad' };
+    paint();
+  }
+
+  // ---- One friend exchanger ----
+  async function openRoom(id) {
+    S.view = 'room';
+    S.roomId = id;
+    S.room = null;
+    S.msg = null;
+    await refresh(true);
+    focusStart();
+  }
+  function roomView() {
+    const r = S.room;
+    if (!r) return [h('div', { className: 'tr-skel' })];
+    const x = r.exchanger;
+    const name = x.friend?.name || '';
+    const api = apiOf(COLS[S.col]);
+    const cr = api === 'creatures';
+    const toks = r.entries
+      .filter((e) => e.exchangerId === x.id && e.tokenStatus === 'waiting' && e.collection === api)
+      .sort((a, b) => a.depositedAt - b.depositedAt);
+    const mine = r.entries.filter((e) => e.originId === x.id && e.collection === api && e.offerStatus !== 'returned');
+    const offers = r.offers.filter((o) => o.collection === api);
+    const live = x.status === 'active' || x.status === 'closing';
+    const out = [];
+    if (x.status === 'closing')
+      out.push(h('p', { className: 'tr-note', textContent: T('tr.closing', { left: dur((x.closesAt || 0) - now()) }) }));
+    else if (!live) out.push(h('p', { className: 'tr-note', textContent: T('tr.closed') }));
+    const groups = Object.keys(colOf(api).cats)
+      .map((cat) => {
+        const list = offers.filter((o) => o.rarity === cat);
+        if (!list.length) return null;
+        const mineCat = toks.filter((t) => t.rarity === cat);
+        const head = h(
+          'div',
+          { className: 'tr-group-h' },
+          rarityTag(api, cat),
+          h('span', { textContent: T('tr.tickets', { n: mineCat.length }) }),
+        );
+        return h(
+          'div',
+          { className: 'tr-group' },
+          head,
+          h('div', { className: `tr-cards${cr ? ' cr' : ''}` }, ...list.map((o) => offerTile(o, live ? mineCat[0] : null))),
+        );
+      })
+      .filter(Boolean);
+    out.push(
+      sec(
+        T('tr.offers', { name }),
+        0,
+        groups.length ? h('p', { textContent: T('tr.offersHint') }) : null,
+        ...(groups.length ? groups : [empty(T('tr.offersEmpty', { name }))]),
+      ),
+    );
+    out.push(sec(T('tr.myTickets'), toks.length, toks.length ? tickets(toks, true) : empty(T('tr.myTicketsEmpty'))));
+    if (mine.length)
+      out.push(
+        sec(
+          T('tr.myOffers'),
+          mine.length,
+          h(
+            'div',
+            { className: `tr-cards${cr ? ' cr' : ''}` },
+            ...mine.map((e) => {
+              const d = h(
+                'div',
+                { className: `tr-card${cr ? ' cr' : ''} is-mine` },
+                art(e.collection, e.cardId),
+                h('span', { className: 'cap', textContent: e.offerStatus === 'taken' ? T('tr.offerTaken') : T('tr.offerWait') }),
+              );
+              d.setAttribute('role', 'img');
+              d.setAttribute(
+                'aria-label',
+                `${cardName(e.collection, e.cardId)}: ${e.offerStatus === 'taken' ? T('tr.offerTaken') : T('tr.offerWait')}`,
+              );
+              return d;
+            }),
+          ),
+        ),
+      );
+    if (x.status === 'active')
+      out.push(
+        h(
+          'div',
+          { className: 'tr-actions' },
+          btn('btn', T('tr.add'), () => openDups(x.id), 'add'),
+          btn('tr-danger', T('tr.close'), askClose, 'close'),
+        ),
+      );
+    return out;
+  }
+  function offerTile(o, tok) {
+    const name = cardName(o.collection, o.cardId);
+    const cr = o.collection === 'creatures' ? ' cr' : '';
+    if (!o.owned && tok) {
+      const b = h(
+        'button',
+        { type: 'button', className: `tr-card${cr}` },
+        art(o.collection, o.cardId),
+        h('span', { className: 'cap', textContent: T('tr.take') }),
+      );
+      b.dataset.k = `o${o.id}`;
+      b.setAttribute('aria-label', T('tr.takeLabel', { name }));
+      b.addEventListener('click', () => askTake(o, tok));
+      return b;
+    }
+    const d = h(
+      'div',
+      { className: `tr-card${cr}` },
+      art(o.collection, o.cardId),
+      h('span', { className: 'cap', textContent: o.owned ? T('tr.owned') : T('tr.needTicket') }),
+    );
+    d.setAttribute('role', 'img');
+    d.setAttribute(
+      'aria-label',
+      o.owned ? T('tr.ownedLabel', { name }) : T('tr.needLabel', { name, cat: colOf(o.collection).label(o.rarity) }),
+    );
+    return d;
+  }
+
+  // ---- Which duplicate to put in (general or this friend exchanger) ----
+  function openDups(to) {
+    S.dupsTo = to;
+    S.view = 'dups';
+    S.msg = null;
+    paint();
+    focusStart();
+  }
+  function dupsView() {
+    const c = COLS[S.col];
+    const cr = c.key === 'creatures';
+    const list = [...c.byId.values()].filter((card) => c.have(card.id) > 1);
+    const where = S.dupsTo === GENERAL ? T('deal.general') : T('tr.pair', { name: S.room?.exchanger.friend?.name || friendName(S.dupsTo) });
+    if (!list.length) return [empty(T('tr.noDups'))];
+    const tiles = list.map((card) => {
+      const b = h(
+        'button',
+        { type: 'button', className: `tr-card${cr ? ' cr' : ''}` },
+        art(apiOf(c), card.id),
+        h('span', { className: 'dup', textContent: `×${c.have(card.id)}` }),
+        h('span', { className: 'who', textContent: c.name(card) }),
+      );
+      b.dataset.k = `d${card.id}`;
+      b.setAttribute('aria-label', `${c.name(card)}, ${c.label(card.cat)}, ×${c.have(card.id)}`);
+      b.addEventListener('click', () => askPut(c, card));
+      return b;
+    });
+    return [
+      h('p', { className: 'tr-hint', textContent: T('tr.dupsText', { where }) }),
+      h('div', { className: `tr-cards${cr ? ' cr' : ''}` }, ...tiles),
+    ];
+  }
+
+  // ---- The sheet: confirm / result inside the exchanger ----
+  let sheetBack = null;
+  const hideParts = (on) => {
+    for (const el of td.querySelectorAll('.tr-top, .tr-head, .tr-tabs, .tr-body')) /** @type {HTMLElement} */ (el).inert = on;
+  };
+  function openSheet({ artOf = null, ic = '', title, texts = [], list = [], acts, won = false }) {
+    if (sheet.hidden) sheetBack = /** @type {HTMLElement} */ (document.activeElement);
+    sheetCard.className = `tr-sheet-card${won ? ' won' : ''}`;
+    const kids = [];
+    if (artOf) kids.push(art(artOf.api, artOf.id));
+    else if (ic) kids.push(icon(ic, 'sheet-ic'));
+    kids.push(h('h3', { id: 'tr-sheet-title', textContent: title }));
+    for (const t of texts) kids.push(h('p', { textContent: t }));
+    if (list.length) kids.push(h('ul', {}, ...list.map(([i, t]) => h('li', {}, icon(i), h('span', { textContent: t })))));
+    kids.push(h('div', { className: 'sheet-acts' }, ...acts));
+    sheetCard.replaceChildren(...kids);
+    sheet.hidden = false;
+    hideParts(true);
+    /** @type {HTMLElement} */ (sheetCard.querySelector('.sheet-acts .btn:last-child') || sheetCard.querySelector('button'))?.focus();
+  }
+  function closeSheet(refocus = true) {
+    if (sheet.hidden) return;
+    sheet.hidden = true;
+    hideParts(false);
+    const back = sheetBack;
+    sheetBack = null;
+    if (!refocus) return;
+    const same = back?.dataset?.k && body.querySelector(`[data-k="${CSS.escape(back.dataset.k)}"]`);
+    /** @type {HTMLElement} */ ((back?.isConnected && back) || same || body.querySelector('button') || $('tr-close')).focus();
+  }
+  const sheetBusy = () => {
+    for (const b of sheetCard.querySelectorAll('button')) /** @type {HTMLButtonElement} */ (b).disabled = true;
+    const last = sheetCard.querySelector('.sheet-acts .btn:last-child');
+    if (last) last.textContent = T('tr.loading');
+  };
+  const sheetError = (text) => openSheet({ ic: '🙈', title: text, acts: [btn('btn', T('tr.ok'), () => closeSheet(), 'ok')] });
+
+  function askTake(o, tok) {
+    const name = cardName(o.collection, o.cardId);
+    const cat = colOf(o.collection).label(o.rarity);
+    openSheet({
+      artOf: { api: o.collection, id: o.cardId },
+      title: T('tr.takeTitle', { name }),
+      texts: [T('tr.takeText', { cat })],
+      acts: [btn('btn btn-light', T('no'), () => closeSheet()), btn('btn', T('tr.takeYes'), () => take(o, tok))],
+    });
+  }
+  async function take(o, tok) {
+    const id = S.roomId;
+    sheetBusy();
+    const r = await once(() => TR.redeem(id, tok.id, o.id));
+    if (!td.open) return;
+    if (r.ok) {
+      KFUI.confetti();
+      openSheet({
+        artOf: { api: o.collection, id: o.cardId },
+        won: true,
+        title: T('tr.took', { name: cardName(o.collection, o.cardId) }),
+        acts: [btn('btn', T('tr.ok'), () => closeSheet())],
+      });
+    } else if (r.error === 'offer_unavailable' || r.error === 'token_done') {
+      closeSheet(false);
+      S.msg = { text: T('tr.stale'), kind: 'bad' };
+      body.focus();
+    } else sheetError(errText(r));
+    refreshRoom();
+  }
+
+  function askPut(c, card) {
+    const to = S.dupsTo;
+    const name = S.room?.exchanger.friend?.name || friendName(to);
+    openSheet({
+      artOf: { api: apiOf(c), id: card.id },
+      title: T('tr.putTitle', { name: c.name(card) }),
+      texts: [to === GENERAL ? T('tr.putGeneral') : T('tr.putFriend', { name })],
+      acts: [btn('btn btn-light', T('no'), () => closeSheet()), btn('btn', T('tr.putYes'), () => put(c, card, to))],
+    });
+  }
+  async function put(c, card, to) {
+    sheetBusy();
+    const r = await deposit(to, apiOf(c), card.id);
+    if (!td.open) return;
+    if (!r.ok) return sheetError(errText(r));
+    const res = depositDone(r, to);
+    if (res.won) KFUI.confetti();
+    const done = () => {
+      closeSheet(false);
+      if (to === GENERAL) {
+        S.view = 'home';
+        S.tab = 'general';
+        paint();
+      } else {
+        S.view = 'room';
+        refreshRoom();
+      }
+      focusStart();
+    };
+    openSheet({
+      artOf: res.won ? { api: res.won.api, id: res.won.id } : null,
+      ic: res.won ? '' : '🎟️',
+      won: !!res.won,
+      title: res.text,
+      acts: [btn('btn', T('tr.ok'), done)],
+    });
+  }
+
+  function askClose() {
+    openSheet({
+      ic: '🔒',
+      title: T('tr.closeTitle'),
+      list: [
+        ['⏳', T('tr.close1')],
+        ['↩️', T('tr.close2')],
+        ['🎟️', T('tr.close3')],
+      ],
+      acts: [btn('btn btn-light', T('tr.closeNo'), () => closeSheet()), btn('btn btn-gold', T('tr.closeYes'), doClose)],
+    });
+  }
+  async function doClose() {
+    const id = S.roomId;
+    sheetBusy();
+    const r = await TR.close(id);
+    if (!td.open) return;
+    closeSheet(false);
+    S.msg = r.ok ? { text: T('tr.closeDone'), kind: 'ok' } : { text: errText(r), kind: 'bad' };
+    await refreshRoom();
+    focusStart();
+  }
+
+  // ---- Navigation: ← / Esc = sheet, then one view back, then close ----
+  function goBack() {
+    if (!sheet.hidden) return closeSheet();
+    req++;
+    S.msg = null;
+    S.busy = false;
+    if (S.view === 'dups' && S.dupsTo !== GENERAL && S.room) {
+      S.view = 'room';
+      paint();
+    } else if (S.view !== 'home') {
+      if (S.view === 'room' || S.view === 'picker') S.tab = 'friends';
+      S.view = 'home';
+      S.state = gate();
+      if (!S.state && !tv) return refresh(true);
+      if (!S.state && !tv.eligible) S.state = 'ineligible';
+      paint();
+    } else return td.close();
+    focusStart();
+  }
+  function setTab(tab, focus = false) {
+    if (S.tab === tab && S.view === 'home') return;
+    S.tab = tab;
+    S.view = 'home';
+    S.msg = null;
+    paint();
+    if (focus) $(`tr-tab-${tab}`).focus();
+  }
+  $('tr-tabs').addEventListener('click', (e) => {
+    const t = /** @type {HTMLElement} */ (e.target).closest('[data-tab]');
+    if (t) setTab(/** @type {HTMLElement} */ (t).dataset.tab);
+  });
+  $('tr-cols').addEventListener('click', (e) => {
+    const b = /** @type {HTMLElement} */ (e.target).closest('[data-col]');
+    if (!b || S.col === /** @type {HTMLElement} */ (b).dataset.col) return;
+    S.col = /** @type {HTMLElement} */ (b).dataset.col;
+    paint();
+  });
+  chipKeys($('tr-cols'), () => [...$('tr-cols').querySelectorAll('[data-col]')]);
+  $('tr-back').addEventListener('click', goBack);
+  $('tr-close').addEventListener('click', () => td.close());
+  sheet.addEventListener('click', (e) => {
+    if (e.target === sheet && !sheetCard.querySelector('button:disabled')) closeSheet();
+  });
+  td.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    goBack();
+  });
+  td.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      goBack();
+      return;
+    }
+    if (!sheet.hidden || e.ctrlKey || e.metaKey || e.altKey) return;
+    const t = /** @type {HTMLElement} */ (e.target);
+    const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+    if (t.closest?.('#tr-tabs') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+      e.preventDefault();
+      setTab(S.tab === 'general' ? 'friends' : 'general', true);
+      return;
+    }
+    if (S.view === 'picker' && /^[1-9]$/.test(e.key)) {
+      const p = /** @type {HTMLElement} */ (body.querySelectorAll('.player')[Number(e.key) - 1]);
+      if (p) {
+        e.preventDefault();
+        p.click();
+      }
+      return;
+    }
+    // arrows walk the card / player grids
+    const grid = t.closest?.('.tr-cards, .players');
+    if (step && grid) {
+      const all = [...grid.querySelectorAll('button:not(:disabled)')];
+      const i = all.indexOf(t);
+      if (i < 0) return;
+      e.preventDefault();
+      /** @type {HTMLElement} */ (all[(i + step + all.length) % all.length]).focus();
+    }
+  });
+  td.addEventListener('close', () => {
+    if (td.open) return;
+    req++;
+    closeSheet(false);
+    S.busy = false;
+    const back = trReturn;
+    trReturn = null;
+    (back?.isConnected ? back : $('tab-album')).focus();
+    badge();
+    setTimeout(showNotes, 300); // anything new that came with the answers
+  });
+  for (const b of document.querySelectorAll('[data-trade-open]')) {
+    /** @type {HTMLElement} */ (b).hidden = !tradeOn;
+    b.addEventListener('click', () => openTrade({ tab: invitesIn().length ? 'friends' : 'general' }));
+  }
+
+  // ---- Load-time dialogs: an invitation (yes / no) or a notice of what happened; never on top of another dialog, before the news ----
+  const tn = $('trade-note');
+  const putOff = new Set(); // invitations put off with Esc in this tab (they wait in «З друзями»)
+  const shownNotes = new Set();
+  let noting = false;
+  let introUid = /** @type {number | null} */ (null);
+  const anyOpen = () => !!document.querySelector('dialog[open]');
+  const whenFree = () =>
+    new Promise((res) => {
+      const t = () => (anyOpen() ? setTimeout(t, 300) : res(undefined));
+      t();
+    });
+  function release() {
+    if (!Intro.hold) return;
+    Intro.hold = false;
+    Intro.release();
+  }
+  function startIntro() {
+    const u = me();
+    introUid = u?.id ?? null;
+    tv = null;
+    skew = 0;
+    putOff.clear();
+    shownNotes.clear();
+    badge();
+    if (!tradeOn || !u || gate()) return release();
+    Intro.hold = true;
+    const uid = u.id;
+    let loaded = false;
+    const cap = setTimeout(() => loaded || release(), 6000); // a slow network never keeps «what's new» waiting
+    loadView()
+      .then(async () => {
+        loaded = true;
+        clearTimeout(cap);
+        if (me()?.id === uid) await showNotes();
+      })
+      .finally(release);
+  }
+  async function showNotes() {
+    if (noting || !tradeOn) return;
+    noting = true;
+    try {
+      for (let guard = 0; guard < 8; guard++) {
+        const uid = me()?.id;
+        if (!tv?.eligible || !uid) break;
+        const inv = tv.notifications.find(
+          (n) => n.kind === 'invite' && !putOff.has(n.id) && invitesIn().some((x) => x.id === n.payload?.exchangerId),
+        );
+        const rest = tv.notifications.filter((n) => n.kind !== 'invite' && !shownNotes.has(n.id));
+        if (!inv && !rest.length) break;
+        await whenFree();
+        if (me()?.id !== uid) break;
+        if (inv) await inviteNote(inv);
+        else await noticeNote(rest);
+      }
+    } finally {
+      noting = false;
+    }
+  }
+  function noteFrame(headKids, bodyKids, acts) {
+    tn.replaceChildren(
+      h('div', { className: 'tn-head' }, ...headKids),
+      h('div', { className: 'tn-body' }, ...bodyKids),
+      h('div', { className: 'tn-foot' }, ...acts),
+    );
+    tn.returnValue = '';
+    tn.showModal();
+    // keyboard + mouse: the main button, ready for Enter; touch: no focus ring
+    if (matchMedia('(hover: hover) and (pointer: fine)').matches)
+      /** @type {HTMLElement} */ (tn.querySelector('.tn-foot .btn:last-child')).focus();
+    else tn.focus();
+  }
+  function inviteNote(n) {
+    const from = n.payload?.from || {};
+    const exId = n.payload?.exchangerId;
+    const name = from.name || '';
+    putOff.add(n.id); // answered or not, it is not asked again in this tab
+    return new Promise((res) => {
+      const answer = async (accept, b) => {
+        for (const x of tn.querySelectorAll('button')) /** @type {HTMLButtonElement} */ (x).disabled = true;
+        b.textContent = T('tr.loading');
+        const r = /** @type {any} */ (await TR.respond(exId, accept));
+        tn.close();
+        KFUI.toast(r.ok ? T(accept ? 'iv.done' : 'iv.declined', { name }) : r.error === 'closed' ? T('iv.gone') : errText(r, name));
+      };
+      const avatar = shirtOf(from);
+      avatar.classList.add('xl');
+      const lines = [
+        ['🃏', T('iv.1')],
+        ['👀', T('iv.2')],
+        ['💎', T('iv.3')],
+      ].map(([i, t]) => h('li', {}, icon(i), h('span', { textContent: t })));
+      const no = h('button', { type: 'button', className: 'btn btn-light', textContent: T('iv.no') });
+      const yes = h('button', { type: 'button', className: 'btn', textContent: T('iv.yes') });
+      no.addEventListener('click', () => answer(false, no));
+      yes.addEventListener('click', () => answer(true, yes));
+      tn.addEventListener('close', () => res(undefined), { once: true });
+      noteFrame(
+        [
+          avatar,
+          h('span', { className: 'eyebrow', textContent: T('tr.eyebrow') }),
+          h('h2', { id: 'tn-title', textContent: T('iv.title', { name }) }),
+        ],
+        [h('ul', { className: 'tn-lines' }, ...lines)],
+        [no, yes],
+      );
+    });
+  }
+  // One row of the notice: art / shirt / icon + what happened.
+  function noteRows(n) {
+    const p = n.payload || {};
+    const row = (lead, title, text = '', big = false) =>
+      h(
+        'div',
+        { className: `tn-item${big ? ' big' : ''}` },
+        lead,
+        h('div', {}, h('b', { textContent: title }), ...(text ? [h('p', { textContent: text })] : [])),
+      );
+    const card = (api, id) => cardName(api, id);
+    const cat = (api, c) => colOf(api).label(c);
+    switch (n.kind) {
+      case 'award':
+        return [
+          row(
+            art(p.collection, p.receivedCard),
+            `«${card(p.collection, p.receivedCard)}»`,
+            T(p.source === 'system' ? 'nt.awardSystem' : 'nt.awardPlayer', { gave: card(p.collection, p.cardId) }),
+            true,
+          ),
+        ];
+      case 'offer_taken':
+        return [
+          row(
+            art(p.collection, p.cardId),
+            T('nt.taken'),
+            T('nt.takenText', { name: p.by?.name || '', card: card(p.collection, p.cardId) }),
+          ),
+        ];
+      case 'closing':
+        return [
+          row(shirtOf(p.by), T('nt.closing', { name: p.by?.name || '' }), T('nt.closingText', { left: dur((p.closesAt || 0) - now()) })),
+        ];
+      case 'closed': {
+        const name = friendName(p.exchangerId);
+        const rows = [
+          ...(p.returned || []).map((it) => row(art(it.collection, it.cardId), T('nt.returned'), `«${card(it.collection, it.cardId)}»`)),
+          ...(p.movedToGeneral || []).map((it) =>
+            row(art(it.collection, it.cardId), T('nt.moved'), T('nt.movedText', { cat: cat(it.collection, it.rarity) })),
+          ),
+        ];
+        return [row(icon('🔒'), name ? T('nt.closedName', { name }) : T('nt.closed'), rows.length ? '' : T('nt.closedText')), ...rows];
+      }
+      case 'refund':
+        return [row(art(p.collection, p.cardId), T('nt.refund'), T('nt.refundText', { card: card(p.collection, p.cardId) }))];
+      case 'invite_accepted':
+        return [row(shirtOf(p.by), T('nt.accepted', { name: p.by?.name || '' }), T('nt.acceptedText'))];
+      case 'invite_declined':
+        return [row(shirtOf(p.by), T('nt.declined', { name: p.by?.name || '' }), T('nt.declinedText'))];
+      case 'invite_expired':
+        return [row(icon('⌛'), T('nt.expired'), T('nt.expiredText'))];
+      default:
+        return [];
+    }
+  }
+  function noticeNote(list) {
+    for (const n of list) shownNotes.add(n.id);
+    const ids = list.map((n) => n.id).filter((id) => Number.isInteger(id) && id > 0);
+    const rows = list.flatMap(noteRows);
+    const MAX = 5;
+    rows.forEach((r, i) => r.style.setProperty('--i', String(i)));
+    const awards = list.every((n) => n.kind === 'award');
+    const closing = list.find((n) => n.kind === 'closing');
+    return new Promise((res) => {
+      if (!rows.length) {
+        if (ids.length) TR.ack(ids.slice(0, 100));
+        return res(undefined);
+      }
+      let go = null;
+      const ok = h('button', { type: 'button', className: 'btn', textContent: T('nt.ok') });
+      const open = h('button', { type: 'button', className: 'btn btn-light', textContent: T('nt.open') });
+      ok.addEventListener('click', () => tn.close());
+      open.addEventListener('click', () => {
+        go = closing
+          ? { tab: 'friends', roomId: closing.payload?.exchangerId || 0 }
+          : { tab: list.some((n) => n.kind !== 'award') ? 'friends' : 'general' };
+        tn.close();
+      });
+      tn.addEventListener(
+        'close',
+        () => {
+          for (let i = 0; i < ids.length; i += 100) TR.ack(ids.slice(i, i + 100));
+          if (go) openTrade(go);
+          res(undefined);
+        },
+        { once: true },
+      );
+      const more = rows.length - MAX;
+      noteFrame(
+        [
+          h('span', { className: 'eyebrow', textContent: T('tr.eyebrow') }),
+          h('h2', { id: 'tn-title', textContent: T(awards ? 'nt.award' : 'nt.title') }),
+        ],
+        [
+          h('div', { className: 'tn-items' }, ...rows.slice(0, MAX)),
+          ...(more > 0 ? [h('p', { className: 'tn-more', textContent: T('nt.more', { n: more }) })] : []),
+        ],
+        [open, ok],
+      );
+      if (list.some((n) => n.kind === 'award')) KFUI.confetti();
+    });
+  }
+
+  if (tradeOn) {
+    KF.on('trade', setView);
+    KF.on('auth', ({ user }) => {
+      if ((user?.id ?? null) === introUid) return badge();
+      if (td.open) td.close();
+      startIntro();
+    });
+    // Back to the tab later: fresh view, new notices (at most every 30 s).
+    let lastBack = Date.now();
+    const onBack = () => {
+      if (document.visibilityState !== 'visible' || !me() || Date.now() - lastBack < 30000) return;
+      lastBack = Date.now();
+      loadView().then(() => showNotes());
+    };
+    document.addEventListener('visibilitychange', onBack);
+    addEventListener('focus', onBack);
+    startIntro();
+  }
+
   KF.on('change', () => {
     renderAlbum();
     renderCreatures();
     if (P?.phase === 'summary') drawAgain();
     if (dd.open) drawDetail();
+    if (td.open && S.view === 'dups') paint();
   });
   renderAlbum();
   renderCreatures();
@@ -1779,6 +3378,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     window.__album = {
       buyPack: (key) => buyPack(COLS[key] || COLS.football),
       openDetail: (id, key) => openDetail(id, COLS[key] || COLS.football),
+      openTrade,
       setCol,
       get side() {
         return side;
@@ -2538,7 +4138,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const otherOpen = () => [...document.querySelectorAll('dialog[open]')].some((d) => d !== nd);
   function check() {
     clearTimeout(timer);
-    if (!want || nd.open || otherOpen()) return; // a closing dialog calls check() again
+    if (!want || nd.open || otherOpen() || Intro.hold) return; // a closing dialog (or the exchanger's release) calls check() again
     if (KF.auth.status === 'pending' && Date.now() < deadline) {
       timer = setTimeout(check, deadline - Date.now() + 20);
       return;
@@ -2637,6 +4237,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   nd.addEventListener('cancel', finish); // Esc / the system back gesture
   nd.addEventListener('close', finish);
 
+  Intro.release = check;
   for (const d of document.querySelectorAll('dialog')) if (d !== nd) d.addEventListener('close', () => setTimeout(check, 120)); // a login can be followed by the merge question
   KF.on('auth', ({ user }) => {
     const id = user?.id ?? null;

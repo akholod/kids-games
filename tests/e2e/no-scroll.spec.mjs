@@ -665,3 +665,55 @@ test('mistakes screen (english-animals, sociales-planeta): a full page fits in t
     await page.evaluate(() => sessionStorage.clear());
   }
 });
+
+// Card exchanger (catalog): the catalog itself is a long scrolling page, so the guard is the dialogs — each one stays inside
+// the window (its body may scroll inside) and its close / main buttons are on screen.
+test('card exchanger: notices, general, friends, a room, the close sheet and the card where-to panel fit', async ({ page, tap }) => {
+  const fitsWindow = async (sel, what) => {
+    await page.waitForTimeout(150);
+    const box = await page.locator(sel).boundingBox();
+    const h = await page.evaluate(() => innerHeight);
+    expect(box.y, `${what}: top`).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(h);
+  };
+  await open(page, '/');
+  await page.evaluate(() => KF.answer('word-match', true));
+  await page.evaluate(() => KF.auth.login(1, '1234'));
+  for (let i = 0; i < 2; i++) {
+    await expect(page.locator('#trade-note[open]')).toBeVisible();
+    await fitsWindow('#trade-note', `load-time notice ${i + 1}`);
+    await expectOnScreen(page, page.locator('#trade-note .tn-foot .btn').last(), `notice ${i + 1}: button`);
+    await tap(page.locator('#trade-note .tn-foot .btn').last());
+  }
+  const inWindow = async (what) => {
+    await fitsWindow('#trade-dialog', what);
+    await expectOnScreen(page, page.locator('#tr-close'), `${what}: close`);
+  };
+  await tap(page.locator('#tab-album'));
+  await tap(page.locator('#col-football [data-trade-open]'));
+  await expect(page.locator('#tr-body .tr-how')).toBeVisible();
+  await inWindow('general');
+  await tap(page.locator('#tr-tab-friends'));
+  await expect(page.locator('#tr-body button.tr-row').first()).toBeVisible();
+  await inWindow('friends');
+  await tap(page.locator('#tr-body [data-k="x3"]'));
+  await expect(page.locator('#tr-body .tr-group').first()).toBeVisible();
+  await inWindow('room');
+  await tap(page.locator('#tr-body .tr-danger'));
+  await inWindow('close sheet');
+  await expectOnScreen(page, page.locator('#tr-sheet .sheet-acts .btn-gold'), 'close sheet: confirm');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#trade-dialog')).toBeHidden();
+  await page.evaluate(() => {
+    const c = KF.CARDS.filter((x) => x.cat === 'common')[20].id;
+    KF.giveCard(c);
+    KF.giveCard(c);
+    window.__album.openDetail(c, 'football');
+  });
+  await tap(page.locator('#detail-trade'));
+  await expect(page.locator('#deal-panel [data-k="g"]')).toBeVisible();
+  await fitsWindow('#card-dialog', 'card where-to panel');
+  await expectOnScreen(page, page.locator('#deal-panel [data-k="back"]'), 'where-to: back');
+});

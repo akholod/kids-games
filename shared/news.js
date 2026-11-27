@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'trade',
+    date: '2026-11-27',
+    sites: ['uk', 'es'],
+    icon: '🔁',
+    link: '#album',
+    uk: {
+      title: 'Міняй повторки!',
+      text: 'Віддай повторку й отримай картку, якої ще немає в альбомі. Міняйся з усіма або з другом!',
+    },
+    es: {
+      title: '¡Cambia tus repetidas!',
+      text: 'Da una carta repetida y consigue una que te falte. ¡Intercambia con todos o con un amigo!',
+    },
+  },
+  {
     id: 'religion',
     date: '2026-11-27',
     sites: ['uk', 'es'],

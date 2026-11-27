@@ -1,4 +1,5 @@
 import '../shared/kit.js';
+import { handleTrade, stateEligible } from './trade.js';
 
 const ITER = 100000;
 const COOKIE = 'kf_session';
@@ -257,6 +258,19 @@ function validateResults(results) {
   return true;
 }
 
+const WRITER_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const MAX_WRITERS = 32;
+
+// write_ack = JSON { writerId: last accepted writeSeq }; newest writers last, at most MAX_WRITERS kept.
+function parseAck(raw) {
+  try {
+    const v = JSON.parse(raw || '{}');
+    return isObj(v) ? v : {};
+  } catch {
+    return {};
+  }
+}
+
 async function putProgress(request, env, session, now) {
   const body = await readJson(request);
   if (!isObj(body) || !isInt(body.baseRev) || body.baseRev < 0 || !isObj(body.state)) return err('bad_request', 400);
@@ -264,8 +278,23 @@ async function putProgress(request, env, session, now) {
   const v = validateResults(results);
   if (v === 'too_many') return err('too_many_results', 400);
   if (!v) return err('bad_request', 400);
+  // Optional write watermark: both fields or none (old clients send none).
+  const hasWriter = body.writerId !== undefined || body.writeSeq !== undefined;
+  if (hasWriter && (typeof body.writerId !== 'string' || !WRITER_RE.test(body.writerId) || !isInt(body.writeSeq) || body.writeSeq < 1))
+    return err('bad_request', 400);
 
   const uid = session.user.id;
+  let ackJson = null;
+  if (hasWriter) {
+    const cur = await env.DB.prepare('SELECT state, rev, write_ack FROM progress WHERE user_id = ?').bind(uid).first();
+    const ack = parseAck(cur?.write_ack);
+    // Already accepted (the response was lost): success with the current progress, the snapshot is NOT applied again.
+    if (cur && ack[body.writerId] >= body.writeSeq) return json({ rev: cur.rev, state: JSON.parse(cur.state), duplicate: true });
+    delete ack[body.writerId];
+    ack[body.writerId] = body.writeSeq;
+    for (const k of Object.keys(ack).slice(0, Math.max(0, Object.keys(ack).length - MAX_WRITERS))) delete ack[k];
+    ackJson = JSON.stringify(ack);
+  }
   const stateJson = JSON.stringify(body.state);
   const resultStmts = results.map((r) =>
     env.DB.prepare('INSERT OR IGNORE INTO results (id, user_id, slug, score, max, at) VALUES (?, ?, ?, ?, ?, ?)').bind(
@@ -278,19 +307,38 @@ async function putProgress(request, env, session, now) {
     ),
   );
 
-  const save =
-    body.baseRev === 0
-      ? env.DB.prepare('INSERT OR IGNORE INTO progress (user_id, state, rev, updated_at) VALUES (?, ?, 1, ?)').bind(uid, stateJson, now)
-      : env.DB.prepare('UPDATE progress SET state = ?, rev = rev + 1, updated_at = ? WHERE user_id = ? AND rev = ?').bind(
-          stateJson,
-          now,
-          uid,
-          body.baseRev,
-        );
+  let save;
+  if (body.baseRev === 0)
+    save = env.DB.prepare('INSERT OR IGNORE INTO progress (user_id, state, rev, updated_at, write_ack) VALUES (?, ?, 1, ?, ?)').bind(
+      uid,
+      stateJson,
+      now,
+      ackJson || '{}',
+    );
+  else if (ackJson)
+    save = env.DB.prepare('UPDATE progress SET state = ?, rev = rev + 1, updated_at = ?, write_ack = ? WHERE user_id = ? AND rev = ?').bind(
+      stateJson,
+      now,
+      ackJson,
+      uid,
+      body.baseRev,
+    );
+  else
+    save = env.DB.prepare('UPDATE progress SET state = ?, rev = rev + 1, updated_at = ? WHERE user_id = ? AND rev = ?').bind(
+      stateJson,
+      now,
+      uid,
+      body.baseRev,
+    );
 
   // Results are history: stored regardless of the outcome. Single batch = one transaction.
   const out = await env.DB.batch([save, ...resultStmts]);
-  if (out[0].meta.changes === 1) return json({ rev: body.baseRev + 1 });
+  if (out[0].meta.changes === 1) {
+    // Sticky trade eligibility (idempotent; the trade endpoints also backfill lazily).
+    if (stateEligible(body.state))
+      await env.DB.prepare('UPDATE users SET trade_eligible = 1 WHERE id = ? AND trade_eligible = 0').bind(uid).run();
+    return json({ rev: body.baseRev + 1 });
+  }
 
   const cur = await env.DB.prepare('SELECT state, rev FROM progress WHERE user_id = ?').bind(uid).first();
   return err('conflict', 409, { rev: cur ? cur.rev : 0, state: cur ? JSON.parse(cur.state) : null });
@@ -309,8 +357,9 @@ async function handle(request, env, url, now) {
   if (pathname === '/api/login' && method === 'POST') return login(request, env, now);
   if (pathname === '/api/register' && method === 'POST') return register(request, env, now);
 
+  const isTrade = pathname === '/api/trade' || pathname.startsWith('/api/trade/');
   const known = ['/api/logout', '/api/me', '/api/progress', '/api/me/avatar', '/api/me/name', '/api/me/pin'];
-  if (!known.includes(pathname)) return err('not_found', 404);
+  if (!isTrade && !known.includes(pathname)) return err('not_found', 404);
 
   if (pathname === '/api/logout' && method === 'POST') {
     const ct = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
@@ -324,7 +373,7 @@ async function handle(request, env, url, now) {
   }
 
   const methods = { '/api/progress': ['GET', 'PUT'], '/api/me': ['GET'] };
-  const allowed = methods[pathname] || ['POST'];
+  const allowed = isTrade ? ['GET', 'POST'] : methods[pathname] || ['POST'];
   if (!allowed.includes(method)) return err('method_not_allowed', 405);
   if (method !== 'GET') {
     const ct = (request.headers.get('Content-Type') || '').split(';')[0].trim().toLowerCase();
@@ -335,7 +384,9 @@ async function handle(request, env, url, now) {
   if (!session) return err('auth', 401);
 
   let res;
-  if (pathname === '/api/me') {
+  if (isTrade) {
+    res = await handleTrade({ request, env, url, session, now, readJson, json, err });
+  } else if (pathname === '/api/me') {
     res = json({ user: session.user });
   } else if (pathname === '/api/me/avatar') {
     res = await setAvatar(request, env, session);
@@ -344,12 +395,18 @@ async function handle(request, env, url, now) {
   } else if (pathname === '/api/me/pin') {
     res = await changePin(request, env, session, now);
   } else if (method === 'GET') {
-    const row = await env.DB.prepare('SELECT state, rev, updated_at FROM progress WHERE user_id = ?').bind(session.user.id).first();
+    const writer = url.searchParams.get('writer');
+    if (writer !== null && !WRITER_RE.test(writer)) return err('bad_request', 400);
+    const row = await env.DB.prepare('SELECT state, rev, updated_at, write_ack FROM progress WHERE user_id = ?')
+      .bind(session.user.id)
+      .first();
     const me = await env.DB.prepare('SELECT id, name, avatar FROM users WHERE id = ?').bind(session.user.id).first();
     const user = me ? publicUser(me) : session.user;
-    res = json(
-      row ? { rev: row.rev, state: JSON.parse(row.state), updatedAt: row.updated_at, user } : { rev: 0, state: null, updatedAt: 0, user },
-    );
+    const data = row
+      ? { rev: row.rev, state: JSON.parse(row.state), updatedAt: row.updated_at, user }
+      : { rev: 0, state: null, updatedAt: 0, user };
+    if (writer !== null) data.writeAck = (row && parseAck(row.write_ack)[writer]) || 0;
+    res = json(data);
   } else {
     res = await putProgress(request, env, session, now);
   }

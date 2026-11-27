@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const code = fs.readFileSync(fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
+// KF_SYNC_SRC = a scratch copy of kf.js (proving a test red without touching the real file).
+const code = fs.readFileSync(process.env.KF_SYNC_SRC || fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
 
 const makeStorage = () => {
   const m = new Map();
@@ -17,7 +18,14 @@ const makeStorage = () => {
   };
 };
 
-// In-memory server implementing the BACKEND.md API.
+const plain = (x) => JSON.parse(JSON.stringify(x));
+
+// In-memory server implementing the BACKEND.md API, plus the write_ack contract of .pi/plan-trade.md (fix B):
+// PUT may carry { writerId (string ≤ 40), writeSeq (positive int) }; the last accepted seq per writer is kept;
+// a seq ≤ the stored one → 200 with the current { rev, state }, not applied; GET ?writer=<id> adds { writeAck }.
+// Faults: srv.fault({ match(method, path, body), apply, outcome: 'lose' | 'hold' }) for the next matching request:
+// apply = the server processes it (false = it never arrived); 'lose' = the response never comes back (fetch rejects);
+// 'hold' = the response waits in srv.held until release() / lose() (never = the page died with it).
 const makeServer = () => {
   const srv = {
     users: [
@@ -25,16 +33,44 @@ const makeServer = () => {
       { id: 2, name: 'Other', avatar: '🧤', pin: '0000' },
     ],
     sessions: new Map(), // token -> userId
-    progress: new Map(), // userId -> { rev, state }
+    progress: new Map(), // userId -> { rev, state, ack: { writerId: seq } }
     results: new Map(), // id -> result
     puts: [],
+    applied: 0, // PUTs whose snapshot was stored
+    faults: [],
+    held: [],
     calls: 0,
     down: false,
   };
-  srv.handle = (device, method, path, body) => {
+  srv.fault = (f) => srv.faults.push(f);
+  // A trade on the server: edits the stored state (cards/creatures) and bumps rev, like the trade endpoints do.
+  srv.trade = (uid, edit) => {
+    const row = srv.progress.get(uid);
+    const state = plain(row.state);
+    edit(state);
+    srv.progress.set(uid, { ...row, rev: row.rev + 1, state });
+  };
+  srv.handle = async (device, method, path, body) => {
     srv.calls++;
     if (srv.down) throw new TypeError('network down');
-    const json = (status, data) => ({ status, json: async () => data });
+    const i = srv.faults.findIndex((f) => f.match(method, path, body));
+    const f = i < 0 ? null : srv.faults.splice(i, 1)[0];
+    if (!f) return srv.core(device, method, path, body);
+    const res = f.apply ? srv.core(device, method, path, body) : null;
+    if (f.outcome === 'lose') throw new TypeError('response lost');
+    return new Promise((resolve, reject) =>
+      srv.held.push({
+        method,
+        path,
+        release: () => resolve(res || srv.core(device, method, path, body)),
+        lose: () => reject(new TypeError('response lost')),
+      }),
+    );
+  };
+  srv.core = (device, method, url, body) => {
+    const q = new URL(url, 'https://kf.test');
+    const path = q.pathname;
+    const json = (status, data) => ({ status, json: async () => plain(data) });
     if (path === '/api/users') return json(200, { users: srv.users.map(({ pin, ...u }) => u) });
     if (path === '/api/login') {
       const u = srv.users.find((x) => x.id === body.userId);
@@ -64,12 +100,24 @@ const makeServer = () => {
       return json(200, path === '/api/me/pin' ? { ok: true } : { user: { id: me.id, name: me.name, avatar: me.avatar } });
     }
     const row = srv.progress.get(uid) || { rev: 0, state: null };
-    if (method === 'GET')
-      return json(200, { rev: row.rev, state: row.state, updatedAt: 0, user: { id: me.id, name: me.name, avatar: me.avatar } });
+    const ack = row.ack || {};
+    if (method === 'GET') {
+      const data = { rev: row.rev, state: row.state, updatedAt: 0, user: { id: me.id, name: me.name, avatar: me.avatar } };
+      const writer = q.searchParams.get('writer');
+      if (writer !== null) data.writeAck = ack[writer] || 0;
+      return json(200, data);
+    }
     srv.puts.push(body);
-    for (const r of body.results) srv.results.set(r.id, { ...r, uid });
+    for (const r of body.results || []) srv.results.set(r.id, { ...r, uid });
+    const { writerId, writeSeq } = body;
+    if (writerId !== undefined || writeSeq !== undefined) {
+      if (typeof writerId !== 'string' || !writerId || writerId.length > 40 || !Number.isInteger(writeSeq) || writeSeq < 1)
+        return json(400, { error: 'bad_request' });
+      if (writeSeq <= (ack[writerId] || 0)) return json(200, { rev: row.rev, state: row.state });
+    }
     if (body.baseRev !== row.rev) return json(409, { error: 'conflict', rev: row.rev, state: row.state });
-    srv.progress.set(uid, { rev: row.rev + 1, state: body.state });
+    srv.applied++;
+    srv.progress.set(uid, { rev: row.rev + 1, state: body.state, ack: writerId ? { ...ack, [writerId]: writeSeq } : ack });
     return json(200, { rev: row.rev + 1 });
   };
   return srv;
@@ -89,17 +137,26 @@ addCards('rare', 50, ['kylian-mbappe', 'lamine-yamal']);
 addCards('legend', 13, ['lionel-messi']);
 
 // One "browser" loading kf.js. Fake timers: dev.tick(ms).
-const settle = async () => {
-  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+const settle = async (n = 20) => {
+  for (let i = 0; i < n; i++) await new Promise((r) => setImmediate(r));
 };
 
 const FakeDateBase = Date.now();
 const loadDevice = (
   srv,
-  { search = '', localStorage = makeStorage(), sessionStorage = makeStorage(), token = null, cards = FAKE_CARDS } = {},
+  {
+    search = '',
+    localStorage = makeStorage(),
+    sessionStorage = makeStorage(),
+    token = null,
+    cards = FAKE_CARDS,
+    jar = null, // shared cookie holder { token } (tabs of one browser); default: the device itself
+    navigator = undefined, // { locks } for tabs; absent = no Web Locks (as in the older tests)
+  } = {},
 ) => {
   const dev = { token, listeners: {}, docListeners: {}, timers: [], now: 0, nextId: 1, fetches: 0, localStorage, sessionStorage };
   const sandbox = {
+    ...(navigator ? { navigator } : {}),
     localStorage,
     sessionStorage,
     location: { search },
@@ -123,7 +180,7 @@ const loadDevice = (
     fetch: async (url, opts = {}) => {
       dev.fetches++;
       dev.lastOpts = opts;
-      return srv.handle(dev, opts.method || 'GET', url, opts.body ? JSON.parse(opts.body) : undefined);
+      return srv.handle(jar || dev, opts.method || 'GET', url, opts.body ? JSON.parse(opts.body) : undefined);
     },
     setTimeout: (fn, ms) => {
       const id = dev.nextId++;
@@ -155,8 +212,117 @@ const loadDevice = (
   return dev;
 };
 
-const plain = (x) => JSON.parse(JSON.stringify(x));
 const slot = (dev, id = 1) => JSON.parse(dev.localStorage.getItem(`kf-sync-u${id}`));
+
+// Minimal Web Locks (navigator.locks) shared by the tabs of one browser: exclusive, FIFO per name, `ifAvailable`;
+// a closed tab releases its locks and drops its queued requests (as a browser does).
+const makeLockManager = () => {
+  let held = new Map(); // name -> entry
+  let queue = [];
+  const pump = () => {
+    for (const e of [...queue]) {
+      if (held.has(e.name)) continue;
+      queue = queue.filter((x) => x !== e);
+      held.set(e.name, e);
+      const release = () => {
+        if (held.get(e.name) === e) held.delete(e.name);
+        pump();
+      };
+      Promise.resolve()
+        .then(() => e.cb({ name: e.name, mode: e.mode }))
+        .then(
+          (v) => {
+            release();
+            e.resolve(v);
+          },
+          (err) => {
+            release();
+            e.reject(err);
+          },
+        );
+    }
+  };
+  return {
+    client: (clientId) => ({
+      request(name, a, b) {
+        const cb = typeof a === 'function' ? a : b;
+        const opts = typeof a === 'function' ? {} : a || {};
+        if (opts.ifAvailable && (held.has(name) || queue.some((e) => e.name === name))) return Promise.resolve().then(() => cb(null));
+        return new Promise((resolve, reject) => {
+          queue.push({ clientId, name, mode: opts.mode || 'exclusive', cb, resolve, reject });
+          pump();
+        });
+      },
+      query: async () => ({
+        held: [...held.values()].map(({ name, mode, clientId: c }) => ({ name, mode, clientId: String(c) })),
+        pending: queue.map(({ name, mode, clientId: c }) => ({ name, mode, clientId: String(c) })),
+      }),
+    }),
+    close(clientId) {
+      held = new Map([...held].filter(([, e]) => e.clientId !== clientId));
+      queue = queue.filter((e) => e.clientId !== clientId);
+      pump();
+    },
+  };
+};
+
+// Tabs of one browser: one localStorage (writes fire 'storage' in the OTHER tabs, as browsers do), one cookie jar,
+// one Web Locks manager. browser.close(tab) = the page is gone (its pending requests never complete).
+const makeBrowser = (srv) => {
+  const map = new Map();
+  const tabs = new Set();
+  const jar = { token: null };
+  const locks = makeLockManager();
+  const writes = []; // { key, value } in order, every tab
+  let nextTab = 1;
+  const notify = (from, key, oldValue, newValue) => {
+    if (oldValue === newValue) return;
+    for (const t of tabs) if (t !== from) setImmediate(() => tabs.has(t) && t.fire('storage', { key, oldValue, newValue }));
+  };
+  const facade = (ref) => ({
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => {
+      const old = map.has(k) ? map.get(k) : null;
+      map.set(k, String(v));
+      writes.push({ key: k, value: String(v) });
+      notify(ref.dev, k, old, String(v));
+    },
+    removeItem: (k) => {
+      const old = map.has(k) ? map.get(k) : null;
+      map.delete(k);
+      writes.push({ key: k, value: null });
+      notify(ref.dev, k, old, null);
+    },
+    _m: map,
+  });
+  return {
+    jar,
+    writes,
+    open() {
+      const id = nextTab++;
+      const ref = {};
+      const dev = loadDevice(srv, { localStorage: facade(ref), jar, navigator: { locks: locks.client(id) } });
+      dev.tabId = id;
+      ref.dev = dev;
+      tabs.add(dev);
+      return dev;
+    },
+    close(dev) {
+      tabs.delete(dev);
+      dev.timers = [];
+      locks.close(dev.tabId);
+    },
+  };
+};
+
+// Advance several tabs/devices together in small steps (each has its own fake clock).
+const tickAll = async (devs, ms, step = 250) => {
+  for (let t = 0; t < ms; t += step) for (const d of devs) await d.tick(step);
+  await settle(60);
+};
+const isPut = (method) => method === 'PUT';
+const isPull = (method, path) => method === 'GET' && path.startsWith('/api/progress');
+const coinsOn = (srv, uid = 1) => srv.progress.get(uid).state.coins;
 
 test('guest flow unchanged, no network', async () => {
   const srv = makeServer();
@@ -750,4 +916,340 @@ test('two devices selling the same duplicate keep the card', async () => {
   const m = A.KF._merge3;
   const r = m(freshState({ cards: { x: 2 } }), freshState({ cards: { x: 1 } }), freshState({ cards: { x: 1 } }));
   assert.equal(r.cards.x, 1);
+});
+
+// ---- Sync fixes A/B/C of .pi/plan-trade.md (write_ack, cross-tab lock, obsolete callbacks) ----
+// Expected values = the spec's arithmetic: every earned coin / card counted exactly once, a server-side trade edit wins
+// over a stale device (merge3: server + (local − base)), counts never resurrect a deposited copy.
+
+test('lost PUT response: the retry is not counted twice and reuses writerId/writeSeq', async () => {
+  const srv = makeServer();
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: true, outcome: 'lose' });
+  d.KF.addCoins(2);
+  await d.tick(2000);
+  const lost = srv.puts.at(-1);
+  assert.equal(srv.applied, 1, 'the server stored the snapshot');
+  assert.equal(typeof lost.writerId, 'string');
+  assert.ok(lost.writerId.length > 0 && lost.writerId.length <= 40);
+  assert.ok(Number.isInteger(lost.writeSeq) && lost.writeSeq > 0);
+  assert.equal(d.KF.auth.status, 'offline');
+  await d.tick(10000);
+  for (const p of srv.puts.slice(srv.puts.indexOf(lost) + 1))
+    if (JSON.stringify(p.state) === JSON.stringify(lost.state)) assert.equal(p.writeSeq, lost.writeSeq, 'same snapshot, same seq');
+  assert.equal(srv.applied, 1, 'not applied again');
+  assert.equal(coinsOn(srv), 2);
+  assert.equal(srv.progress.get(1).rev, 1);
+  assert.equal(d.KF.get().coins, 2);
+  assert.equal(d.KF.auth.status, 'synced');
+  assert.equal(slot(d).dirty, false);
+  // a later change is a new write and is stored once
+  d.KF.addCoins(1);
+  await d.tick(2000);
+  assert.equal(coinsOn(srv), 3);
+  assert.equal(d.KF.get().coins, 3);
+});
+
+test('lost PUT response + another device writes + a local change after the lost PUT: each counted once', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv);
+  const B = loadDevice(srv);
+  await A.KF.auth.login(1, '1234');
+  await B.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: true, outcome: 'lose' });
+  A.KF.addCoins(2);
+  await A.tick(2000); // stored (rev 1), response lost
+  A.KF.addCoins(1); // after the submitted snapshot
+  B.KF.addCoins(5);
+  await B.tick(2000); // 409 -> merge -> 2 + 5
+  assert.equal(coinsOn(srv), 7);
+  await A.tick(10000); // retry
+  await A.tick(5000);
+  assert.equal(coinsOn(srv), 8, '2 + 5 + 1');
+  assert.equal(A.KF.get().coins, 8);
+  assert.equal(A.KF.auth.status, 'synced');
+  await B.tick(5000);
+  B.fire('focus');
+  await settle(60);
+  assert.equal(B.KF.get().coins, 8);
+});
+
+test('lost PUT response, then a trade on the server: the retry keeps the trade and counts coins once', async () => {
+  const srv = makeServer();
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  d.KF.giveCard('pedri');
+  d.KF.giveCard('pedri');
+  await d.tick(2000);
+  assert.equal(srv.progress.get(1).state.cards.pedri, 2);
+  srv.fault({ match: isPut, apply: true, outcome: 'lose' });
+  d.KF.addCoins(3);
+  await d.tick(2000);
+  srv.trade(1, (s) => {
+    s.cards.pedri = 1; // one copy deposited into an exchanger
+  });
+  await d.tick(10000);
+  await d.tick(5000);
+  assert.equal(coinsOn(srv), 3);
+  assert.equal(srv.progress.get(1).state.cards.pedri, 1);
+  assert.equal(d.KF.get().coins, 3);
+  assert.equal(d.KF.get().cards.pedri, 1);
+});
+
+test('two tabs with one dirty snapshot: it reaches the server once', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  const t2 = br.open();
+  await tickAll([t1, t2], 5000);
+  srv.fault({ match: isPut, apply: true, outcome: 'hold' });
+  t1.KF.addCoins(3);
+  await settle(60);
+  assert.equal(t2.KF.get().coins, 3, 'the other tab sees the change');
+  await t1.tick(2000); // PUT stored, response held
+  assert.equal(srv.held.length, 1);
+  t2.fire('online');
+  await t2.tick(2000);
+  srv.held[0].release();
+  await tickAll([t1, t2], 10000);
+  t1.fire('focus');
+  t2.fire('focus');
+  await tickAll([t1, t2], 5000);
+  assert.equal(coinsOn(srv), 3);
+  assert.equal(t1.KF.get().coins, 3);
+  assert.equal(t2.KF.get().coins, 3);
+  assert.equal(slot(t1).dirty, false);
+});
+
+test('a change in another tab while a PUT is in flight is not lost', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  const t2 = br.open();
+  await tickAll([t1, t2], 5000);
+  srv.fault({ match: isPut, apply: true, outcome: 'hold' });
+  t1.KF.addCoins(1);
+  await t1.tick(2000); // held
+  await settle(60);
+  t2.KF.addCoins(2);
+  assert.equal(t2.KF.get().coins, 3, 'gameplay is never blocked by sync');
+  await settle(60);
+  srv.held[0].release();
+  await tickAll([t1, t2], 10000);
+  t1.fire('focus');
+  t2.fire('focus');
+  await tickAll([t1, t2], 5000);
+  assert.equal(coinsOn(srv), 3, '1 + 2');
+  assert.equal(t1.KF.get().coins, 3);
+  assert.equal(t2.KF.get().coins, 3);
+  assert.equal(slot(t1).dirty, false);
+  assert.equal(slot(t1).baseRev, srv.progress.get(1).rev);
+});
+
+test('storage update then an older PUT response: baseRev never goes back, nothing counted twice', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  const t2 = br.open();
+  await tickAll([t1, t2], 5000);
+  srv.fault({ match: isPut, apply: true, outcome: 'hold' });
+  t1.KF.addCoins(1);
+  await t1.tick(2000); // stored as rev 1, response held
+  const B = loadDevice(srv); // another device of the same player
+  await B.KF.auth.login(1, '1234');
+  B.KF.addCoins(10);
+  await B.tick(2000);
+  assert.equal(coinsOn(srv), 11);
+  t2.fire('focus'); // the other tab may pull the newer server state now
+  await t2.tick(2000);
+  srv.held[0].release(); // the old response ({ rev: 1 }) arrives last
+  await tickAll([t1, t2], 10000);
+  t1.fire('focus');
+  t2.fire('focus');
+  await tickAll([t1, t2], 5000);
+  const revs = br.writes.filter((w) => w.key === 'kf-sync-u1' && w.value).map((w) => JSON.parse(w.value).baseRev);
+  for (let i = 1; i < revs.length; i++) assert.ok(revs[i] >= revs[i - 1], `baseRev went back: ${revs.join(',')}`);
+  assert.equal(coinsOn(srv), 11, '1 + 10');
+  assert.equal(t1.KF.get().coins, 11);
+  assert.equal(t2.KF.get().coins, 11);
+  assert.equal(slot(t1).baseRev, srv.progress.get(1).rev);
+  assert.equal(slot(t1).dirty, false);
+});
+
+test('reload with a pending PUT that reached the server: not applied twice', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: true, outcome: 'hold' });
+  t1.KF.addCoins(2);
+  await t1.tick(2000);
+  assert.equal(srv.applied, 1);
+  br.close(t1); // the page dies, the response never comes
+  const t2 = br.open();
+  await tickAll([t2], 15000);
+  assert.equal(srv.applied, 1);
+  assert.equal(coinsOn(srv), 2);
+  assert.equal(t2.KF.get().coins, 2);
+  assert.equal(t2.KF.auth.status, 'synced');
+  assert.equal(slot(t2).dirty, false);
+});
+
+test('reload with a pending PUT that never reached the server: sent once after the reload', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: false, outcome: 'hold' });
+  t1.KF.addCoins(2);
+  await t1.tick(2000);
+  assert.equal(srv.applied, 0);
+  br.close(t1);
+  const t2 = br.open();
+  await tickAll([t2], 15000);
+  assert.equal(srv.applied, 1);
+  assert.equal(coinsOn(srv), 2);
+  assert.equal(t2.KF.get().coins, 2);
+  assert.equal(t2.KF.auth.status, 'synced');
+});
+
+test('account switch while a pull is in flight: the late response does not touch the new account', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 4, state: freshState({ coins: 5 }) });
+  srv.progress.set(2, { rev: 7, state: freshState({ coins: 50 }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  assert.equal(d.KF.get().coins, 5);
+  await d.tick(5000);
+  srv.fault({ match: isPull, apply: true, outcome: 'hold' });
+  d.fire('focus'); // GET for player 1, held
+  await settle();
+  assert.equal(srv.held.length, 1);
+  assert.equal((await d.KF.auth.logout()).ok, true);
+  const login = d.KF.auth.login(2, '0000');
+  await settle();
+  srv.held[0].release();
+  await settle(60);
+  assert.equal((await login).ok, true);
+  await d.tick(10000);
+  assert.equal(d.KF.auth.user.id, 2);
+  assert.equal(d.KF.get().coins, 50);
+  assert.equal(slot(d, 2).state.coins, 50);
+  assert.equal(coinsOn(srv, 2), 50);
+  assert.equal(coinsOn(srv, 1), 5);
+});
+
+test('account switch while a PUT is in flight: the late response writes nothing for the old account', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 4, state: freshState({ coins: 5 }) });
+  srv.progress.set(2, { rev: 7, state: freshState({ coins: 50 }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: true, outcome: 'hold' });
+  d.KF.addCoins(1);
+  await d.tick(2000); // stored (6), response held
+  const out = d.KF.auth.logout({ force: true });
+  await d.tick(3000);
+  assert.equal((await out).ok, true);
+  const login = d.KF.auth.login(2, '0000'); // may wait for the old request (lock); it ends below
+  await settle();
+  srv.held[0].release();
+  await settle(60);
+  assert.equal((await login).ok, true);
+  await d.tick(10000);
+  assert.equal(d.KF.auth.user.id, 2);
+  assert.equal(d.KF.get().coins, 50);
+  assert.equal(coinsOn(srv, 2), 50);
+  assert.equal(coinsOn(srv, 1), 6);
+  assert.equal(d.localStorage.getItem('kf-sync-u1'), null, 'a dropped account slot is not written back');
+});
+
+test('server-side trade vs a stale device: the deposited copy does not come back', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv);
+  await A.KF.auth.login(1, '1234');
+  A.KF.giveCard('pedri');
+  A.KF.giveCard('pedri');
+  await A.tick(2000);
+  const B = loadDevice(srv);
+  await B.KF.auth.login(1, '1234');
+  srv.trade(1, (s) => {
+    s.cards.pedri = 1; // deposit: 2 -> 1 on the server
+  });
+  A.KF.addCoins(1); // A is stale (base pedri 2) and pushes an unrelated change
+  await A.tick(2000);
+  assert.equal(srv.progress.get(1).state.cards.pedri, 1, '1 + (2 - 2)');
+  assert.equal(coinsOn(srv), 1);
+  assert.equal(A.KF.get().cards.pedri, 1);
+  await B.tick(5000);
+  B.fire('focus'); // B is clean and only pulls
+  await settle(60);
+  assert.equal(B.KF.get().cards.pedri, 1);
+  assert.equal(B.KF.get().coins, 1);
+});
+
+test('a card received by trade + the same card from an offline pack = 2', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ cards: { pedri: 1 } }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  srv.down = true;
+  d.KF.giveCard('lamine-yamal'); // offline pack
+  await d.tick(2000);
+  assert.equal(d.KF.auth.status, 'offline');
+  srv.trade(1, (s) => {
+    s.cards['lamine-yamal'] = 1; // received from an exchanger
+  });
+  srv.down = false;
+  d.fire('online');
+  await d.tick(5000);
+  assert.equal(srv.progress.get(1).state.cards['lamine-yamal'], 2, '1 + (1 - 0)');
+  assert.equal(d.KF.get().cards['lamine-yamal'], 2);
+  assert.equal(srv.progress.get(1).state.cards.pedri, 1);
+});
+
+const codeOf = (s) => Buffer.from(JSON.stringify(s)).toString('base64');
+
+test('importCode() and reset() are refused for a logged-in account (also when expired)', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ coins: 5, cards: { pedri: 1 } }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  assert.equal(d.KF.importCode(codeOf(freshState({ coins: 999 }))), false);
+  d.KF.reset();
+  assert.equal(d.KF.get().coins, 5);
+  assert.equal(d.KF.get().cards.pedri, 1);
+  await d.tick(5000);
+  assert.equal(coinsOn(srv), 5);
+  assert.equal(srv.progress.get(1).state.cards.pedri, 1);
+  assert.equal(srv.applied, 0, 'nothing to push');
+  // expired session: still a real account
+  srv.sessions.clear();
+  d.KF.addCoins(1);
+  await d.tick(2000);
+  assert.equal(d.KF.auth.status, 'expired');
+  assert.equal(d.KF.importCode(codeOf(freshState({ coins: 999 }))), false);
+  d.KF.reset();
+  assert.equal(d.KF.get().coins, 6);
+  assert.equal(slot(d).state.coins, 6);
+});
+
+test('importCode() and reset() still work for a guest and in ?parent (sandbox player logged in)', async () => {
+  const g = loadDevice(makeServer());
+  g.KF.addCoins(4);
+  assert.equal(g.KF.importCode(codeOf(freshState({ coins: 30 }))), true);
+  assert.equal(g.KF.get().coins, 30);
+  g.KF.reset();
+  assert.equal(g.KF.get().coins, 0);
+  const p = loadDevice(makeServer(), { search: '?parent' });
+  assert.equal((await p.KF.auth.login(1, '1234')).ok, true);
+  assert.equal(p.KF.importCode(codeOf(freshState({ coins: 30 }))), true);
+  assert.equal(p.KF.get().coins, 30);
+  p.KF.reset();
+  assert.equal(p.KF.get().coins, 100, 'sandbox starts with 100');
+  assert.equal(p.fetches, 0);
 });
