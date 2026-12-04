@@ -48,7 +48,7 @@
       'cat.rules': '📏 Правила',
       question: 'Питання {n}/{max}',
       goalMsg: 'Три поспіль — це гол! ⚽🥅',
-      coinMsg: '5 правильних — тримай монету! 🪙',
+      coinMsg: '5 правильних — монета в матчі! 🪙',
       red: 'Червона картка!',
       yellow: 'Жовта картка!',
       'red.text': 'Друга помилка — раунд починається знову. Ти зможеш!',
@@ -114,7 +114,7 @@
       'cat.rules': '📏 Reglas',
       question: 'Pregunta {n}/{max}',
       goalMsg: '¡Tres seguidas, es gol! ⚽🥅',
-      coinMsg: '¡5 aciertos, toma una moneda! 🪙',
+      coinMsg: '¡5 aciertos, una moneda en el partido! 🪙',
       red: '¡Tarjeta roja!',
       yellow: '¡Tarjeta amarilla!',
       'red.text': 'Segundo fallo: la ronda empieza de nuevo. ¡Tú puedes!',
@@ -294,7 +294,8 @@
   const startRound = () => {
     const list = drawRound(data.level);
     if (!list.length) return;
-    round = { list, index: 0, score: 0, results: [], cards: 0, streak: 0, goals: 0, startCoins: KF.get().coins };
+    round = { list, index: 0, score: 0, results: [], cards: 0, streak: 0, goals: 0 };
+    KF.roundStart(SLUG);
     drawCards();
     drawBoard();
     moveBall(0);
@@ -405,6 +406,7 @@
       round.streak = 0;
       round.cards++;
       drawCards();
+      if (round.cards >= 2) KF.roundAbandon(); // the second mistake ends the match: its purse is lost, the restart is a fresh round
     }
     drawDots();
     drawMeter();
@@ -486,7 +488,7 @@
     const { score, list, goals, cards } = round;
     const max = list.length;
     const res = KF.finishGame(SLUG, { score, max });
-    const earned = KF.get().coins - round.startCoins;
+    const earned = res.credited;
     $('finish-title').textContent = T(score === max ? 'fin.perfect' : score >= max - 2 ? 'fin.good' : 'fin.end');
     $('finish-score').textContent = `${score} / ${max}`;
     const stat = (value, label) => h('div', { class: 'stat' }, h('b', {}, value), h('span', { text: label }));
@@ -500,11 +502,16 @@
         .filter(Boolean)
         .join(' ') || T('fin.default');
     show('finish');
+    KFUI.roundResult($('finish'), res);
     if (score >= max - 2) KFUI.confetti();
     $('again-btn').focus({ preventScroll: true });
   };
 
-  const toStart = () => {
+  const toStart = async () => {
+    const asked = round;
+    if (!(await KFUI.confirmLeave())) return;
+    if (round !== asked) return;
+    KF.roundAbandon();
     cur = null;
     round = null;
     renderStart();

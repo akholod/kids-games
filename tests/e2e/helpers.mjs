@@ -31,6 +31,11 @@ export const test = base.extend({
       if (m.type() === 'error') errors.push(`console: ${m.text()} (${m.location().url})`);
     });
     await page.addInitScript(seedScript, seed);
+    // Proving a test red: KF_E2E_SWAP='shared/kf.js=/tmp/kf-broken.js,games/x/game.js=/tmp/y.js' serves scratch copies instead.
+    for (const pair of (process.env.KF_E2E_SWAP || '').split(',').filter(Boolean)) {
+      const [file, path] = pair.split('=');
+      await page.route(`**/${file}`, (r) => r.fulfill({ path, contentType: path.endsWith('.css') ? 'text/css' : 'text/javascript' }));
+    }
     // No «what's new» dialog in the other specs (its dates move with the calendar); news.spec.mjs routes its own entries.
     await page.route('**/shared/news.js', (r) => r.fulfill({ contentType: 'application/javascript', body: 'window.KF_NEWS = [];' }));
     await use(page);
@@ -46,6 +51,55 @@ export const open = async (page, path = '/', { lang } = {}) => {
 };
 
 export const coins = (page) => page.evaluate(() => KF.get().coins);
+
+// ---------- round purse (.pi/plan-round-purse.md): a round's coins wait in memory and reach the wallet at its paying finish ----------
+
+// Payable coins of the open round (0 without one). coins(page) stays the wallet only.
+export const purse = (page) => page.evaluate(() => KF.round()?.coins ?? 0);
+export const openRound = (page) => page.evaluate(() => KF.round());
+// Today's raw budget units of a game (the daily cap ledger).
+export const budgetUnits = (page, slug) => page.evaluate((s) => KF.get().earned?.[new Date().toISOString().slice(0, 10)]?.[s] ?? 0, slug);
+
+// Uses `n` units of today's budget of `slug` (as earlier rounds would have), without a finish or a wallet change:
+// an ordinary round consumes the budget at answer time, and leaving it does not give the budget back.
+export const spendBudget = (page, slug, n) =>
+  page.evaluate(
+    ([s, k]) => {
+      KF.roundStart(s);
+      const gain = KF.earn(s, k);
+      KF.roundAbandon();
+      return gain;
+    },
+    [slug, n],
+  );
+
+// Records every 'purse' event (open purse + the wallet at that moment) and every 'settle' receipt from now on.
+export const trackRound = (page) =>
+  page.evaluate(() => {
+    const log = { purse: [], settle: [] };
+    window.__purseLog = log;
+    KF.on('purse', (s) => log.purse.push({ coins: s ? s.coins : null, wallet: KF.get().coins }));
+    KF.on('settle', (r) => log.settle.push({ ...r }));
+  });
+export const roundLog = (page) => page.evaluate(() => window.__purseLog);
+
+// The tracked round(s) since trackRound: the purse grew to `held` with the wallet untouched (`wallet0`),
+// one settlement credited `credited` (purse + bonus) once, and no purse is left.
+export const expectSettledOnce = async (page, { wallet0, held, credited }) => {
+  const log = await roundLog(page);
+  const open = log.purse.filter((e) => e.coins !== null);
+  expect(open.length, 'the purse changed during play').toBeGreaterThan(0);
+  expect([...new Set(open.map((e) => e.wallet))], 'the wallet while the purse was open').toEqual([wallet0]);
+  expect(open.at(-1).coins, 'the purse at the finish').toBe(held);
+  expect(log.settle, 'one settlement').toHaveLength(1);
+  expect(log.settle[0]).toMatchObject({ credited, walletBefore: wallet0, coins: wallet0 + credited });
+  expect(await coins(page)).toBe(wallet0 + credited);
+  expect(await openRound(page), 'no purse after the finish').toBeNull();
+};
+
+// The shared «Вийти з матчу?» dialog (KFUI.confirmLeave).
+export const leaveDialog = (page) => page.locator('dialog.kf-leave');
+export const pursePill = (page) => page.locator('.site-header .kf-purse');
 export const record = (page, slug) => page.evaluate((s) => KF.get().games[s] || null, slug);
 
 // Visible text (and label attributes) with Cyrillic, outside the shared parent test-mode banner.

@@ -330,9 +330,10 @@ test('guest flow unchanged, no network', async () => {
   const { KF } = d;
   assert.equal(KF.auth.status, 'guest');
   assert.equal(KF.auth.user, null);
+  KF.roundStart('x');
   KF.answer('x', true);
   KF.answer('x', true);
-  assert.equal(KF.get().coins, 2);
+  assert.equal(KF.get().coins, 0, 'round coins wait in the purse');
   assert.equal(KF.finishGame('x', { score: 5, max: 5 }).perfect, true);
   assert.equal(KF.get().coins, 7);
   assert.ok(d.localStorage.getItem('kf-progress-v1'));
@@ -373,10 +374,13 @@ test('login: bad pin, then pull + debounced push', async () => {
   assert.equal(slot(d).baseRev, 3);
   assert.equal(d.localStorage.getItem('kf-progress-v1'), null);
   const puts = srv.puts.length;
+  KF.roundStart('x');
   KF.answer('x', true);
-  assert.equal(KF.get().coins, 41);
+  assert.equal(KF.get().coins, 40, 'purse, not wallet');
   assert.equal(KF.auth.status, 'pending');
   KF.answer('x', true);
+  KF.finishGame('x', { score: 2, max: 5 });
+  assert.equal(KF.get().coins, 42);
   await d.tick(1000);
   assert.equal(srv.puts.length, puts, 'debounced: nothing sent yet');
   await d.tick(600);
@@ -418,15 +422,17 @@ test('two devices earn concurrently and converge', async () => {
   await A.KF.auth.login(1, '1234');
   await B.KF.auth.login(1, '1234');
   // A: 3 correct in a row + messi + kane
-  for (let i = 0; i < 3; i++) A.KF.answer('x', true);
+  A.KF.roundStart('g');
+  for (let i = 0; i < 3; i++) A.KF.answer('g', true);
   A.KF.giveCard('lionel-messi');
   A.KF.giveCard('harry-kane');
   A.KF.finishGame('g', { score: 3, max: 5 });
   await A.tick(2000);
   assert.equal(srv.progress.get(1).state.coins, 3);
   // B (still on rev 0): 2 correct + pedri + kane
-  B.KF.answer('x', true);
-  B.KF.answer('x', true);
+  B.KF.roundStart('g');
+  B.KF.answer('g', true);
+  B.KF.answer('g', true);
   B.KF.giveCard('pedri');
   B.KF.giveCard('harry-kane');
   B.KF.finishGame('g', { score: 2, max: 5 });
@@ -466,14 +472,18 @@ test('401 -> expired, local kept; re-login resumes push', async () => {
   const d = loadDevice(srv);
   await d.KF.auth.login(1, '1234');
   srv.sessions.clear();
+  d.KF.roundStart('x');
   d.KF.answer('x', true);
+  d.KF.finishGame('x', { score: 1, max: 5 });
   await d.tick(2000);
   assert.equal(d.KF.auth.status, 'expired');
   assert.equal(d.KF.get().coins, 1);
   assert.equal(slot(d).state.coins, 1);
   assert.equal(slot(d).dirty, true);
   const calls = srv.calls;
+  d.KF.roundStart('x');
   d.KF.answer('x', true);
+  d.KF.finishGame('x', { score: 1, max: 5 });
   await d.tick(60000);
   assert.equal(srv.calls, calls, 'no requests while expired');
   assert.equal(d.KF.get().coins, 2);
@@ -578,8 +588,9 @@ test('offline -> status offline, backoff retry, recovers', async () => {
   const d = loadDevice(srv);
   await d.KF.auth.login(1, '1234');
   srv.down = true;
-  d.KF.finishGame('a', { score: 1, max: 5 });
+  d.KF.roundStart('a');
   d.KF.answer('a', true);
+  d.KF.finishGame('a', { score: 1, max: 5 });
   await d.tick(2000);
   assert.equal(d.KF.auth.status, 'offline');
   assert.equal(slot(d).outbox.length, 1);
@@ -685,6 +696,7 @@ test('test mode never logs in or touches network', async () => {
   // the test-mode auth is a sandbox (tests/unit/kf-sandbox.test.mjs): the real server is not asked
   assert.equal((await KF.auth.login(1, '1234')).ok, true, 'sandbox demo player, not the server user');
   assert.equal((await KF.auth.users()).users[0].id, 1);
+  KF.roundStart('x');
   KF.answer('x', true);
   KF.finishGame('x', { score: 1, max: 1 });
   d.fire('focus');
@@ -1252,4 +1264,87 @@ test('importCode() and reset() still work for a guest and in ?parent (sandbox pl
   p.KF.reset();
   assert.equal(p.KF.get().coins, 100, 'sandbox starts with 100');
   assert.equal(p.fetches, 0);
+});
+
+// ---- Round purse (.pi/plan-round-purse.md): in memory only, discarded on an ownership change, kept by same-account sync ----
+
+const roundishKeys = (x, path = '') =>
+  x && typeof x === 'object'
+    ? Object.entries(x).flatMap(([k, v]) => [...(/purse|round/i.test(k) ? [`${path}${k}`] : []), ...roundishKeys(v, `${path}${k}.`)])
+    : [];
+
+test('round purse: never in a PUT or the slot; a same-account pull keeps it and the credit lands on top', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ coins: 10 }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  d.KF.roundStart('g');
+  for (let i = 0; i < 3; i++) d.KF.answer('g', true);
+  await d.tick(2000);
+  assert.ok(srv.puts.length > 0, 'the answers (stats) were pushed');
+  for (const p of srv.puts) {
+    assert.equal(p.state.coins, 10);
+    assert.deepEqual(roundishKeys(p), []);
+  }
+  assert.equal(slot(d).state.coins, 10);
+  assert.deepEqual(roundishKeys(slot(d)), []);
+  srv.trade(1, (s) => {
+    s.coins = 15; // another device sold a duplicate
+  });
+  await d.tick(5000);
+  d.fire('focus');
+  await settle(60);
+  assert.equal(d.KF.get().coins, 15);
+  assert.equal(d.KF.round().coins, 3, 'same account: purse kept');
+  assert.equal(d.KF.finishGame('g', { score: 3, max: 4 }).credited, 3);
+  assert.equal(d.KF.get().coins, 18);
+  await d.tick(2000);
+  assert.equal(coinsOn(srv), 18);
+});
+
+test('round purse: login, logout and another tab switching the account discard it', async () => {
+  const srv = makeServer();
+  const d = loadDevice(srv);
+  d.KF.roundStart('g');
+  for (let i = 0; i < 3; i++) d.KF.answer('g', true);
+  await d.KF.auth.login(1, '1234');
+  assert.equal(d.KF.round()?.coins ?? 0, 0, 'guest purse not carried into the account');
+  assert.equal(d.KF.finishGame('g', { score: 3, max: 4 }).credited, 0);
+  d.KF.roundStart('g');
+  for (let i = 0; i < 3; i++) d.KF.answer('g', true);
+  await d.tick(2000);
+  assert.equal((await d.KF.auth.logout()).ok, true);
+  assert.equal(d.KF.round()?.coins ?? 0, 0, 'account purse not carried to the guest');
+  assert.equal(d.KF.finishGame('g', { score: 3, max: 4 }).credited, 0);
+  assert.equal(d.KF.get().coins, 0);
+  await d.KF.auth.login(1, '1234');
+  d.KF.roundStart('g');
+  for (let i = 0; i < 2; i++) d.KF.answer('g', true);
+  d.localStorage.setItem('kf-user', JSON.stringify({ id: 2, name: 'Other', avatar: '🧤' }));
+  d.fire('storage', { key: 'kf-user' });
+  assert.equal(d.KF.round()?.coins ?? 0, 0, 'another tab switched the player');
+  assert.equal(d.KF.finishGame('g', { score: 2, max: 4 }).credited, 0);
+  assert.equal(coinsOn(srv), 0);
+});
+
+test('round purse: a held round budgets against the ledger merged from another device', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv);
+  const B = loadDevice(srv);
+  await A.KF.auth.login(1, '1234');
+  await B.KF.auth.login(1, '1234');
+  A.KF.roundStart('g', { budgetAtFinish: true });
+  for (let i = 0; i < 3; i++) A.KF.answer('g', true);
+  assert.equal(A.KF.round().coins, 3, 'preview against an empty ledger');
+  B.KF.roundStart('g');
+  for (let i = 0; i < 40; i++) B.KF.answer('g', true);
+  B.KF.finishGame('g', { score: 40, max: 41 });
+  await B.tick(2000);
+  await A.tick(5000);
+  A.fire('focus');
+  await settle(60);
+  // then-current ledger 40 (from B): paidFor(43) - paidFor(40) = 1
+  assert.equal(A.KF.finishGame('g', { score: 3, max: 4 }).credited, 1);
+  await A.tick(2000);
+  assert.equal(coinsOn(srv), 41);
 });

@@ -2,7 +2,7 @@
 // Expected values: .pi/plan-math-review.md (§1 pool, §2 plan, §3 answers / coins / hints, §4 UI and strings, §5 catalog, §6 tests)
 // and the user's decisions (one fresh task per skill, ≤ 8 skills; in review only, opening 🇺🇦 / 💡 before answering = 's').
 // The log is seeded with KF.mistake at fixed clock times (page.clock.setFixedTime), so days and the order stamps lr / lw are known.
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, purse, openRound, leaveDialog } from './helpers.mjs';
 import { solveMathTask } from './drivers.mjs';
 
 const SLUG = 'math-exam';
@@ -307,13 +307,17 @@ test('first success of 2 skills → 1 raw coin at once; the same skills wrong ag
   await openScreen(page, tap);
   await startReview(page, tap, at(TODAY, '12:40'));
   await answer(page, tap);
-  expect(await units(page)).toBe(0.5); // paid at once, not held
+  expect(await units(page)).toBe(0.5); // budgeted at once, not held
+  expect(await purse(page)).toBe(0); // ½ raw coin is not a whole coin yet
   await next(page, tap);
   await answer(page, tap);
   expect(await units(page)).toBe(1);
+  expect(await purse(page)).toBe(1); // in the round purse, not the wallet
+  expect(await coins(page)).toBe(c0);
   await next(page, tap);
   await expect(result(page)).toHaveText('Правильно: 2/2. Монет: 1.');
-  expect(await coins(page)).toBe(c0 + 1); // no perfect bonus
+  expect(await coins(page)).toBe(c0 + 1); // credited at the finish; no perfect bonus
+  expect(await openRound(page)).toBeNull();
   expect(await record(page, SLUG)).toMatchObject({ plays: 1, best: 2, max: 2 });
 
   await log(page, at(TODAY, '13:00'), 'valor.1.v1', 'w');
@@ -325,6 +329,31 @@ test('first success of 2 skills → 1 raw coin at once; the same skills wrong ag
   expect(await units(page)).toBe(1);
   await expect(result(page)).toHaveText('Правильно: 2/2. Монет: 0.');
   expect(await coins(page)).toBe(c0 + 1);
+});
+
+test('leaving a review round with a coin in the purse (warning → «Вийти»): the coin is lost, the successes stay used today', async ({
+  page,
+  tap,
+}) => {
+  await openGame(page);
+  await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
+  await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
+  await log(page, at(TODAY, '10:00'), 'valor.3.v1', 'w');
+  const c0 = await coins(page);
+  await openScreen(page, tap);
+  await startReview(page, tap, at(TODAY, '12:40'));
+  await answer(page, tap);
+  await next(page, tap);
+  await answer(page, tap);
+  expect(await purse(page)).toBe(1);
+  await tap(page.locator('.back-link'));
+  await expect(leaveDialog(page)).toHaveJSProperty('open', true);
+  await tap(leaveDialog(page).locator('[data-yes]'));
+  await expect(page.locator('#tab-games')).toBeVisible(); // the catalog
+  expect(await coins(page)).toBe(c0);
+  expect(await openRound(page)).toBeNull();
+  expect(await units(page)).toBe(1);
+  expect(await record(page, SLUG)).toBeNull();
 });
 
 test('a success in a normal round earlier today blocks the review reward', async ({ page, tap }) => {

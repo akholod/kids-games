@@ -2,7 +2,7 @@
 // Expected values: .pi/plan-exam-review.md (rules 1–5, §1–§3, strings). A content-only fake unit is served in place of
 // sociales-planeta's content.js (like exam-practice.spec.mjs); its art.js draws the label scene and the world map.
 // The log is seeded with KF.mistake at fixed clock times (page.clock.setFixedTime), so the answer-order stamps are known.
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, purse, openRound } from './helpers.mjs';
 import { examPlayer } from './drivers.mjs';
 
 const SLUG = 'exam-demo';
@@ -328,7 +328,11 @@ test('coins: ½ raw for the first success of a task today (soft too); a normal-g
   expect(await coins(page)).toBe(c0 + 1);
 });
 
-test('quit mid-round: coins already paid stay, no finish is recorded', async ({ page, tap }) => {
+// Round purse (.pi/plan-round-purse.md): quitting a review forfeits its purse, but the day's first successes stay used.
+test('quit mid-round: the purse is lost, the successes stay counted for today (budget used), no finish is recorded', async ({
+  page,
+  tap,
+}) => {
   await openUnit(page);
   await seed(page, at(YESTERDAY), C1.q, { w: 3 });
   await seed(page, at(YESTERDAY), C3.q, { w: 2 });
@@ -341,11 +345,15 @@ test('quit mid-round: coins already paid stay, no finish is recorded', async ({ 
   await answer(page, tap, 'right');
   await next(page, tap);
   expect(await units(page)).toBe(1);
+  expect(await purse(page)).toBe(1);
+  expect(await coins(page)).toBe(c0);
   await page.keyboard.press('Escape');
   await expect(page.locator('#quit-dlg')).toHaveJSProperty('open', true);
+  await expect(page.locator('#quit-purse')).toBeVisible();
   await tap(page.locator('#quit-yes'));
   await expect(page.locator('#hub')).toBeVisible();
-  expect(await coins(page)).toBe(c0 + 1);
+  expect(await coins(page)).toBe(c0);
+  expect(await openRound(page)).toBeNull();
   expect(await units(page)).toBe(1);
   expect(await record(page, SLUG)).toBeNull();
 });

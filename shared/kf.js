@@ -2,9 +2,10 @@
 // Storage: localStorage (same origin for all games => shared progress).
 // Usage in a game:  <script src="../../shared/kf.js"></script>
 //   KF.answer('penalty-multiply', true)          // per answer (+1 coin, or { coin: 0.5 } etc.)
-//   KF.finishGame('penalty-multiply', { score: 4, max: 5 })  // end of round (perfect: +5, or { bonus })
+//   KF.roundStart('penalty-multiply')            // a round's coins wait in the round purse (memory only)
+//   KF.finishGame('penalty-multiply', { score: 4, max: 5 })  // end of round: purse + perfect bonus (+5, or { bonus }) reach the wallet
 // Game coins pass a daily budget per game: DAY_CAP in full, then a third (see earn).
-//   KF.on('achievement', (a) => ...)  KF.on('coins', (delta) => ...)
+//   KF.on('achievement', (a) => ...)  KF.on('coins', (delta) => ...)  KF.on('purse'|'settle', ...)
 // Test mode (for parents): open any page with ?parent — progress goes to a
 // per-tab sandbox (sessionStorage) and never touches the real one.
 // ?parent=off leaves test mode. Mode sticks across pages of the same tab.
@@ -914,7 +915,8 @@
   // Coins from games: the first DAY_CAP units of a game a day are paid in full, the rest at a third,
   // so farming one easy game slows down. Raw units per day are stored: two devices' counts add up on sync.
   const paidFor = (u) => Math.floor(Math.min(u, DAY_CAP) + Math.max(0, u - DAY_CAP) / 3);
-  const earn = (slug, n) => {
+  // Consumes the budget: `n` raw units of `slug` into today's ledger. Returns the coins they are worth (not paid anywhere yet).
+  const budget = (slug, n) => {
     if (!(n > 0)) return 0;
     const day = today();
     if (!state.earned?.[day]) state.earned = { [day]: {} };
@@ -922,8 +924,55 @@
     const u = games[slug] || 0;
     games[slug] = u + n;
     if (u < DAY_CAP && u + n >= DAY_CAP) emit('earn-cap', slug);
-    const gain = paidFor(u + n) - paidFor(u);
-    addCoins(gain);
+    return paidFor(u + n) - paidFor(u);
+  };
+  const ledger = (slug) => state.earned?.[today()]?.[slug] || 0;
+
+  // ---- Round purse: coins of a round wait here (memory only: never in state, exports, sync or storage) and move
+  // into the wallet once, at the paying finish (finishGame). One active round per page.
+  //   ordinary round:   `gain` = coins already budgeted at answer time (the ledger is consumed then, as before);
+  //   budgetAtFinish:   `units` = raw units, budgeted together with the bonus at the paying finish (nothing consumed before).
+  /** @type {{ id: number, slug: string, late: boolean, gain: number, units: number } | null} */
+  let purse = null;
+  /** @type {{ slug: string, receipt: KFRoundReceipt } | null} The last settled round: a repeated finishGame of it changes nothing. Any new activity clears it. */
+  let lastSettled = null;
+  let roundSeq = 0;
+  const newRound = (/** @type {string} */ slug, /** @type {boolean} */ late) => ({ id: ++roundSeq, slug, late, gain: 0, units: 0 });
+  const payable = (/** @type {NonNullable<typeof purse>} */ r) =>
+    r.late ? paidFor(ledger(r.slug) + r.units) - paidFor(ledger(r.slug)) : r.gain;
+  const roundView = (/** @type {NonNullable<typeof purse>} */ r) => ({
+    id: r.id,
+    slug: r.slug,
+    coins: payable(r),
+    status: /** @type {const} */ ('open'),
+  });
+  const dropRound = () => {
+    lastSettled = null;
+    if (!purse) return;
+    purse = null;
+    emit('purse', null);
+  };
+  const openRound = (/** @type {string} */ slug, /** @type {boolean} */ late) => {
+    lastSettled = null;
+    purse = newRound(slug, late);
+    emit('purse', roundView(purse));
+    return purse;
+  };
+  // Coins by a game's rule: into the purse of the round of `slug` (opened here if there is none). Returns the pending gain.
+  const earn = (slug, n) => {
+    if (!(n > 0)) return 0;
+    lastSettled = null;
+    const r = purse && purse.slug === slug ? purse : openRound(slug, false);
+    let gain;
+    if (r.late) {
+      const before = payable(r);
+      r.units += n;
+      gain = payable(r) - before;
+    } else {
+      gain = budget(slug, n);
+      r.gain += gain;
+    }
+    if (gain) emit('purse', roundView(r));
     return gain;
   };
 
@@ -1339,6 +1388,7 @@
 
   // Shared by login() and register(): the server session is already set.
   const startSession = async (u, hasGuestProgress) => {
+    dropRound();
     gen++;
     user = u;
     try {
@@ -1453,6 +1503,7 @@
       } catch {
         // ignore
       }
+      dropRound();
       gen++;
       user = null;
       state = load();
@@ -1550,6 +1601,7 @@
         if (!u) return { ok: false, error: 'no_user', hasGuestProgress: false };
         const denied = checkPin(u, pin);
         if (denied) return { ...denied, hasGuestProgress: false };
+        dropRound();
         box.current = u.id;
         changed();
         return { ok: true, user: pub(u), hasGuestProgress: false };
@@ -1564,6 +1616,7 @@
         if (taken(n, 0)) return fail('name_taken');
         const u = { id: Math.max(0, ...box.users.map((x) => x.id)) + 1, name: n, avatar: av, pin, failed: 0, lockedUntil: 0 };
         box.users.push(u);
+        dropRound();
         box.current = u.id;
         changed();
         return { ok: true, user: pub(u), hasGuestProgress: false };
@@ -1601,6 +1654,7 @@
       hasGuestProgress: () => false,
       adoptGuest: () => true,
       async logout() {
+        dropRound();
         box.current = null;
         changed();
         return { ok: true, lost: false };
@@ -2494,6 +2548,7 @@
     // Call on every answer. Correct answer = +1 coin; { coin: 0.5 } pays every 2nd, { coin: false } nothing
     // (games with their own coin rule, e.g. the quiz: KF.earn 1 coin per 5 correct).
     answer(slug, correct, { coin = /** @type {number | boolean} */ (1) } = {}) {
+      lastSettled = null;
       const st = state.stats;
       if (correct) {
         st.correct++;
@@ -2507,9 +2562,26 @@
       commit();
     },
 
+    // Round purse: coins earned between roundStart and finishGame wait in memory and reach the wallet at the paying finish.
+    // budgetAtFinish: the round's raw coin units are budgeted (daily cap) at the paying finish, not as they come.
+    roundStart(slug, { budgetAtFinish = false } = {}) {
+      return roundView(openRound(slug, !!budgetAtFinish));
+    },
+
+    round: () => (purse ? roundView(purse) : null),
+
+    // Discards the purse (the coins are lost; budget already consumed by answers stays consumed). Safe when no round is open.
+    roundAbandon() {
+      dropRound();
+    },
+
     // Call at the end of a round. Perfect round = `bonus` coins (default 5; a game may lower it for easy rounds).
-    // Returns the bonus really paid (after the daily cap).
-    finishGame(slug, { score = 0, max = 0, bonus = 5 } = {}) {
+    // The round purse of `slug` (plus the bonus, budgeted into it) is credited once (`credit: false` discards it instead).
+    // A repeated finish of the same settled round returns its receipt and changes nothing.
+    // Receipt: bonus = the bonus really paid (after the daily cap), credited = coins moved into the wallet,
+    // walletBefore / coins = the wallet before / after, roundId = the round (null when no coins were involved).
+    finishGame(slug, { score = 0, max = 0, bonus = 5, credit = true } = {}) {
+      if (!purse && lastSettled && lastSettled.slug === slug) return { ...lastSettled.receipt };
       const st = state.stats;
       if (!state.games[slug]) state.games[slug] = { plays: 0, best: 0, max, lastPlayed: 0 };
       const g = state.games[slug];
@@ -2521,13 +2593,31 @@
       st.games++;
       touchDay();
       const perfect = max > 0 && score === max;
+      if (perfect) st.perfect++;
+      const active = purse && purse.slug === slug ? purse : null;
+      // another game's purse is never touched; a bonus without a round settles in a round of its own
+      const r = active || (perfect && credit && bonus > 0 ? newRound(slug, false) : null);
+      const walletBefore = state.coins;
       let paid = 0;
-      if (perfect) {
-        st.perfect++;
-        paid = earn(slug, bonus);
+      let credited = 0;
+      if (r && credit) {
+        const base = r.late ? budget(slug, r.units) : r.gain;
+        paid = perfect ? budget(slug, bonus) : 0;
+        credited = base + paid;
+        state.coins += credited;
       }
+      if (active) purse = null;
       commit();
-      return { perfect, bonus: paid, coins: state.coins };
+      /** @type {KFRoundReceipt} */
+      const receipt = { perfect, bonus: paid, coins: state.coins, credited, walletBefore, roundId: r ? r.id : null };
+      if (r) {
+        if (active) {
+          lastSettled = { slug, receipt: { ...receipt } };
+          emit('purse', null);
+        }
+        emit('settle', receipt);
+      }
+      return receipt;
     },
 
     // Coins a game gives by its own rule (counted in the game's daily budget). Returns coins paid.
@@ -2689,6 +2779,7 @@
       try {
         const data = JSON.parse(decodeURIComponent(escape(atob(code.trim()))));
         if (data?.v !== 1) return false;
+        dropRound();
         state = merge(fresh(), data);
         commit();
         return true;
@@ -2699,16 +2790,21 @@
 
     reset() {
       if (user) return false;
+      dropRound();
       state = initial();
       save();
       return true;
     },
   };
 
+  // A purse never outlives its page (a bfcache restore must not revive it); blur / visibilitychange do not clear it.
+  window.addEventListener('pagehide', dropRound);
+
   // Sync between open tabs (real progress only; the test sandbox is per-tab).
   window.addEventListener('storage', (e) => {
     if (TEST_MODE) return;
     if (e.key === USER_KEY || e.key === null) {
+      dropRound();
       gen++;
       user = readJSON(USER_KEY);
       state = load();

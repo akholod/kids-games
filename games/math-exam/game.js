@@ -274,7 +274,9 @@
   };
 
   const begin = (opts) => {
-    session = { ...opts, index: 0, score: 0, results: [], startCoins: KF.get().coins, byTopic: {}, cards: 0 };
+    session = { ...opts, index: 0, score: 0, results: [], byTopic: {}, cards: 0 };
+    // Training coins are budgeted at its paying finish (a sent-off round pays nothing); exam and review pay per answer.
+    KF.roundStart(SLUG, { budgetAtFinish: opts.mode === 'train' });
     $('cards').hidden = opts.mode === 'review'; // a review round has no cards
     drawCards();
     show('play');
@@ -343,8 +345,8 @@
       const coin = correct && (c?.r || 0) + (c?.s || 0) === 0 ? 0.5 : 0;
       KF.answer(SLUG, correct, { coin });
     } else {
-      // Training coins are held until the round ends without the 3rd mistake (see finish).
-      KF.answer(SLUG, correct, exam ? undefined : { coin: 0 });
+      // Coins wait in the round purse (training: until a finish without the 3rd mistake).
+      KF.answer(SLUG, correct);
       recordTopic(task.topic, correct);
     }
     if (correct) KF.mistake(SLUG, key, review && session.helped ? 's' : 'r');
@@ -355,6 +357,7 @@
       drawCards();
     }
     const red = !review && !correct && session.cards >= cardLimit();
+    if (red && exam) KF.roundAbandon(); // the exam's red card restarts the match: its purse is lost
     const card =
       !correct &&
       !review &&
@@ -420,7 +423,7 @@
     ctrl = null;
     resetFinish();
     const { score, tasks } = session;
-    KF.finishGame(SLUG, { score, max: tasks.length, bonus: 0 });
+    KF.finishGame(SLUG, { score, max: tasks.length, bonus: 0, credit: false });
     $('finish').dataset.sendoff = '1';
     $('finish-title').textContent = T('sentOffTitle');
     $('finish-score').textContent = `${score} / ${tasks.length}`;
@@ -448,8 +451,8 @@
     session.finished = true;
     const { score, tasks } = session;
     const n = tasks.length;
-    KF.finishGame(SLUG, { score, max: n, bonus: 0 });
-    const coins = Math.round(Math.max(0, KF.get().coins - session.startCoins) * 10) / 10;
+    const res = KF.finishGame(SLUG, { score, max: n, bonus: 0 });
+    const coins = Math.round(res.credited * 10) / 10;
     const el = $('finish');
     el.dataset.review = '1';
     $('finish-title').before(h('p', { id: 'finish-eyebrow', class: 'eyebrow', text: T('reviewLabel') }));
@@ -471,6 +474,7 @@
     $('finish-report').hidden = true;
     $('again-btn').textContent = T('reviewMistakes');
     show('finish');
+    KFUI.roundResult($('finish'), res);
     $('again-btn').focus({ preventScroll: true });
   };
 
@@ -480,11 +484,6 @@
     if (session.mode === 'review') return finishReview();
     const { score, tasks, mode, topic, level } = session;
     const max = tasks.length;
-    // Held training coins: one per right answer, paid once at a normal finish (the daily budget applies).
-    if (mode === 'train' && !session.paid) {
-      session.paid = true;
-      KF.earn(SLUG, score);
-    }
     // The perfect-round bonus is paid until the level (or the exam) is done perfectly once.
     const key = mode === 'exam' ? 'exam' : `${topic}:${level}`;
     const res = KF.finishGame(SLUG, { score, max, bonus: data.perfect[key] ? 0 : 5 });
@@ -492,7 +491,7 @@
       data.perfect[key] = true;
       saveData();
     }
-    const earned = KF.get().coins - session.startCoins;
+    const earned = res.credited;
     let text;
     if (mode === 'train') {
       const passed = score >= PASS;
@@ -540,6 +539,7 @@
       $('finish-report').hidden = true;
     }
     show('finish');
+    KFUI.roundResult($('finish'), res);
     if (score >= max - 2) KFUI.confetti();
     $('again-btn').focus({ preventScroll: true });
   };
@@ -547,11 +547,17 @@
   $('again-btn').addEventListener('click', () =>
     session.mode === 'review' ? openMistakes() : session.mode === 'exam' ? startExam() : startTraining(session.topic, session.level),
   );
-  $('hub-btn').addEventListener('click', () => {
+  // Back to the hub; from a round in play the shared warning when the purse holds coins (leaving abandons the round).
+  const toHub = async () => {
+    const asked = session;
+    if (!$('play').hidden && !(await KFUI.confirmLeave())) return;
+    if (session !== asked) return;
+    KF.roundAbandon();
     ctrl = null;
     renderHub();
     show('hub');
-  });
+  };
+  $('hub-btn').addEventListener('click', toHub);
   $('exam-btn').addEventListener('click', startExam);
 
   // ---------- My mistakes (shared/mistakes.js) ----------
@@ -572,6 +578,7 @@
   };
   let mistakeLog = null;
   const openMistakes = (note = '') => {
+    KF.roundAbandon();
     ctrl = null;
     session = null;
     mistakeLog = KF.mistakes(SLUG);
@@ -1515,10 +1522,8 @@
       }
       const reviewFinish = !$('finish').hidden && $('finish').dataset.review === '1';
       if ($('play').hidden && !reviewFinish) return false;
-      ctrl = null;
-      renderHub();
-      show('hub');
-      return false;
+      toHub();
+      return true; // handled: the same Esc must not close the leave warning it opens
     },
     onKey: (e) => {
       if (e.key.toLowerCase() !== (ES ? 'a' : 'u') || $('play').hidden) return false;

@@ -144,9 +144,10 @@ interface ExamConfig {
   perStation: Record<string, number>;
   /** Red card after this many mistakes (default 3). */
   redAfter?: number;
-  /** Opt-in (default false). In the final exam each correct answer pays no coin at once; one coin per correct answer is paid at the
-   *  end, only if the exam was finished without a red card (plus the usual first-perfect bonus). The redAfter-th mistake sends the
-   *  player off: after its feedback «Siguiente» opens #finish[data-sendoff="1"] (no coins, the exam record is not improved).
+  /** Opt-in (default false). In the final exam each correct answer puts its coin into the round purse (KF.roundStart with
+   *  `budgetAtFinish`); the purse is credited only if the exam was finished without a red card (plus the usual first-perfect bonus).
+   *  The redAfter-th mistake sends the player off: after its feedback «Siguiente» opens #finish[data-sendoff="1"] (the purse is
+   *  discarded with KF.finishGame(..., { credit: false }), the exam record is not improved; a VAR before «Siguiente» keeps the purse).
    *  Yellow feedback says how many cards are left before the red. Practice stations are unchanged. */
   sendOff?: boolean;
   /** Only with sendOff: cost in coins of the «VAR» (default 0 = none). On the red card, once per exam, #var-btn «📺 VAR: anular la
@@ -207,8 +208,8 @@ interface ExamUnit {
   /** Opt-in: three strikes in station rounds + the mistake log (KF.mistake). A station round ends at the `strikes`-th wrong answer
    *  (integer 2..5): cards in the play head, feedback with the exam's yellow/yellowLeft/red/redOff texts, then #finish[data-sendoff="1"]
    *  (no coins, no perfect bonus; best/stars/plays unchanged; «Repasar el tema» when the station has a text or a uk glossary).
-   *  Coins are held: every answer calls KF.answer(slug, ok, { coin: 0 }) and a round finished without the last strike pays
-   *  KF.earn(slug, score * (practiceCoin ?? 1)) once. The exam is unchanged (sendOff / VAR as configured). Strings: introStrikes, stationOffText. */
+   *  Coins wait in the round purse (KF.roundStart with `budgetAtFinish`; every answer calls KF.answer with the practiceCoin rate):
+   *  a round finished without the last strike credits the purse once, the last strike discards it (credit: false). The exam is unchanged (sendOff / VAR as configured). Strings: introStrikes, stationOffText. */
   practice?: { strikes: number };
   /** Station id → tile colour. */
   hues?: Record<string, string>;
@@ -377,15 +378,12 @@ interface ExamSession {
   /** Mistakes made in the exam, or strikes of a practice station round (ExamUnit.practice). */
   cards: number;
   byStation: Record<string, { right: number; total: number }>;
-  startCoins: number;
   task?: ExamSessionTask;
   answered?: boolean;
   /** ExamConfig.sendOff: the red card was shown, the next «Siguiente» ends the exam with the send-off screen. */
   sentOff?: boolean;
   /** Review round: its finish screen was built (once). */
   finished?: boolean;
-  /** ExamUnit.practice: the held coins of this station round were paid (once). */
-  paid?: boolean;
   /** ExamConfig.var: the VAR was used in this exam. */
   varUsed?: boolean;
 }

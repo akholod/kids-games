@@ -160,7 +160,8 @@
     vocabClose: 'Закрити',
   };
 
-  // Texts of the review round (mistakes screen «🔁»): the school units' own pair, by site language, not overridable by unit.strings.
+  // Texts of the review round (mistakes screen «🔁») and the purse sentence of the quit dialog: the engine's own pair, by site language,
+  // not overridable by unit.strings.
   /** @type {ExamStrings} */
   const REVIEW_UK = {
     reviewLabel: '🔁 Повторення',
@@ -170,6 +171,7 @@
     reviewEmpty: 'Зараз немає питань для повторення.',
     reviewMistakes: '📋 Мої помилки',
     reviewHub: 'Станції',
+    quitPurse: 'Якщо вийдеш зараз, монети цього матчу не зарахуються.',
   };
   /** @type {ExamStrings} */
   const REVIEW_ES = {
@@ -180,6 +182,7 @@
     reviewEmpty: 'Ahora no hay preguntas para repasar.',
     reviewMistakes: '📋 Mis fallos',
     reviewHub: 'Estaciones',
+    quitPurse: 'Si sales ahora, no recibirás las monedas de este partido.',
   };
 
   /** @type {ExamLists} */
@@ -644,7 +647,7 @@
     // Opt-in: coins of a station answer (practiceCoin), and the exam where a red card sends the player off (sendOff).
     const SEND_OFF = EXAM.sendOff === true;
     const PRACTICE_COIN = unit.practiceCoin;
-    // Opt-in (unit.practice): a station round ends at the STRIKES-th mistake (no coins; they are held until a round finishes without it).
+    // Opt-in (unit.practice): a station round ends at the STRIKES-th mistake (no coins: the round purse is discarded).
     // Also switches the mistake log on (exam and stations). 0 = off.
     const STRIKES = unit.practice?.strikes || 0;
     // VAR: cost in coins of cancelling the red card once per exam (only with sendOff).
@@ -774,6 +777,7 @@
           { class: 'dlg' },
           h('h2', { id: 'quit-title', text: T('quitTitle') }),
           h('p', { class: 'meta', style: 'margin-top:10px', text: T('quitText') }),
+          h('p', { class: 'meta', id: 'quit-purse', style: 'margin-top:6px', text: T('quitPurse'), hidden: true }),
           h(
             'div',
             { class: 'dlg-actions' },
@@ -1349,7 +1353,9 @@
       begin({ mode: 'exam', tasks });
     };
     const begin = (/** @type {{ mode: 'station' | 'exam' | 'review', station?: string, tasks: ExamSessionTask[] }} */ o) => {
-      session = { ...o, index: 0, score: 0, results: [], cards: 0, byStation: {}, startCoins: KF.get().coins };
+      session = { ...o, index: 0, score: 0, results: [], cards: 0, byStation: {} };
+      // Coins wait in the round purse. Rounds that can fail without coins (practice strikes, send-off exam) budget them at the paying finish.
+      KF.roundStart(SLUG, { budgetAtFinish: (o.mode === 'station' && STRIKES > 0) || (o.mode === 'exam' && SEND_OFF) });
       syncVocabBtn();
       $('goals-n').textContent = '0';
       drawCards();
@@ -1421,8 +1427,7 @@
       bs.total++;
       if (correct) bs.right++;
       session.byStation[task.station] = bs;
-      // sendOff exam: no coin per answer, the correct ones are paid at the end of an exam finished without a red card.
-      // practice station round: coins are held and paid at the end of a round without the last strike.
+      // Coins go into the round purse at the eligible rate (sendOff exam / practice strikes: budgeted at the paying finish).
       const practice = session.mode === 'station' && STRIKES > 0;
       const review = session.mode === 'review';
       const tid = taskId(task, task.station);
@@ -1434,8 +1439,6 @@
       }
       if (STRIKES) KF.mistake(SLUG, tid, correct ? (info.soft ? 's' : 'r') : 'w');
       if (review) KF.answer(SLUG, correct, { coin: reviewCoin });
-      else if (practice) KF.answer(SLUG, correct, { coin: 0 });
-      else if (session.mode === 'exam' && SEND_OFF) KF.answer(SLUG, correct, { coin: 0 });
       else if (session.mode === 'station' && PRACTICE_COIN !== undefined) KF.answer(SLUG, correct, { coin: PRACTICE_COIN });
       else KF.answer(SLUG, correct);
       if (opts.onAnswer) {
@@ -1522,7 +1525,7 @@
         'div',
         { class: 'fb-actions' },
         next,
-        red && !SEND_OFF && !practice && h('button', { class: 'btn btn-light', type: 'button', onclick: startExam }, T('restart')),
+        red && !SEND_OFF && !practice && h('button', { class: 'btn btn-light', type: 'button', onclick: restartExam }, T('restart')),
       );
       // VAR: once per exam, the red card of a sendOff exam can be cancelled for coins.
       /** @type {HTMLButtonElement | null} */
@@ -1567,6 +1570,13 @@
       if (hidden > 0) scrollBy({ top: hidden, behavior: reduced() ? 'instant' : 'smooth' });
     };
 
+    // The optional restart after a red card: the shared warning when the purse holds coins (restarting abandons the round).
+    const restartExam = async () => {
+      const asked = session;
+      if (!(await KFUI.confirmLeave())) return;
+      if (session === asked) startExam();
+    };
+
     const goNext = () => {
       session.index++;
       if (session.sentOff || session.index >= session.tasks.length) finish();
@@ -1581,6 +1591,7 @@
       });
 
     const toHub = () => {
+      KF.roundAbandon();
       ctrl = null;
       session = null;
       renderHub();
@@ -1606,6 +1617,7 @@
       return !!sc && sc.spots.some((/** @type {{ id: string }} */ s) => t.labels.some((/** @type {{ id: string }} */ l) => l.id === s.id));
     };
     const openMistakes = (/** @type {string} */ note = '') => {
+      KF.roundAbandon();
       ctrl = null;
       session = null;
       show('mistakes');
@@ -1645,7 +1657,7 @@
     // Red card in a sendOff exam: no coins, no perfect bonus, the exam record and keys stay as they were.
     const finishSentOff = () => {
       const { score, tasks, cards } = session;
-      KF.finishGame(SLUG, { score: Math.round((score / tasks.length) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
+      KF.finishGame(SLUG, { score: Math.round((score / tasks.length) * NOTA_MAX), max: NOTA_MAX, bonus: 0, credit: false });
       const el = $('finish');
       el.dataset.sendoff = '1';
       el.replaceChildren(
@@ -1669,7 +1681,7 @@
       const { score, tasks, cards } = session;
       const id = session.station;
       const st = stationOf(id);
-      KF.finishGame(SLUG, { score: Math.round((score / tasks.length) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
+      KF.finishGame(SLUG, { score: Math.round((score / tasks.length) * NOTA_MAX), max: NOTA_MAX, bonus: 0, credit: false });
       const el = $('finish');
       el.dataset.sendoff = '1';
       const wrong = tasks.filter((_, i) => session.results[i] === false);
@@ -1714,8 +1726,8 @@
       session.finished = true;
       const { score, tasks } = session;
       const n = tasks.length;
-      KF.finishGame(SLUG, { score: Math.round((score / n) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
-      const coins = Math.round(Math.max(0, KF.get().coins - session.startCoins) * 10) / 10;
+      const res = KF.finishGame(SLUG, { score: Math.round((score / n) * NOTA_MAX), max: NOTA_MAX, bonus: 0 });
+      const coins = Math.round(res.credited * 10) / 10;
       const el = $('finish');
       el.dataset.review = '1';
       el.replaceChildren(
@@ -1739,6 +1751,7 @@
         ),
       );
       show('finish');
+      KFUI.roundResult(el, res);
       /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
     };
 
@@ -1755,15 +1768,8 @@
       const old = mode === 'station' ? data.st[session.station] : null;
       const done = mode === 'station' ? !!old && old.best >= old.max : data.exam?.n >= NOTA_MAX;
       // Stations and the exam have different lengths but share one catalog record: report both as a nota out of 10.
-      // sendOff exam finished without a red card: one coin per correct answer (the daily budget still applies).
-      if (mode === 'exam' && SEND_OFF) KF.earn(SLUG, score);
-      // practice station round finished without the last strike: the held coins are paid once (the daily budget applies).
-      if (mode === 'station' && STRIKES && !session.paid) {
-        session.paid = true;
-        KF.earn(SLUG, score * (PRACTICE_COIN ?? 1));
-      }
       const res = KF.finishGame(SLUG, { score: Math.round((score / max) * NOTA_MAX), max: NOTA_MAX, bonus: done ? 0 : PERFECT_BONUS });
-      const coins = KF.get().coins - session.startCoins;
+      const coins = res.credited;
       const bonus = res.bonus ? T('perfectBonus') : '';
       if (mode === 'station') {
         const id = session.station;
@@ -1869,6 +1875,7 @@
         if (g.i >= 3) KFUI.confetti();
       }
       show('finish');
+      KFUI.roundResult(el, res);
       /** @type {HTMLElement | null} */ (el.querySelector('.actions .btn'))?.focus({ preventScroll: true });
     };
 
@@ -1972,8 +1979,11 @@
     // ---------- Keyboard ----------
     const midRound = () => session && !$('play').hidden && (session.results.length > 0 || session.index > 0);
     const askQuit = () => {
-      if (!midRound()) toHub();
-      else KFG.confirm(/** @type {HTMLDialogElement} */ ($('quit-dlg')), { onYes: toHub });
+      if (!midRound()) return toHub();
+      // The dialog also says that the coins of this round are lost, when the purse holds some (leaving = toHub abandons the round).
+      const asked = session;
+      $('quit-purse').hidden = !((KF.round()?.coins || 0) > 0);
+      KFG.confirm(/** @type {HTMLDialogElement} */ ($('quit-dlg')), { onYes: () => session === asked && toHub() });
     };
     KFG.keys({
       ctrl: () => (listenText && !$('listen').hidden ? { onKey: (e) => ctrl?.onKey(e) || listenKey(e) } : ctrl),

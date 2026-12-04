@@ -1,4 +1,4 @@
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, purse, openRound, trackRound, expectSettledOnce } from './helpers.mjs';
 
 const SLUG = 'football-quiz';
 
@@ -31,6 +31,7 @@ for (const lang of [undefined, 'es']) {
     }
     const c0 = await coins(page);
     expect(await record(page, SLUG)).toBeNull();
+    await trackRound(page);
 
     const n = await playPerfectRound(page, tap, { lang });
     expect(n).toBe(12);
@@ -40,6 +41,44 @@ for (const lang of [undefined, 'es']) {
 
     const rec = await record(page, SLUG);
     expect(rec).toMatchObject({ plays: 1, best: 12, max: 12 });
-    expect(await coins(page)).toBeGreaterThan(c0);
+    // a coin per 5 right (at the 5th and 10th) waited in the purse; + the perfect bonus 5, credited once
+    await expectSettledOnce(page, { wallet0: c0, held: 2, credited: 7 });
+    await expect(page.locator('#finish .kf-settle')).toHaveText(lang === 'es' ? '+7 🪙 ¡ya son tuyas!' : '+7 🪙 тепер твої!');
+
+    // «again»: a fresh, empty purse
+    await tap(page.locator('#again-btn'));
+    expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
   });
 }
+
+test('football-quiz: the 2nd mistake ends the match — its purse is lost, the restart is a fresh round, the wallet never moved', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  const c0 = await coins(page);
+  await tap(page.locator('#start-btn'));
+  const answer = async (right) => {
+    const c = await page.evaluate(() => window.__quiz.correctIndex);
+    await tap(page.locator('#choices .choice').nth(right ? c : (c + 1) % 4));
+    await expect(page.locator('#feedback .btn')).toBeVisible();
+  };
+  for (let i = 0; i < 5; i++) {
+    await answer(true);
+    await tap(page.locator('#feedback .btn'));
+  }
+  expect(await purse(page)).toBe(1); // the 5th right answer: a coin in the match
+  await answer(false); // yellow
+  await tap(page.locator('#feedback .btn'));
+  expect(await purse(page)).toBe(1);
+  await answer(false); // red: the restart offer
+  await expect(page.locator('#feedback .ref-card.red')).toBeVisible();
+  expect(await openRound(page)).toBeNull();
+  expect(await coins(page)).toBe(c0);
+  await tap(page.locator('#feedback .btn')); // «start again»: no warning (nothing left to lose)
+  await expect(page.locator('dialog.kf-leave[open]')).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.__quiz.round.index)).toBe(0);
+  expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
+  expect(await coins(page)).toBe(c0);
+  expect(await record(page, SLUG)).toBeNull();
+});

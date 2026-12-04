@@ -106,7 +106,6 @@
     passTimer,
     deadline,
     callIndex = 0,
-    startCoins = 0,
     shopOrigin = 'start',
     lessonAuto = false;
   // Clean-sheet bonus grows with the level: on rookie the dashed line shows where the ball goes.
@@ -305,6 +304,19 @@
     sceneTimers = [];
     clearInterval(passTimer);
   }
+  /** Esc in a match: the shared warning when the purse holds coins; leaving abandons the round. */
+  async function leaveMatch() {
+    const id = KF.round()?.id;
+    if (!(await KFUI.confirmLeave())) return;
+    // leaving abandons the round (confirmLeave already did when it asked): stop only if a NEW round started meanwhile
+    const now = KF.round()?.id;
+    if (screen !== 'match' || (now != null && now !== id)) return;
+    KF.roundAbandon();
+    clearTimers();
+    phase = 'idle';
+    show('start');
+    renderStats();
+  }
   function dots() {
     KFG.dots($('dots'), results, attack, {
       total: 6,
@@ -347,7 +359,7 @@
     streak = 0;
     results = [];
     callIndex = rand(calls.length);
-    startCoins = KF.get().coins;
+    KF.roundStart(slug);
     show('match');
     nextAttack();
   }
@@ -629,7 +641,9 @@
       `Наші ${goals} : ${rival} суперник. ${clean ? 'Жодного пропущеного!' : saves ? 'Класно стояв у воротах!' : 'Це тренування. Наступний матч буде твоїм!'}${res.bonus ? ` +${res.bonus} ${res.bonus === 1 ? 'монета' : res.bonus < 5 ? 'монети' : 'монет'} за сухий матч.` : ''}`;
     $('sticker').hidden = !card;
     $('end-tip').textContent = clean ? 'Тібо: «Оце так стіна! Пишаюся тобою.»' : 'Тібо: «Дивись на ноги суперника. Наступний м’яч твій!»';
-    $('earned').textContent = `Зароблено ${KF.get().coins - startCoins} 🪙`;
+    // the settlement row («+N 🪙 тепер твої!») already says it; the text only for a round with no coins
+    $('earned').textContent = res.credited ? '' : `Зароблено ${res.credited} 🪙`;
+    KFUI.roundResult($('end-screen'), res, { into: $('earned') });
     if (clean) KFUI.confetti();
     renderStats();
   }
@@ -660,12 +674,7 @@
         return true;
       }
       if (screen !== 'match') return false;
-      if (confirm('Вийти з матчу? Цей матч не збережеться.')) {
-        clearTimers();
-        phase = 'idle';
-        show('start');
-        renderStats();
-      }
+      leaveMatch();
       return true;
     },
     onKey: (e) => {

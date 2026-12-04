@@ -1,7 +1,7 @@
 // Phase 3 (three strikes + mistake log, .pi/plan-exam-mistakes.md «Phase 3 contract»): KFExam station rounds of a unit
 // with `practice: { strikes }` — cards, the sent-off finish, held coins paid once at a normal finish, the mistake log.
 // A content-only fake unit is served in place of sociales-planeta's content.js (like exam-engine.spec.mjs).
-import { test, expect, open, coins, record } from './helpers.mjs';
+import { test, expect, open, coins, record, purse, openRound, trackRound, expectSettledOnce, spendBudget } from './helpers.mjs';
 
 const SLUG = 'exam-demo';
 
@@ -146,6 +146,7 @@ test('practice: 1st and 2nd miss = yellow cards with the strikes left, the 3rd =
 
   await page.evaluate(() => __exam.startStation('p'));
   const c0 = await coins(page);
+  const u0 = await units(page, await today(page));
   await expect(page.locator('#cards i')).toHaveCount(0);
 
   // 1st miss: yellow, two left, the round goes on
@@ -159,9 +160,10 @@ test('practice: 1st and 2nd miss = yellow cards with the strikes left, the 3rd =
   await page.keyboard.press('Enter');
   expect((await session(page)).index).toBe(1);
 
-  // a right answer: no coin yet (held)
+  // a right answer: its coin waits in the round purse
   await answerAt(page, 'right');
   expect(await coins(page)).toBe(c0);
+  expect(await purse(page)).toBe(1);
   await page.keyboard.press('Enter');
 
   // 2nd miss: two yellows, one left
@@ -196,6 +198,10 @@ test('practice: 1st and 2nd miss = yellow cards with the strikes left, the 3rd =
   await expect(fin.locator('.report .rrow')).toHaveText([qs[0], qs[2], qs[3]]);
   await expect(fin.locator('.actions .btn')).toHaveText(['Otra vez', 'A las estaciones']); // no text, no glossary: no review
   expect(await coins(page)).toBe(c0);
+  // the purse is lost with the red card and used none of today's budget; no settlement row
+  expect(await openRound(page)).toBeNull();
+  expect(await units(page, await today(page))).toBe(u0);
+  await expect(fin.locator('.kf-settle')).toHaveCount(0);
   expect(await stationRec(page, 'p')).toEqual(before);
   // the round is still reported to the catalog: one more play, nota 2/10 does not lower the best
   expect(await record(page, SLUG)).toMatchObject({ plays: plays0 + 1, best: 8, max: 10 });
@@ -206,6 +212,7 @@ test('practice: 1st and 2nd miss = yellow cards with the strikes left, the 3rd =
   const s = await session(page);
   expect(s).toMatchObject({ mode: 'station', station: 'p', index: 0, cards: 0, score: 0 });
   expect(s.tasks).toHaveLength(6);
+  expect(await openRound(page)).toMatchObject({ coins: 0, status: 'open' });
   await expect(page.locator('#cards i')).toHaveCount(0);
 
   // the hub tile keeps the old record
@@ -261,7 +268,9 @@ test('practice sent off: «Repasar el tema» opens the station reading (with a t
   }
 });
 
-test('a unit without practice: a station miss shows no card, a right answer pays at once, nothing is logged', async ({ page }) => {
+test('a unit without practice: a station miss shows no card, a right answer goes into the purse at once, nothing is logged', async ({
+  page,
+}) => {
   await openUnit(page, { practice: undefined });
   await page.locator('#stations .station').first().focus();
   await page.keyboard.press('Enter');
@@ -274,7 +283,8 @@ test('a unit without practice: a station miss shows no card, a right answer pays
   await expect(page.locator('#feedback .ref-card')).toHaveCount(0);
   await page.keyboard.press('Enter');
   await answerAt(page, 'right');
-  expect(await coins(page)).toBe(c0 + 1);
+  expect(await purse(page)).toBe(1); // at once, into the round purse
+  expect(await coins(page)).toBe(c0);
   await page.keyboard.press('Enter');
   for (let i = 2; i < 4; i++) {
     await answerAt(page, 'wrong'); // 3 misses in all: the round goes on
@@ -300,17 +310,21 @@ test('held coins: nothing during the round, score coins once at a normal finish;
   await page.evaluate(() => __exam.startStation('p'));
   const c0 = await coins(page);
   const u0 = await units(page, day);
+  await trackRound(page);
+  const held = [1, 2, 2, 3, 4]; // right, right, wrong, right, right
   for (let i = 0; i < 5; i++) {
     await answerAt(page, i === 2 ? 'wrong' : 'right');
     expect(await coins(page), `after task ${i + 1}`).toBe(c0);
+    expect(await purse(page), `purse after task ${i + 1}`).toBe(held[i]);
     await page.keyboard.press('Enter');
   }
+  expect(await units(page, day), 'no budget used before the finish').toBe(u0);
   await answerAt(page, 'right');
   expect(await coins(page)).toBe(c0);
   await page.keyboard.press('Enter');
   await expect(page.locator('#finish')).toBeVisible();
   await expect(page.locator('#finish')).not.toHaveAttribute('data-sendoff', '1');
-  expect(await coins(page)).toBe(c0 + 5); // 5 right, not perfect: no bonus
+  await expectSettledOnce(page, { wallet0: c0, held: 5, credited: 5 }); // 5 right, not perfect: no bonus
   expect((await units(page, day)) - u0).toBe(5);
   await expect(page.locator('#finish .msg')).toContainText('Has ganado 5 🪙.');
   // leaving the finish screen pays nothing more
@@ -344,7 +358,7 @@ test('held coins with practiceCoin 0.5: score × 0.5 units at the finish', async
 test('held coins pass the daily budget: past 40 units a game pays a third', async ({ page }) => {
   await openUnit(page);
   const day = await today(page);
-  expect(await page.evaluate((s) => KF.earn(s, 38), SLUG)).toBe(38);
+  expect(await spendBudget(page, SLUG, 38)).toBe(38);
   await page.evaluate(() => __exam.startStation('p'));
   const c0 = await coins(page);
   await playRound(page, [0]); // 5 units: 2 in full (to 40), 3 at a third = 1
@@ -362,11 +376,17 @@ test('held coins: quitting mid-round or reloading pays nothing', async ({ page, 
     await answerAt(page, 'right');
     await page.keyboard.press('Enter');
   }
+  expect(await purse(page)).toBe(5);
   await page.keyboard.press('Escape');
   await expect(page.locator('#quit-dlg')).toHaveJSProperty('open', true);
+  // one dialog, with the purse sentence added (not a second dialog)
+  await expect(page.locator('#quit-purse')).toBeVisible();
+  await expect(page.locator('#quit-purse')).toHaveText('Якщо вийдеш зараз, монети цього матчу не зарахуються.');
+  await expect(page.locator('dialog[open]')).toHaveCount(1);
   await tap(page.locator('#quit-yes'));
   await expect(page.locator('#hub')).toBeVisible();
   expect(await coins(page)).toBe(c0);
+  expect(await openRound(page)).toBeNull();
   expect(await units(page, day)).toBe(0);
   expect(await stationRec(page, 'p')).toBeNull();
 
@@ -375,8 +395,10 @@ test('held coins: quitting mid-round or reloading pays nothing', async ({ page, 
     await answerAt(page, 'right');
     await page.keyboard.press('Enter');
   }
+  expect(await purse(page)).toBe(5);
   await page.reload();
   await expect(page.locator('#hub')).toBeVisible();
+  expect(await openRound(page)).toBeNull();
   expect(await coins(page)).toBe(c0);
   expect(await units(page, day)).toBe(0);
 });
@@ -439,7 +461,7 @@ test('mistake log: every resolved task of a station round and of the exam, by ta
 
 // ---------- exam unchanged ----------
 
-test('the exam of a practice unit (no sendOff): coins per answer at once, the 3rd miss is red with «Empezar de nuevo», the exam goes on', async ({
+test('the exam of a practice unit (no sendOff): coins per answer into the purse at once, the 3rd miss is red with «Empezar de nuevo», the exam goes on', async ({
   page,
 }) => {
   await openUnit(page);
@@ -457,9 +479,11 @@ test('the exam of a practice unit (no sendOff): coins per answer at once, the 3r
   await page.keyboard.press('Enter');
   expect((await session(page)).index).toBe(3);
   await answerAt(page, 'right');
-  expect(await coins(page)).toBe(c0 + 1);
+  expect(await purse(page)).toBe(1);
+  expect(await coins(page)).toBe(c0);
   await page.keyboard.press('Enter');
   await expect(page.locator('#finish')).toBeVisible();
+  expect(await coins(page)).toBe(c0 + 1);
   await expect(page.locator('#finish')).not.toHaveAttribute('data-sendoff', '1');
   await expect(page.locator('#finish .score-pill')).toContainText('1 / 4');
 });

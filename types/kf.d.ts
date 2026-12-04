@@ -414,7 +414,7 @@ interface KFTradeAPI {
 
 interface KFEvents {
   change: KFState;
-  /** coins delta (can be negative) */
+  /** Wallet change (can be negative). Not fired for the credit of a round purse: see 'settle'. */
   coins: number;
   achievement: KFAchievement;
   card: KFCardGot;
@@ -424,6 +424,36 @@ interface KFEvents {
   auth: { user: KFUser | null; status: KFAuthStatus };
   /** The fresh trade view after an answer / a load that changed the trade state (inventory changes also fire 'change'). */
   trade: KFTradeView;
+  /** The round purse changed: the open round, or null when it was closed / abandoned / discarded. */
+  purse: KFRoundSnapshot | null;
+  /** A round was settled by `finishGame` (credited or discarded). */
+  settle: KFRoundReceipt;
+}
+
+// ---- Round purse ----
+
+/** Read-only view of the open round: its coins are waiting in the purse, the wallet is not changed yet. */
+interface KFRoundSnapshot {
+  id: number;
+  slug: string;
+  /** Coins that would be credited now (after the daily budget; for `budgetAtFinish` rounds a preview). */
+  coins: number;
+  status: 'open';
+}
+
+/** Result of `finishGame`. A repeated finish of an already settled round returns the same receipt. */
+interface KFRoundReceipt {
+  perfect: boolean;
+  /** The perfect-round bonus really paid (after the daily budget), included in `credited`. */
+  bonus: number;
+  /** The wallet after the finish. */
+  coins: number;
+  /** Coins moved from the purse (+ bonus) into the wallet; 0 for `credit: false` or an empty round. */
+  credited: number;
+  /** The wallet before the finish (`coins - credited`, unless something else changed it). */
+  walletBefore: number;
+  /** The settled round; null when the finish had no round and no coins (nothing to show). */
+  roundId: number | null;
 }
 
 // ---- KF ----
@@ -464,11 +494,20 @@ interface KFAPI {
   seeNews(ids: string[]): void;
   on<K extends keyof KFEvents>(type: K, fn: (payload: KFEvents[K]) => void): () => void;
 
-  /** Correct answer = +1 coin; coin: 0.5 pays every 2nd, false/0 nothing. */
+  /** Correct answer = +1 coin; coin: 0.5 pays every 2nd, false/0 nothing. Coins go into the round purse (the wallet is not changed). */
   answer(slug: string, correct: boolean, opts?: { coin?: number | boolean }): void;
-  /** End of round. `bonus` is the perfect-round reward (default 5); the returned `bonus` is what was really paid. */
-  finishGame(slug: string, opts?: { score?: number; max?: number; bonus?: number }): { perfect: boolean; bonus: number; coins: number };
-  /** Coins by a game's own rule (counted in the daily budget). Returns coins paid. */
+  /** Starts a fresh round (discards any unfinished purse). `budgetAtFinish`: the round's raw coin units are budgeted at the paying finish instead of per answer. */
+  roundStart(slug: string, opts?: { budgetAtFinish?: boolean }): KFRoundSnapshot;
+  /** The open round, or null. */
+  round(): KFRoundSnapshot | null;
+  /** Discards the open round's purse (coins lost, nothing refunded or rolled back). Safe when no round is open. */
+  roundAbandon(): void;
+  /**
+   * End of round. `bonus` is the perfect-round reward (default 5, budgeted into the purse). The purse of `slug` is credited to
+   * the wallet once (`credit: false` discards it, no bonus). Idempotent per round: a repeated finish returns the same receipt.
+   */
+  finishGame(slug: string, opts?: { score?: number; max?: number; bonus?: number; credit?: boolean }): KFRoundReceipt;
+  /** Coins by a game's own rule (daily budget), into the round purse. Returns the coins added to the purse. */
   earn(slug: string, n: number): number;
   addCoins(n: number): void;
   /** Returns false (and changes nothing) if not enough coins. */
@@ -517,6 +556,16 @@ interface KFUIAPI {
   confetti(): void;
   updateCoins(): void;
   updateSync(): void;
+  /** Purse chip («+N за матч») in every header coin pill; hidden at 0. */
+  updatePurse(snapshot?: KFRoundSnapshot | null): void;
+  /**
+   * Settlement row on a finish screen + animation into the header coin pill. Call it in the same task as KF.finishGame.
+   * Placed into `opts.into`, else `[data-kf-settle]` inside `finishRoot`, else before the first button block.
+   * Nothing (and an old row removed) for `credited: 0`; the same receipt again returns the existing row.
+   */
+  roundResult(finishRoot: Element, receipt: KFRoundReceipt, opts?: { into?: Element | null }): HTMLElement | null;
+  /** Gentle «the match coins will be lost» warning before leaving an unfinished round with a non-empty purse; resolves true to leave (immediately when there is nothing to lose). */
+  confirmLeave(): Promise<boolean>;
   SYNC: Record<string, { short: string; long: string }>;
 }
 

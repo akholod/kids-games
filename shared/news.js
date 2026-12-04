@@ -7,6 +7,20 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'round-purse',
+    date: '2026-12-04',
+    sites: ['uk', 'es'],
+    icon: '🪙',
+    uk: {
+      title: 'Монети — після матчу!',
+      text: 'Під час гри монети збираються в гаманці матчу. Дограй до результату — і вони стануть твоїми. Якщо вийдеш раніше, ці монети не зарахуються.',
+    },
+    es: {
+      title: '¡Monedas al terminar el partido!',
+      text: 'Mientras juegas, las monedas se guardan para este partido. Llega al resultado para recibirlas. Si sales antes, perderás esas monedas.',
+    },
+  },
+  {
     id: 'trade',
     date: '2026-11-27',
     sites: ['uk', 'es'],

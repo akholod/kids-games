@@ -1,6 +1,21 @@
 // A new exam unit is just content: the sociales-planeta page gets a small fake unit (generic task types only) in place of its
 // content.js and must run it end to end on the shared engine — a station and the final exam, by keyboard — with the records of its own slug.
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import {
+  test,
+  expect,
+  open,
+  coins,
+  record,
+  expectNoCyrillic,
+  purse,
+  openRound,
+  trackRound,
+  expectSettledOnce,
+  pursePill,
+  spendBudget,
+  budgetUnits,
+  leaveDialog,
+} from './helpers.mjs';
 
 const SLUG = 'exam-demo';
 
@@ -1481,50 +1496,62 @@ const playPlan = async (page, plan, each = async () => {}) => {
   }
 };
 
-test('practiceCoin 0.5: a station answer pays half a coin (every 2nd right answer = 1 coin), the perfect bonus stays 5', async ({
+test('practiceCoin 0.5: a station answer puts half a coin in the round purse (every 2nd right answer = 1 coin), the perfect bonus stays 5', async ({
   page,
 }) => {
   await openRewards(page, { practiceCoin: 0.5 });
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startStation('a'));
+  await trackRound(page);
   await answerByKeys(page);
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
-  expect((await coins(page)) - c0).toBe(0); // 0.5
+  expect(await purse(page)).toBe(0); // 0.5
   await page.keyboard.press('Enter');
   await answerByKeys(page);
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
-  expect((await coins(page)) - c0).toBe(1); // 0.5 + 0.5
+  expect(await purse(page)).toBe(1); // 0.5 + 0.5
+  await expect(pursePill(page).locator('b')).toHaveText('+1');
+  await expect(pursePill(page).locator('.kf-purse-label')).toHaveText('за матч'); // the shared header speaks the site language (uk);
+  expect(await coins(page)).toBe(c0); // the wallet waits for the finish
   await page.keyboard.press('Enter');
   for (let i = 2; i < 4; i++) {
     await answerByKeys(page);
     await page.keyboard.press('Enter');
   }
   await expect(page.locator('#finish .score-pill')).toContainText('4 / 4');
-  expect((await coins(page)) - c0).toBe(7); // 4 × 0.5 + the first-perfect bonus 5
+  // 4 × 0.5 in the purse + the first-perfect bonus 5, credited once
+  await expectSettledOnce(page, { wallet0: c0, held: 2, credited: 7 });
   await expect(page.locator('#finish .msg')).toContainText('Has ganado 7 🪙.');
-  // the same station perfect again: no bonus, 2 coins
+  await expect(page.locator('#finish .kf-settle')).toHaveText('+7 🪙 тепер твої!');
+  await expect(pursePill(page)).toBeHidden();
+  // the same station perfect again: a fresh, empty purse; no bonus, 2 coins
   const c1 = await coins(page);
   await page.evaluate(() => __exam.startStation('a'));
+  expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
   await playRound(page);
   expect((await coins(page)) - c1).toBe(2);
 });
 
-test('practiceCoin is for stations only: the final exam (without sendOff) still pays 1 coin per right answer at once', async ({ page }) => {
+test('practiceCoin is for stations only: the final exam (without sendOff) puts 1 coin per right answer in the purse at once', async ({
+  page,
+}) => {
   await openRewards(page, { practiceCoin: 0.5 });
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
   await answerByKeys(page);
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
-  expect((await coins(page)) - c0).toBe(1);
+  expect(await purse(page)).toBe(1);
+  expect(await coins(page)).toBe(c0);
 });
 
-test('without practiceCoin a station answer pays 1 coin at once (default unchanged)', async ({ page }) => {
+test('without practiceCoin a station answer puts 1 coin in the purse at once (default unchanged)', async ({ page }) => {
   await openRewards(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startStation('a'));
   await answerByKeys(page);
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
-  expect((await coins(page)) - c0).toBe(1);
+  expect(await purse(page)).toBe(1);
+  expect(await coins(page)).toBe(c0);
 });
 
 test('sendOff: the exam intro warns about the red card; without sendOff it does not', async ({ page }) => {
@@ -1596,13 +1623,15 @@ test('sendOff: yellow cards say how many are left before the red; finished with 
 
 test('sendOff: the end-of-exam pay goes through the daily budget (after 40 coins of this game today: a third)', async ({ page }) => {
   await openRewards(page, { exam: { sendOff: true } });
-  await page.evaluate((s) => KF.earn(s, 40), SLUG);
+  expect(await spendBudget(page, SLUG, 40)).toBe(40);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
+  await trackRound(page);
   await playPlan(page, Array(SO_N).fill(true));
   await expect(page.locator('#finish')).toBeVisible();
-  // budget units 40 → 40 + 6 + 5 = 51: paid floor(40 + 11 / 3) − 40 = 3
-  expect((await coins(page)) - c0).toBe(3);
+  // budget units 40 → 40 + 6 + 5 = 51: paid floor(40 + 11 / 3) − 40 = 3; the purse showed the 6 answers at a third: 2
+  await expectSettledOnce(page, { wallet0: c0, held: 2, credited: 3 });
+  expect(await budgetUnits(page, SLUG)).toBe(51);
 });
 
 test('sendOff: the red card sends the player off — no coins, the nota over the whole exam, no exam record; «Otra vez» starts clean', async ({
@@ -1617,6 +1646,7 @@ test('sendOff: the red card sends the player off — no coins, the nota over the
     await answerByKeys(page, { wrong: !ok });
     await expect(page.locator('#feedback .fb')).toBeVisible();
     expect(await coins(page)).toBe(c0);
+    if (i === 1) expect(await purse(page), 'two right answers wait in the purse').toBe(2);
     if (i < 4) await page.keyboard.press('Enter');
   }
   await expect(page.locator('#feedback .ref-card.r')).toBeVisible();
@@ -1632,6 +1662,10 @@ test('sendOff: the red card sends the player off — no coins, the nota over the
   await expect(fin.locator('.actions .btn')).toHaveText(['Otra vez', 'A las estaciones']);
   await expect(fin.locator('.actions .btn').first()).toBeFocused();
   expect(await coins(page)).toBe(c0);
+  // the purse is lost with the send-off, and its coins used none of today's budget
+  expect(await openRound(page)).toBeNull();
+  expect(await budgetUnits(page, SLUG)).toBe(0);
+  await expect(fin.locator('.kf-settle')).toHaveCount(0);
   // nota over the full exam: 2 of 6 → 3 (not 2 of the 5 played → 4)
   expect(await record(page, SLUG)).toMatchObject({ plays: 1, best: 3, max: 10 });
   expect(await examData(page)).toBeNull();
@@ -1644,6 +1678,7 @@ test('sendOff: the red card sends the player off — no coins, the nota over the
     i: 0,
     c: 0,
   });
+  expect(await openRound(page)).toMatchObject({ coins: 0, status: 'open' });
   await expect(page.locator('#cards i')).toHaveCount(0);
   await playPlan(page, [true, false, true, false, true, true]);
   await expect(fin).toBeVisible();
@@ -1671,7 +1706,7 @@ test('sendOff: the record of a finished exam is not touched by a later send-off;
   await expect(page.locator('#hub')).toBeVisible();
 });
 
-test('without sendOff the red card changes nothing: coins at once, «No pasa nada», the restart button, the exam goes on to its end', async ({
+test('without sendOff the red card changes nothing: coins into the purse at once, «No pasa nada», the restart button, the exam goes on to its end', async ({
   page,
 }) => {
   await openRewards(page);
@@ -1685,13 +1720,48 @@ test('without sendOff the red card changes nothing: coins at once, «No pasa nad
       await expect(ref).toContainText('Llevas varios fallos, pero el examen sigue.');
       await expect(page.locator('#feedback .fb-actions .btn')).toHaveCount(2); // «Siguiente» + «Empezar de nuevo»
     }
-    if (i === 3) expect((await coins(page)) - c0).toBe(1);
+    if (i === 3) {
+      expect(await purse(page)).toBe(1);
+      expect(await coins(page)).toBe(c0);
+    }
   });
   await expect(page.locator('#finish')).toBeVisible();
   await expect(page.locator('#finish')).not.toHaveAttribute('data-sendoff', /./);
   await expect(page.locator('#finish .score-pill')).toContainText(`3 / ${SO_N}`);
   expect((await coins(page)) - c0).toBe(3);
+  expect(await openRound(page)).toBeNull();
   expect(await examData(page)).toMatchObject({ nota: '5,0' });
+});
+
+test('without sendOff, «Empezar de nuevo» on the red card with coins in the purse asks first: stay keeps the round, leave restarts with an empty purse', async ({
+  page,
+  tap,
+}) => {
+  await openRewards(page);
+  const c0 = await coins(page);
+  await page.evaluate(() => __exam.startExam());
+  await playUpTo(page, [true, false, false, false]); // 1 coin in the purse, the 3rd miss is red
+  await expect(page.locator('#feedback .ref-card.r')).toBeVisible();
+  const restart = page.locator('#feedback .fb-actions .btn').nth(1);
+  await expect(restart).toHaveText('Empezar de nuevo ↺');
+  await tap(restart);
+  const dlg = leaveDialog(page);
+  await expect(dlg).toHaveJSProperty('open', true);
+  await expect(dlg.locator('h2')).toHaveText('Вийти з матчу?'); // shared dialog: site language;
+  await expect(dlg.locator('p')).toHaveText('Якщо вийдеш зараз, монети цього матчу не зарахуються.');
+  await expect(dlg.locator('.kf-leave-stake')).toHaveText('+1 🪙');
+  await expect(dlg.locator('[data-no]')).toBeFocused(); // «Грати далі ⚽» is the default
+  await tap(dlg.locator('[data-no]'));
+  await expect(dlg).toHaveJSProperty('open', false);
+  expect(await page.evaluate(() => __exam.session.index)).toBe(3); // the same exam, still on the red card
+  expect(await purse(page)).toBe(1);
+
+  await tap(restart);
+  await tap(dlg.locator('[data-yes]'));
+  await expect.poll(() => page.evaluate(() => __exam.session.index)).toBe(0);
+  await expect(page.locator('#cards i')).toHaveCount(0);
+  expect(await openRound(page)).toMatchObject({ coins: 0, status: 'open' });
+  expect(await coins(page)).toBe(c0);
 });
 
 // ---- exam.var (only with sendOff): once per exam, the red card can be cancelled for `var` coins (KF.spendCoins) ----
@@ -1828,6 +1898,23 @@ test('VAR with fewer than 2 coins: the button is disabled with «Necesitas 2 �
   expect(await coins(page)).toBe(0);
   await page.keyboard.press('Enter');
   await expect(page.locator('#play')).toBeVisible();
+});
+
+test('VAR pays from the wallet only: 1 coin in the wallet + 1 in the purse is not enough; the purse stays as it was', async ({ page }) => {
+  await openVar(page);
+  await page.evaluate(() => KF.spendCoins(KF.get().coins - 1));
+  await page.evaluate(() => __exam.startExam());
+  await playUpTo(page, RED_PLAN); // the right answer waits in the purse
+  expect(await purse(page)).toBe(1);
+  expect(await coins(page)).toBe(1);
+  await expect(page.locator('#var-btn')).toBeDisabled();
+  await expect(page.locator('#var-note')).toHaveText('Necesitas 2 🪙');
+  await page.keyboard.press('a');
+  await page.locator('#var-btn').click({ force: true });
+  expect(await coins(page)).toBe(1);
+  expect(await purse(page)).toBe(1);
+  await expect(page.locator('#feedback .ref-card.r')).toBeVisible();
+  expect(await page.evaluate(() => __exam.session.cards)).toBe(3);
 });
 
 test('no VAR: without exam.var, with var 0, or with var but without sendOff (the red card then changes nothing)', async ({ page }) => {

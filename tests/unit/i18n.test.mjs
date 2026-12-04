@@ -6,8 +6,9 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
-const code = fs.readFileSync(`${root}shared/kf.js`, 'utf8');
-const uiCode = fs.readFileSync(`${root}shared/kf-ui.js`, 'utf8');
+// KF_SRC / KF_UI_SRC = scratch copies (to prove a test red without touching the real files).
+const code = fs.readFileSync(process.env.KF_SRC || `${root}shared/kf.js`, 'utf8');
+const uiCode = fs.readFileSync(process.env.KF_UI_SRC || `${root}shared/kf-ui.js`, 'utf8');
 // kf.js as it was before localization (git HEAD): the Ukrainian site must stay byte-identical to it.
 const oldCode = execFileSync('git', ['show', 'HEAD:shared/kf.js'], { cwd: root, encoding: 'utf8' });
 
@@ -194,12 +195,13 @@ const loadUi = (lang) => {
     Object.defineProperty(n, 'firstElementChild', { get: () => n.children[0] });
     return n;
   };
-  const doc = { createElement: el, body: Object.assign(el(), { prepend() {} }), querySelectorAll: () => [] };
+  const doc = { createElement: el, body: Object.assign(el(), { prepend() {} }), querySelectorAll: () => [], addEventListener() {} };
   const sandbox = {
     KF,
     document: doc,
     matchMedia: () => ({ matches: true }),
     setTimeout: () => 0,
+    queueMicrotask,
     location: { pathname: '/' },
     window: {},
     console,
@@ -209,15 +211,18 @@ const loadUi = (lang) => {
   return { KF, UI: sandbox.window.KFUI, toasts };
 };
 
-test('kf-ui: es sync labels and toasts have no Cyrillic', () => {
+test('kf-ui: es sync labels and toasts have no Cyrillic', async () => {
   const { KF, UI, toasts } = loadUi('es');
   for (const v of Object.values(UI.SYNC)) assert.ok(v.short && v.long && !CYR.test(v.short + v.long));
   KF.addCoins(2);
-  KF.answer('x', true);
-  for (let i = 0; i < 10; i++) KF.answer('x', true);
-  assert.ok(
-    toasts.some((t) => t.startsWith('+')),
-    'coin toast',
+  KF.roundStart('x');
+  for (let i = 0; i < 11; i++) KF.answer('x', true);
+  KF.finishGame('x', { score: 11, max: 12 });
+  await Promise.resolve();
+  // the wallet change gets the generic toast; the round credit (11) has its own finish-screen row instead
+  assert.deepEqual(
+    toasts.filter((t) => t.startsWith('+')),
+    ['+2 🪙'],
   );
   assert.ok(
     toasts.some((t) => t.includes('nuevo logro')),

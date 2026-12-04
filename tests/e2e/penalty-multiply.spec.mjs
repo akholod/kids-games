@@ -1,4 +1,4 @@
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, openRound, pursePill } from './helpers.mjs';
 import { chooseTables, playPenaltyRound } from './drivers.mjs';
 
 const SLUG = 'penalty-multiply';
@@ -20,11 +20,18 @@ test('penalty-multiply: loads and plays one full round', async ({ page, tap }) =
   await expect(page.locator('#final-score')).toHaveText('12 / 12');
   expect(await record(page, SLUG)).toMatchObject({ plays: 1, best: 12, max: 12 });
   expect(await coins(page)).toBeGreaterThan(c0);
+  // the settlement row says what reached the wallet
+  const credited = (await coins(page)) - c0;
+  await expect(page.locator('#finish .kf-settle')).toHaveText(`+${credited} 🪙 тепер твої!`);
+  await expect(page.locator('#final-message')).toContainText(`Зароблено ${credited} 🪙`);
+  expect(await openRound(page)).toBeNull();
 
-  // "Ще раз" starts a fresh round
+  // "Ще раз" starts a fresh round with an empty purse
   await tap(page.locator('#again'));
   await expect(page.locator('#play')).toBeVisible();
   await expect(page.locator('#round-label')).toContainText('1');
+  expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
+  await expect(pursePill(page)).toBeHidden();
 });
 
 test('penalty-multiply: Spanish site — Spanish texts, no Cyrillic, a full round with the bonus', async ({ page, tap }) => {

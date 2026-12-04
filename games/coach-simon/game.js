@@ -186,8 +186,9 @@
     misses = 0,
     score = 0,
     index = 0,
-    startCoins = 0,
     timeScale = 1,
+    /** Bumped at every start and exit: a late callback of an earlier round does nothing. */
+    token = 0,
     voiceNoted = false;
   /** @type {SimonCommand[]} */
   let cmds = [];
@@ -204,7 +205,10 @@
   /** @param {number} n */
   const ms = (n) => Math.max(0, Math.round(n * timeScale));
   /** @param {number} delay @param {() => void} fn */
-  const later = (delay, fn) => timers.push(setTimeout(fn, ms(delay)));
+  const later = (delay, fn) => {
+    const mine = token;
+    timers.push(setTimeout(() => mine === token && fn(), ms(delay)));
+  };
   const clearTimers = () => {
     for (const t of timers) clearTimeout(t);
     timers = [];
@@ -504,7 +508,7 @@
     if (data.sound) KFG.say(text, cmd.lang);
     const ballMs = ms(LEVELS[level].commands.ballMs);
     runLane(ballMs);
-    timers.push(setTimeout(() => resolveShot(null), ballMs));
+    later(LEVELS[level].commands.ballMs, () => resolveShot(null));
   }
   function resetLane() {
     const lane = $('lane');
@@ -623,7 +627,8 @@
     misses = 0;
     results = [];
     cmd = null;
-    startCoins = KF.get().coins;
+    token++;
+    KF.roundStart(slug);
     $('feedback').replaceChildren();
     $('voice-note').hidden = true;
     $('lane').hidden = true;
@@ -655,6 +660,7 @@
     if (record) data.best[key] = score;
     store();
     show('finish');
+    KFUI.roundResult($('finish'), res);
     const perfect = score === ROUND;
     $('finish-art').textContent = perfect ? '🏆' : mode === 'memory' ? '🚦' : '🧤';
     $('finish-mode').textContent =
@@ -662,7 +668,7 @@
     $('finish-title').textContent = T(perfect ? 'fin.perfect' : 'fin.title');
     $('final-score').textContent = `${score} / ${ROUND}`;
     $('record').hidden = !(record && prev > 0);
-    const earned = KF.get().coins - startCoins;
+    const earned = res.credited;
     $('final-message').textContent = [
       T(perfect ? `fin.${mode === 'memory' ? 'mem' : 'cmd'}.top` : score >= 6 ? 'fin.good' : 'fin.ok'),
       T('fin.earned', { n: earned }),
@@ -675,6 +681,8 @@
     $('again').focus({ preventScroll: true });
   }
   function toIntro() {
+    token++;
+    KF.roundAbandon();
     clearTimers();
     KFG.hush();
     phase = 'idle';
@@ -696,7 +704,14 @@
   });
   $('start').addEventListener('click', start);
   $('again').addEventListener('click', start);
-  $('change').addEventListener('click', toIntro);
+  $('change').addEventListener('click', () => (screen === 'play' ? leave() : toIntro()));
+  // Back to the intro from a round in play: the shared warning when the purse holds coins (leaving abandons the round).
+  async function leave() {
+    const mine = token;
+    if (!(await KFUI.confirmLeave())) return;
+    if (mine !== token || phase === 'done') return;
+    toIntro();
+  }
 
   // ---------- keys ----------
 
@@ -746,7 +761,7 @@
     }),
     // Esc: from the round back to the intro (nothing to lose), from the intro / finish to the catalog.
     onEscape: () => {
-      if (screen === 'play') toIntro();
+      if (screen === 'play') leave();
       else location.href = '../../';
       return true;
     },

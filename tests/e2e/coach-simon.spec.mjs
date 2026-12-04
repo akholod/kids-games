@@ -1,4 +1,16 @@
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import {
+  test,
+  expect,
+  open,
+  coins,
+  record,
+  expectNoCyrillic,
+  purse,
+  openRound,
+  trackRound,
+  expectSettledOnce,
+  leaveDialog,
+} from './helpers.mjs';
 import { playSimonCommands, playSimonMemory, startSimon } from './drivers.mjs';
 
 const SLUG = 'coach-simon';
@@ -8,6 +20,7 @@ test('coach-simon: memory round won to 10, the perfect bonus only the first time
   await expect(page.locator('#start')).toBeVisible();
   await expect(page.locator('#lang-group')).toBeHidden(); // command language only for the commands mode
   const c0 = await coins(page);
+  await trackRound(page);
 
   await startSimon(page, tap, { mode: 'memory', level: 'academy' });
   await expect(page.locator('button.zone')).toHaveCount(9);
@@ -17,11 +30,30 @@ test('coach-simon: memory round won to 10, the perfect bonus only the first time
   const c1 = await coins(page);
   // 9 sequences (2…10) × 1 coin + the academy bonus 4
   expect(c1 - c0).toBe(13);
+  // round purse: the 9 coins waited in the purse, then the purse + bonus reached the wallet once
+  await expectSettledOnce(page, { wallet0: c0, held: 9, credited: 13 });
+  await expect(page.locator('#finish .kf-settle')).toHaveText('+13 🪙 тепер твої!');
   expect(await page.evaluate(() => KF.gameData('coach-simon').perfect)).toMatchObject({ 'memory:academy': true });
 
+  await trackRound(page);
   await tap(page.locator('#again'));
+  expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' }); // a replay starts empty
   await playSimonMemory(page, tap);
   expect((await coins(page)) - c1).toBe(9); // no bonus the second time
+  await expectSettledOnce(page, { wallet0: c1, held: 9, credited: 9 });
+});
+
+test('coach-simon: memory — two misses are a paying finish: the coins of the sequences repeated reach the wallet', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  const c0 = await coins(page);
+  await trackRound(page);
+  await startSimon(page, tap, { mode: 'memory', level: 'academy' });
+  await playSimonMemory(page, tap, { missAt: [4, 4] }); // lengths 2 and 3 repeated, 4 missed twice
+  await expect(page.locator('#final-score')).toHaveText('3 / 10');
+  await expectSettledOnce(page, { wallet0: c0, held: 2, credited: 2 }); // not perfect: no bonus
 });
 
 test('coach-simon: memory — a miss replays the same sequence, a second miss ends the round', async ({ page, tap }) => {
@@ -38,6 +70,8 @@ test('coach-simon: memory — a miss replays the same sequence, a second miss en
 
 test('coach-simon: commands — 10 shots, pro tricks held, translation shown', async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
+  const c0 = await coins(page);
+  await trackRound(page);
   await startSimon(page, tap, { mode: 'commands', level: 'pro', lang: 'mix' });
   await expect(page.locator('#round-label')).toContainText('1');
   const results = await playSimonCommands(page, tap);
@@ -46,6 +80,41 @@ test('coach-simon: commands — 10 shots, pro tricks held, translation shown', a
   expect(results.every((v) => v === 'save' || v === 'held')).toBe(true);
   await expect(page.locator('#final-score')).toHaveText('10 / 10');
   expect(await record(page, SLUG)).toMatchObject({ best: 10, max: 10 });
+  // 10 right × 1 coin waited in the purse; + the pro bonus 6 at the finish
+  await expectSettledOnce(page, { wallet0: c0, held: 10, credited: 16 });
+});
+
+test('coach-simon: Esc mid-round with coins in the purse asks first; Esc on the warning stays, «Вийти» abandons the round', async ({
+  page,
+  tap,
+}) => {
+  await open(page, `/games/${SLUG}/`);
+  const c0 = await coins(page);
+  await startSimon(page, tap, { mode: 'commands', level: 'academy', lang: 'es' });
+  await page.waitForFunction(() => __simon.phase === 'input');
+  const cmd = await page.evaluate(() => __simon.cmd);
+  await tap(page.locator(`button.zone[data-zone="${cmd.zone}"]`));
+  await page.waitForFunction(() => __simon.phase === 'feedback');
+  expect(await purse(page)).toBe(1);
+  await page.keyboard.press('Escape');
+  const dlg = leaveDialog(page);
+  await expect(dlg).toHaveJSProperty('open', true);
+  await expect(dlg.locator('.kf-leave-stake')).toHaveText('+1 🪙');
+  await expect(dlg.locator('[data-no]')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dlg).toHaveJSProperty('open', false);
+  await expect(page.locator('#play')).toBeVisible();
+  expect(await purse(page)).toBe(1);
+  await page.keyboard.press('Escape');
+  await tap(dlg.locator('[data-yes]'));
+  await expect(page.locator('#intro')).toBeVisible();
+  expect(await openRound(page)).toBeNull();
+  expect(await coins(page)).toBe(c0);
+  // no late callback of the left round finishes it or pays
+  await page.waitForTimeout(1500);
+  await expect(page.locator('#intro')).toBeVisible();
+  expect(await coins(page)).toBe(c0);
+  expect(await record(page, SLUG)).toBeNull();
 });
 
 test('coach-simon: commands — a wrong zone and a late answer are goals, explained gently', async ({ page, tap }) => {

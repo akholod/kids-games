@@ -93,7 +93,6 @@
     pairs = [],
     hardRound = false,
     locked = false,
-    startingCoins = 0,
     timer;
   // ×2, ×3, ×10 are easy: a coin for every 2 goals (engine.js). The +5 bonus needs a hard table (6–9) in the round.
   const isHard = (n) => n >= 6 && n <= 9;
@@ -167,11 +166,12 @@
   function finish() {
     show('finish');
     const result = KF.finishGame(slug, { score, max: total, bonus: hardRound ? 5 : 0 });
-    const earned = KF.get().coins - startingCoins;
+    const earned = result.credited;
     $('final-score').textContent = `${score} / ${total}`;
     const fin = score === total ? 'fin.perfect' : score > 0 ? 'fin.good' : 'fin.zero';
     const tail = result.bonus ? 'earned.bonus' : result.perfect ? 'earned.hint' : 'earned';
     $('final-message').textContent = `${T(fin)} ${T(tail, { n: earned, total })}`;
+    KFUI.roundResult($('finish'), result);
     if (score > 0) KFUI.confetti();
   }
   function shoot(button) {
@@ -222,6 +222,17 @@
     const button = /** @type {HTMLButtonElement | null} */ (hit(e, 'button.target'));
     if (button) shoot(button);
   });
+  /** Esc in a round: back to the intro; the shared warning when the purse holds coins (leaving abandons the round). */
+  async function leaveRound() {
+    const id = KF.round()?.id;
+    if (!(await KFUI.confirmLeave())) return;
+    // leaving abandons the round (confirmLeave already did when it asked): stop only if a NEW round started meanwhile
+    const now = KF.round()?.id;
+    if (screen !== 'play' || (now != null && now !== id)) return;
+    KF.roundAbandon();
+    clearTimeout(timer);
+    show('intro');
+  }
   function start() {
     clearTimeout(timer);
     round = 0;
@@ -229,7 +240,7 @@
     results = [];
     hardRound = false;
     pairs = PenaltyEngine.round([...selected], total);
-    startingCoins = KF.get().coins;
+    KF.roundStart(slug);
     show('play');
     next();
   }
@@ -259,10 +270,8 @@
     }),
     // Esc mirrors football-quiz / math-exam: back from the round to the intro without asking, from intro / finish to the catalog.
     onEscape: () => {
-      if (screen === 'play') {
-        clearTimeout(timer);
-        show('intro');
-      } else location.href = '../../';
+      if (screen === 'play') leaveRound();
+      else location.href = '../../';
       return true;
     },
   });

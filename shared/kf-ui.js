@@ -18,6 +18,13 @@
       'test.sync.short': 'Тест',
       'test.sync.long': 'Тест-режим: гравець і прогрес живуть лише в цій вкладці, на сервер нічого не йде.',
       'test.exit': 'Вийти',
+      'purse.label': 'за матч',
+      'purse.aria': 'Монети цього матчу: {n}. Вони стануть твоїми, коли дограєш до кінця.',
+      'settle.text': 'тепер твої!',
+      'leave.title': 'Вийти з матчу?',
+      'leave.text': 'Якщо вийдеш зараз, монети цього матчу не зарахуються.',
+      'leave.stay': 'Грати далі ⚽',
+      'leave.go': 'Вийти',
     },
     es: {
       achievement: '🏅 {title} — ¡nuevo logro!',
@@ -35,6 +42,13 @@
       'test.exit': 'Salir',
       'test.sync.short': 'Prueba',
       'test.sync.long': 'Modo de prueba: el jugador y el progreso solo viven en esta pestaña, no se envía nada al servidor.',
+      'purse.label': 'en el partido',
+      'purse.aria': 'Monedas de este partido: {n}. Serán tuyas cuando termines el partido.',
+      'settle.text': '¡ya son tuyas!',
+      'leave.title': '¿Salir del partido?',
+      'leave.text': 'Si sales ahora, no recibirás las monedas de este partido.',
+      'leave.stay': 'Seguir jugando ⚽',
+      'leave.go': 'Salir',
     },
   });
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,14 +98,89 @@
     host(layer);
     setTimeout(() => layer.remove(), 2600);
   }
+  // ---- Round purse (coins of the running match; they reach the wallet only at a paying finish) ----
+  // Defensive: a page with an older kf.js (no round API) simply shows no purse and never asks before leaving.
+  /** @returns {KFRoundSnapshot | null} */
+  const round = () => (typeof KF.round === 'function' ? KF.round() : null);
+  /** Payable coins of an open round (0 without one). @param {KFRoundSnapshot | null | undefined} r */
+  const purseOf = (r) => (r && r.status === 'open' ? Math.max(0, Math.floor(Number(r.coins) || 0)) : 0);
+  const pursePills = () => document.querySelectorAll('.coin-pill:has([data-kf-coins])');
+  const walletEls = () => document.querySelectorAll('[data-kf-coins]');
+
+  /** One settlement animation at a time: the header counts walletBefore → wallet after. */
+  /** @type {{ roundId: number | null, target: number, raf: number, timer: number, fly: HTMLElement | null } | null} */
+  let run = null;
+  /** @param {number} n */
+  const showWallet = (n) => {
+    for (const el of walletEls()) el.textContent = String(n);
+  };
+  // Stops a running settlement and shows the real wallet.
+  const stopRun = () => {
+    if (!run) return;
+    cancelAnimationFrame(run.raf);
+    clearTimeout(run.timer);
+    run.fly?.remove();
+    run = null;
+    showWallet(KF.get().coins);
+  };
+
   function updateCoins() {
-    document.querySelectorAll('[data-kf-coins]').forEach((el) => {
-      el.textContent = String(KF.get().coins);
-    });
+    const coins = KF.get().coins;
+    // A settlement counter heading to this very value keeps going; any other wallet change wins at once.
+    if (run && run.target === coins) return;
+    stopRun();
+    showWallet(coins);
+    updatePurse();
   }
+
+  /** The «+N за матч» chip inside every coin pill (the pill's own number stays the wallet). */
+  function updatePurse(snapshot = round()) {
+    const n = purseOf(snapshot);
+    for (const pill of pursePills()) {
+      let chip = /** @type {HTMLElement | null} */ (pill.querySelector('.kf-purse'));
+      if (!chip) {
+        if (!n) continue;
+        chip = document.createElement('span');
+        chip.className = 'kf-purse';
+        chip.setAttribute('role', 'img');
+        chip.hidden = true;
+        const num = document.createElement('b');
+        const label = document.createElement('span');
+        label.className = 'kf-purse-label';
+        label.textContent = T('purse.label');
+        chip.append(num, label);
+        pill.append(chip);
+      }
+      chip.hidden = !n;
+      if (!n) continue;
+      /** @type {HTMLElement} */ (chip.firstElementChild).textContent = `+${n}`;
+      chip.setAttribute('aria-label', T('purse.aria', { n }));
+    }
+  }
+
   KF.on('change', updateCoins);
+  KF.on('purse', (snapshot) => {
+    // A new round makes an old settlement count stale.
+    if (run && snapshot && snapshot.id !== run.roundId) stopRun();
+    updatePurse(snapshot ?? round());
+  });
+  /** @type {KFRoundReceipt | null} the receipt of the current task (to drop its generic coin toast) */
+  let settledNow = null;
+  KF.on('settle', (receipt) => {
+    settledNow = receipt || null;
+    queueMicrotask(() => {
+      settledNow = null;
+    });
+    updatePurse(null);
+  });
+  // Round credits get their own finish-screen row (roundResult), not the generic «+N 🪙» toast. The core does not emit
+  // 'coins' for a settlement; the check below only guards against one arriving in the same task as 'settle'.
   KF.on('coins', (delta) => {
-    if (delta > 0) toast(`+${delta} 🪙`, 'coin');
+    if (!(delta > 0)) return;
+    if (settledNow?.credited === delta) return;
+    queueMicrotask(() => {
+      if (settledNow?.credited !== delta) toast(`+${delta} 🪙`, 'coin');
+    });
   });
   KF.on('earn-cap', () => toast(T('earnCap')));
   KF.on('achievement', (a) => {
@@ -134,7 +223,215 @@
     bar.append(label, exit);
     document.body.prepend(bar);
   }
+  // ---- Finish screen: the settled purse moves into the header pill ----
+  /** @type {Set<number | null>} receipts already animated (a re-rendered finish gets a static row) */
+  const animated = new Set();
+
+  /** The visible header pill to fly to, or null. */
+  const targetPill = () => {
+    for (const pill of pursePills()) {
+      const r = pill.getBoundingClientRect();
+      if (r.width && r.bottom > 0 && r.top < innerHeight && !pill.closest('dialog:not([open])')) return pill;
+    }
+    return null;
+  };
+
+  /** Counts the header wallet from → to, then ends the run. */
+  const countUp = (from, to) => {
+    if (!run) return;
+    const r = run;
+    const ms = Math.min(900, 320 + (to - from) * 45);
+    const t0 = performance.now();
+    const step = (/** @type {number} */ now) => {
+      if (run !== r) return;
+      const k = Math.min(1, Math.max(0, (now - t0) / ms)); // a rAF timestamp may precede t0: never below the start
+      const eased = 1 - (1 - k) ** 3;
+      showWallet(Math.round(from + (to - from) * eased));
+      if (k < 1) r.raf = requestAnimationFrame(step);
+      else run = null;
+    };
+    r.raf = requestAnimationFrame(step);
+  };
+
+  /**
+   * Finish screen of a paying round: a «+N 🪙 тепер твої!» row + the amount flying into the header pill
+   * (the pill counts walletBefore → wallet). Call it in the same task as KF.finishGame, with its receipt.
+   * Row placement: `opts.into` (an element), else `[data-kf-settle]` inside finishRoot, else before the block with
+   * the first button, else at the end. Nothing for credited 0; one animation per receipt; no focus change.
+   * @param {Element} finishRoot
+   * @param {KFRoundReceipt | null | undefined} receipt
+   * @param {{ into?: HTMLElement | null }} [opts]
+   * @returns {HTMLElement | null} the row
+   */
+  function roundResult(finishRoot, receipt, { into } = {}) {
+    if (!finishRoot) return null;
+    const credited = Math.floor(Number(receipt?.credited) || 0);
+    const id = receipt?.roundId;
+    const same = /** @type {HTMLElement | null} */ (
+      [...finishRoot.querySelectorAll('.kf-settle')].find((row) => row instanceof HTMLElement && row.dataset.round === String(id))
+    );
+    if (same && credited > 0) return same;
+    for (const row of finishRoot.querySelectorAll('.kf-settle')) row.remove();
+    if (!receipt || credited <= 0) return null;
+
+    const row = document.createElement('div');
+    row.className = 'kf-settle';
+    row.dataset.round = String(id);
+    row.setAttribute('role', 'status');
+    const amount = document.createElement('b');
+    amount.className = 'kf-settle-amount';
+    amount.textContent = `+${credited} 🪙`;
+    const text = document.createElement('span');
+    text.textContent = T('settle.text');
+    row.append(amount, ' ', text);
+
+    const slot = into || /** @type {HTMLElement | null} */ (finishRoot.querySelector('[data-kf-settle]'));
+    if (slot) slot.append(row);
+    else {
+      // Not in a slot of the game: on short laptop screens (kf.css) the row becomes a sticker in the corner, out of the flow.
+      row.classList.add('is-loose');
+      finishRoot.classList.add('kf-settle-host');
+      let block = finishRoot.querySelector('button, .btn');
+      while (block && block.parentElement !== finishRoot) block = block.parentElement;
+      if (block) finishRoot.insertBefore(row, block);
+      else finishRoot.append(row);
+    }
+
+    const fresh = !animated.has(id);
+    animated.add(id);
+    stopRun();
+    const after = Number(receipt.coins);
+    const before = Number(receipt.walletBefore);
+    // Static row only: replay of the same receipt, reduced motion, a hidden tab, or the wallet already moved on.
+    if (!fresh || reduced() || document.hidden || KF.get().coins !== after || !(before < after)) {
+      row.classList.add('is-static');
+      return row;
+    }
+    run = { roundId: id, target: after, raf: 0, timer: 0, fly: null };
+    const r = run;
+    showWallet(before);
+    r.timer = window.setTimeout(() => {
+      if (run !== r) return;
+      const pill = targetPill();
+      const from = amount.getBoundingClientRect();
+      if (!pill || !from.width) return countUp(before, after);
+      const to = pill.getBoundingClientRect();
+      const fly = document.createElement('div');
+      fly.className = 'kf-fly';
+      fly.setAttribute('aria-hidden', 'true');
+      fly.textContent = amount.textContent;
+      fly.style.left = `${from.left}px`;
+      fly.style.top = `${from.top}px`;
+      host(fly);
+      r.fly = fly;
+      const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+      const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+      const anim = fly.animate(
+        [
+          { transform: 'translate(0, 0) scale(1)', opacity: 1 },
+          { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 48}px) scale(1.12)`, opacity: 1, offset: 0.4 },
+          { transform: `translate(${dx}px, ${dy}px) scale(.45)`, opacity: 0.2 },
+        ],
+        { duration: 720, easing: 'cubic-bezier(.45,0,.25,1)', fill: 'forwards' },
+      );
+      anim.onfinish = () => {
+        fly.remove();
+        if (run !== r) return;
+        r.fly = null;
+        pill.classList.remove('kf-landed');
+        pill.getBoundingClientRect(); // restart the pop if a previous one is still on
+        pill.classList.add('kf-landed');
+        countUp(before, after);
+      };
+    }, 380);
+    return row;
+  }
+
+  // ---- Leaving a round with coins in the purse ----
+  /** @type {HTMLDialogElement | null} */
+  let leaveDialog = null;
+  /** @type {Promise<boolean> | null} */
+  let leaving = null;
+
+  const buildLeaveDialog = () => {
+    const d = document.createElement('dialog');
+    d.className = 'ask kf-leave';
+    d.setAttribute('aria-labelledby', 'kf-leave-title');
+    d.setAttribute('aria-describedby', 'kf-leave-text');
+    const box = document.createElement('div');
+    box.className = 'kf-leave-box';
+    const stake = document.createElement('div');
+    stake.className = 'kf-leave-stake';
+    stake.setAttribute('aria-hidden', 'true');
+    const title = document.createElement('h2');
+    title.id = 'kf-leave-title';
+    title.textContent = T('leave.title');
+    const text = document.createElement('p');
+    text.id = 'kf-leave-text';
+    text.textContent = T('leave.text');
+    const actions = document.createElement('div');
+    actions.className = 'ask-actions';
+    const go = document.createElement('button');
+    go.type = 'button';
+    go.className = 'btn btn-light';
+    go.dataset.yes = '';
+    go.textContent = T('leave.go');
+    const stay = document.createElement('button');
+    stay.type = 'button';
+    stay.className = 'btn';
+    stay.dataset.no = '';
+    stay.textContent = T('leave.stay');
+    actions.append(go, stay);
+    box.append(stake, title, text, actions);
+    d.append(box);
+    document.body.append(d);
+    return d;
+  };
+
+  /**
+   * Asks before leaving a round whose purse is not empty. true = leave (the purse is abandoned), false = keep playing
+   * (default button, Esc). Resolves true at once with an empty purse. Bound to the round that was open when asked.
+   * @returns {Promise<boolean>}
+   */
+  function confirmLeave() {
+    const asked = round();
+    const n = purseOf(asked);
+    if (!n) return Promise.resolve(true);
+    if (leaving) return leaving;
+    leaving = new Promise((resolve) => {
+      /** @param {boolean} yes */
+      const done = (yes) => {
+        leaving = null;
+        if (yes && typeof KF.roundAbandon === 'function' && round()?.id === asked?.id) KF.roundAbandon();
+        resolve(yes);
+      };
+      const kfg = /** @type {any} */ (globalThis).KFG;
+      if (typeof kfg?.confirm !== 'function') {
+        done(window.confirm(`${T('leave.title')}\n${T('leave.text')}`));
+        return;
+      }
+      leaveDialog ||= buildLeaveDialog();
+      /** @type {HTMLElement} */ (leaveDialog.querySelector('.kf-leave-stake')).textContent = `+${n} 🪙`;
+      kfg.confirm(leaveDialog, { onYes: () => done(true), onNo: () => done(false), focus: 'no' });
+    });
+    return leaving;
+  }
+
+  // Ordinary same-tab clicks on «back to catalog» links and the header brand ask first while the purse holds coins.
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
+    if (!(a instanceof HTMLAnchorElement) || !a.matches('a[href="../../"], .back-link, .site-header .brand')) return;
+    if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return;
+    if (!purseOf(round())) return;
+    e.preventDefault();
+    confirmLeave().then((yes) => {
+      if (yes) location.href = a.href;
+    });
+  });
+
   updateCoins();
   testRibbon();
-  window.KFUI = { toast, confetti, updateCoins, updateSync, SYNC };
+  const api = { toast, confetti, updateCoins, updateSync, SYNC, updatePurse, roundResult, confirmLeave };
+  window.KFUI = api;
 })();
