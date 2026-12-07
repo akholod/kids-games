@@ -14,6 +14,7 @@ import {
   playWordTasks,
   solveMathTask,
 } from './drivers.mjs';
+import { M10, PROB, fixRounds } from './column-math-fixtures.mjs';
 
 test.use({ viewport: { width: 1366, height: 657 } });
 
@@ -83,6 +84,42 @@ test('penalty-multiply: start, kick and feedback fit', async ({ page, tap }) => 
   await tap(page.locator(`#goal button[data-value="${a * b}"]`));
   await expectOnScreen(page, page.locator('#feedback button'), 'next');
   await expectFits(page, 'feedback');
+});
+
+test('column-math: intro, the column, wrong feedback, solution, finish fit', async ({ page, tap }) => {
+  await open(page, '/games/column-math/');
+  await expectFits(page, 'intro');
+  await tap(page.locator('#start'));
+  await expect(page.locator('#play')).toBeVisible();
+  await expectFits(page, 'column');
+  const key = (d) => tap(page.locator(`#keypad [data-key="${d}"]`));
+  const cells = Number(await page.locator('#column').getAttribute('data-cells'));
+  // a full row of wrong digits: wrong cells + the hint + the keypad
+  for (let i = 0; i < cells; i++) await key('9');
+  await key('check');
+  await expect(page.locator('#feedback')).toHaveClass(/\bbad\b/);
+  await expectFits(page, 'wrong feedback');
+  await expectOnScreen(page, page.locator('#check'), 'check after a miss');
+  await key('8');
+  await key('check');
+  await expect(page.locator('#feedback')).toHaveClass(/\bsolve\b/);
+  await expectFits(page, 'solution');
+  await expectOnScreen(page, page.locator('#next'), 'next after the solution');
+  // the rest right, to the finish
+  for (let i = 1; i <= 12; i++) {
+    await tap(page.locator('#next'));
+    if (i === 12) break;
+    const v = await page.locator('#column').evaluate((c) => {
+      const [a, b] = [Number(c.dataset.a), Number(c.dataset.b)];
+      return c.dataset.op === '+' ? a + b : c.dataset.op === '-' ? a - b : a * b;
+    });
+    for (const d of String(v).split('').reverse()) await key(d);
+    await key('check');
+    await expect(page.locator('#feedback')).toHaveClass(/\bgood\b/);
+  }
+  await expect(page.locator('#finish')).toBeVisible();
+  await expectFits(page, 'finish');
+  await expectOnScreen(page, page.locator('#again'), 'again');
 });
 
 test('goalkeeper: start screen fits', async ({ page }) => {
@@ -717,3 +754,65 @@ test('card exchanger: notices, general, friends, a room, the close sheet and the
   await fitsWindow('#card-dialog', 'card where-to panel');
   await expectOnScreen(page, page.locator('#deal-panel [data-k="back"]'), 'where-to: back');
 });
+
+// column-math v2 (.pi/plan-column-math-2.md «UI»: 1280×650 no page scroll in play): the problem builder, the problem's
+// column under its text (with and without the 🇺🇦 translation), the 10/100/1000 buttons, a words task.
+for (const [w, hgt] of [
+  [1366, 657],
+  [1280, 650],
+]) {
+  test(`column-math v2 at ${w}×${hgt}: problem build + column with the text, m10 factor buttons and words fit`, async ({ page, tap }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    await fixRounds(page, { prob: PROB, m10: [M10[2], M10[4]] });
+    await open(page, '/games/column-math/');
+    await tap(page.locator('#modes .mode[data-mode="prob"]'));
+    await tap(page.locator('#start'));
+    await expect(page.locator('#build')).toBeVisible();
+    await expectFits(page, 'problem build');
+    await expectOnScreen(page, page.locator('#prompt-es'), 'problem text at the build');
+    await expectOnScreen(page, page.locator('#ops .op-btn[data-op="×"]'), 'sign buttons');
+    await expectOnScreen(page, page.locator('#check'), 'check at the build');
+    await tap(page.locator('#ua-btn'));
+    await expect(page.locator('#prompt-ua')).toBeVisible();
+    await expectFits(page, 'problem build + 🇺🇦');
+    await expectOnScreen(page, page.locator('#check'), 'check at the build + 🇺🇦');
+    // 5000 − 1234 → the column under the text (the translation still open)
+    await tap(page.locator('#prompt-es .chip[data-n="5000"]'));
+    await tap(page.locator('#ops .op-btn[data-op="-"]'));
+    await tap(page.locator('#prompt-es .chip[data-n="1234"]'));
+    await tap(page.locator('#check'));
+    await expect(page.locator('#column')).toBeVisible();
+    await expect(page.locator('#build')).toBeHidden();
+    await expectFits(page, 'problem column + 🇺🇦');
+    await expectOnScreen(page, page.locator('#prompt-es'), 'problem text above the column');
+    await expectOnScreen(page, page.locator('#column .cell.ans[data-i="4"]'), 'the top answer cell');
+    await expectOnScreen(page, page.locator('#check'), 'check at the column');
+    await tap(page.locator('#ua-btn'));
+    await expectFits(page, 'problem column');
+    for (const d of [6, 6, 7, 3]) await tap(page.locator(`#keypad [data-key="${d}"]`));
+    await tap(page.locator('#check'));
+    await expect(page.locator('#answer')).toBeVisible();
+    await expectFits(page, 'answer sentence');
+    await expectOnScreen(page, page.locator('#next'), 'next after the answer');
+
+    await open(page, '/games/column-math/');
+    await tap(page.locator('#modes .mode[data-mode="m10"]'));
+    await expectFits(page, 'intro with the modes');
+    await expectOnScreen(page, page.locator('#start'), 'start');
+    await tap(page.locator('#start'));
+    await expect(page.locator('#choices')).toBeVisible();
+    await expectFits(page, 'm10 factor');
+    await expectOnScreen(page, page.locator('#choices .choice[data-value="1000"]'), 'the 1000 button');
+    await tap(page.locator('#choices .choice[data-value="1000"]'));
+    await tap(page.locator('#choices .choice[data-value="10"]'));
+    await expect(page.locator('#feedback')).toHaveClass(/\bsolve\b/);
+    await expectFits(page, 'm10 factor solution');
+    await expectOnScreen(page, page.locator('#next'), 'next after the factor solution');
+    await tap(page.locator('#next'));
+    await expect(page.locator('#m10 .m10-es')).toHaveText('doce veces cien');
+    await tap(page.locator('#ua-btn'));
+    await expectFits(page, 'm10 words + 🇺🇦');
+    await expectOnScreen(page, page.locator('#m10-field'), 'the answer field');
+    await expectOnScreen(page, page.locator('#check'), 'check at words');
+  });
+}

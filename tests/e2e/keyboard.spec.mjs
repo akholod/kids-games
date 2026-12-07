@@ -1,5 +1,5 @@
 // Laptop only: every game must be playable with the keyboard (AGENTS.md conventions).
-import { test, expect, open, record } from './helpers.mjs';
+import { test, expect, open, record, purse, openRound, leaveDialog } from './helpers.mjs';
 import {
   examPlayer,
   unitPage,
@@ -10,6 +10,7 @@ import {
   playSimonMemory,
   playWordTasks,
 } from './drivers.mjs';
+import { M10, PROB, fixRounds } from './column-math-fixtures.mjs';
 
 const tapNever = () => {
   throw new Error('keyboard test must not tap');
@@ -452,6 +453,92 @@ test('penalty-multiply: Enter starts, 1–3 pick a goal target, Enter = next kic
   await expect(page).toHaveURL('/');
 });
 
+test('column-math: Enter starts, digits fill from the units, Backspace, ↑ = «в уме», Enter checks / next / again, Esc warns with a purse', async ({
+  page,
+}) => {
+  await open(page, '/games/column-math/');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#play')).toBeVisible();
+  // an empty purse: Esc goes straight back to the intro
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#intro')).toBeVisible();
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#play')).toBeVisible();
+
+  const cell = (row, i) => page.locator(`#column .cell.${row}[data-i="${i}"]`);
+  const answerOf = () =>
+    page.locator('#column').evaluate((c) => {
+      const [a, b] = [Number(c.dataset.a), Number(c.dataset.b)];
+      return c.dataset.op === '+' ? a + b : c.dataset.op === '-' ? a - b : a * b;
+    });
+  const typeAnswer = async () => {
+    for (const d of String(await answerOf())
+      .split('')
+      .reverse())
+      await page.keyboard.press(d);
+  };
+
+  for (let i = 0; i < 12; i++) {
+    await expect(page.locator('#round-label')).toHaveText(`ПРИКЛАД ${i + 1} ІЗ 12`);
+    if (i === 0) {
+      const ds = String(await answerOf())
+        .split('')
+        .reverse();
+      // units first: the first key lands in cell 0, the second in cell 1
+      await page.keyboard.press(ds[0]);
+      await expect(cell('ans', 0)).toHaveText(ds[0]);
+      await page.keyboard.press(String((Number(ds[1] ?? 0) + 1) % 10));
+      // Backspace erases the last digit typed
+      await page.keyboard.press('Backspace');
+      await expect(cell('ans', 1)).toHaveText('');
+      await expect(cell('ans', 0)).toHaveText(ds[0]);
+      // ↑ = the «в уме» cell above the cursor; a note there, then straight back to the answer row
+      await page.keyboard.press('ArrowUp');
+      await expect(cell('memo', 1)).toHaveClass(/\bcur\b/);
+      await page.keyboard.press('7');
+      await expect(cell('memo', 1)).toHaveText('7');
+      await expect(cell('ans', 1)).toHaveClass(/\bcur\b/);
+      for (const d of ds.slice(1)) await page.keyboard.press(d);
+    } else await typeAnswer();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#feedback')).toHaveClass(/\bgood\b/);
+    // digits do nothing once the task is resolved
+    await page.keyboard.press('1');
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.locator('#finish')).toBeVisible();
+  await expect(page.locator('#final-score')).toHaveText('12 / 12');
+  expect(await record(page, 'column-math')).toMatchObject({ plays: 1, best: 12 });
+
+  // Enter = again; with coins in the purse Esc asks first
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#round-label')).toHaveText('ПРИКЛАД 1 ІЗ 12');
+  for (let i = 0; i < 2; i++) {
+    await typeAnswer();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+  }
+  const held = await purse(page);
+  expect(held).toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(leaveDialog(page)).toHaveJSProperty('open', true);
+  await expect(leaveDialog(page).locator('.kf-leave-stake')).toHaveText(`+${held} 🪙`);
+  // Esc in the dialog = stay
+  await page.keyboard.press('Escape');
+  await expect(leaveDialog(page)).toHaveJSProperty('open', false);
+  await expect(page.locator('#play')).toBeVisible();
+  expect(await purse(page)).toBe(held);
+  await page.keyboard.press('Escape');
+  await leaveDialog(page).locator('[data-yes]').focus();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#intro')).toBeVisible();
+  expect(await openRound(page)).toBeNull();
+  // Esc on the intro = the catalog
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/');
+});
+
 test('coach-simon: arrows pick the mode, Enter starts, 1–9 / numpad for zones, Enter = next / again, Esc back and out', async ({
   page,
 }) => {
@@ -869,4 +956,91 @@ test('naturales-animales: a station by keys from its tile, then ficha (↑ ↓, 
   }
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
   await expect(page.locator('#work .na-clave')).toHaveAttribute('data-wrong', '0');
+});
+
+test('column-math v2: 1–4 pick the mode, m10 digits / Backspace / Enter / 1–3, U = 🇺🇦, problem built by keys, Esc warns', async ({
+  page,
+}) => {
+  await fixRounds(page, { m10: M10, prob: PROB });
+  await open(page, '/games/column-math/');
+  await page.keyboard.press('2');
+  await expect(page.locator('#modes .mode[data-mode="m10"]')).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#round-label')).toHaveText('ПРИКЛАД 1 ІЗ 6');
+  const field = page.locator('#m10-field');
+  const fb = page.locator('#feedback');
+  const typeNum = async (n) => {
+    for (const d of String(n)) await page.keyboard.press(d);
+  };
+  // 1: 185 × 10 — digits left to right, Backspace, Enter checks, Enter = next
+  await typeNum(1859);
+  await page.keyboard.press('Backspace');
+  await expect(field).toHaveText('185');
+  await page.keyboard.press('0');
+  await page.keyboard.press('Enter');
+  await expect(fb).toHaveClass(/\bgood\b/);
+  await page.keyboard.press('Enter');
+  // 2: 1000 × 7
+  await typeNum(7000);
+  await page.keyboard.press('Enter');
+  await expect(fb).toHaveClass(/\bgood\b/);
+  await page.keyboard.press('Enter');
+  // 3: 80 × __ = 8000 → key 2 = 100; 4: __ × 300 = 3000 → key 1 = 10
+  await expect(page.locator('#choices')).toBeVisible();
+  await page.keyboard.press('2');
+  await expect(page.locator('#choices .choice[data-value="100"]')).toHaveClass(/\bok\b/);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('1');
+  await expect(page.locator('#choices .choice[data-value="10"]')).toHaveClass(/\bok\b/);
+  await page.keyboard.press('Enter');
+  // 5: «doce veces cien»: U opens / closes the translation
+  await expect(page.locator('#m10 .m10-ua')).toBeHidden();
+  await page.keyboard.press('u');
+  await expect(page.locator('#m10 .m10-ua')).toBeVisible();
+  await expect(page.locator('#m10 .m10-ua')).toHaveText('дванадцять разів по сто');
+  await page.keyboard.press('u');
+  await expect(page.locator('#m10 .m10-ua')).toBeHidden();
+  await typeNum(1200);
+  await page.keyboard.press('Enter');
+  await expect(fb).toHaveClass(/\bgood\b/);
+  await page.keyboard.press('Enter');
+  await typeNum(700);
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#final-score')).toHaveText('6 / 6');
+
+  // Problems by keys: 5000 - 1234 Enter, the column units first, U = 🇺🇦; Esc with coins held warns
+  await open(page, '/games/column-math/');
+  await page.keyboard.press('3');
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#build')).toBeVisible();
+  await typeNum(5000);
+  await page.keyboard.press('-');
+  await typeNum(1234);
+  await expect(page.locator('#build .slot[data-slot="x"]')).toHaveText('5000');
+  await expect(page.locator('#build .slot[data-slot="op"]')).toHaveText('−');
+  await expect(page.locator('#build .slot[data-slot="y"]')).toHaveText('1234');
+  await page.keyboard.press('u');
+  await expect(page.locator('#prompt-ua')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(fb).toHaveClass(/\bgood\b/);
+  await expect(page.locator('#column')).toBeVisible();
+  for (const d of '3766'.split('').reverse()) await page.keyboard.press(d);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#answer')).toBeVisible();
+  await page.keyboard.press('Enter');
+  // 2: 356 × 4 with * as the sign
+  await typeNum(356);
+  await page.keyboard.press('*');
+  await typeNum(4);
+  await expect(page.locator('#build .slot[data-slot="op"]')).toHaveText('×');
+  const held = await purse(page);
+  expect(held).toBe(2);
+  await page.keyboard.press('Escape');
+  await expect(leaveDialog(page)).toHaveJSProperty('open', true);
+  await expect(leaveDialog(page).locator('.kf-leave-stake')).toHaveText('+2 🪙');
+  await page.keyboard.press('Escape');
+  await expect(leaveDialog(page)).toHaveJSProperty('open', false);
+  await page.keyboard.press('Enter');
+  await expect(fb).toHaveClass(/\bgood\b/);
 });

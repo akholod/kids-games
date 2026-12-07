@@ -258,6 +258,16 @@
       es: { title: 'Penaltis de multiplicar', desc: 'Resuelve la operación y ¡marca gol!' },
     },
     {
+      slug: 'column-math',
+      title: 'Стовпчиком!',
+      emoji: '🧮',
+      category: 'math',
+      desc: 'Стовпчик, ×10, 100, 1000 і задачі — готуємось до іспиту!',
+      status: 'ready',
+      sites: ['uk', 'es'],
+      es: { title: '¡En columna!', desc: 'Columnas, ×10, 100 y 1000 y problemas: ¡prepárate para el examen!' },
+    },
+    {
       slug: 'word-match',
       title: 'Команда слів',
       emoji: '🗣️',

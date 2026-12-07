@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'column-math',
+    date: '2026-12-07',
+    sites: ['uk', 'es'],
+    icon: '🧮',
+    game: 'column-math',
+    uk: {
+      title: 'Нова гра: Стовпчиком! 🧮',
+      text: 'Множ, додавай і віднімай у стовпчик, тренуй ×10, 100, 1000 і розв’язуй задачі — як на іспиті!',
+    },
+    es: {
+      title: 'Juego nuevo: ¡En columna! 🧮',
+      text: 'Multiplica, suma y resta en columna, practica ×10, 100 y 1000 y resuelve problemas, ¡como en el examen!',
+    },
+  },
+  {
     id: 'round-purse',
     date: '2026-12-04',
     sites: ['uk', 'es'],
