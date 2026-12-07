@@ -402,6 +402,7 @@
       else if (stationIds.has(s.id)) err(sw, 'duplicate id');
       else stationIds.add(s.id);
       for (const k of /** @type {const} */ (['title', 'icon', 'intro'])) if (!text(s?.[k])) err(sw, `${k} missing`);
+      if (s?.round !== undefined && !int(s.round)) err(sw, 'round must be a positive integer');
       if (s?.vocab !== undefined) checkVocab(sw, s.vocab, err, text);
       if (s?.text !== undefined) checkReading(sw, s.text, err, text);
       if (!Array.isArray(s?.tasks) || !s.tasks.length) {
@@ -638,6 +639,8 @@
     // A station's reading: a screen before its round (default), or only behind buttons (intro dialog «Leer el texto», play head «📜»).
     const readFirst = unit.readFirst !== false;
     const STATIONS = unit.stations;
+    /** Tasks in a round of this station: station.round, else the unit's. */
+    const stationRound = (/** @type {string} */ id) => STATIONS.find((x) => x.id === id)?.round || round;
     const stationOf = (/** @type {string} */ id) => STATIONS.find((s) => s.id === id);
     const hueOf = (/** @type {string} */ id) => unit.hues?.[id] || DEFAULT_HUE;
     const EXAM = unit.exam;
@@ -813,7 +816,8 @@
       /** @type {ExamRecords['st']} */
       const st = {};
       for (const [id, r] of Object.entries(d.st || {})) {
-        const max = clamp(r.max, round) || round;
+        const cap = stationRound(id);
+        const max = clamp(r.max, cap) || cap;
         st[id] = { ...r, max, best: clamp(r.best, max), stars: clamp(r.stars, 3) };
       }
       const exam = d.exam ? { ...d.exam, n: clamp(d.exam.n, NOTA_MAX) } : null;
@@ -1253,7 +1257,7 @@
           h('section', { class: 'vocab', 'aria-label': T('vocabTitle') }, h('h3', { text: T('vocabTitle') }), vocabList(vocab)),
         );
       intro.classList.toggle('has-vocab', !!vocab);
-      $('intro-meta').textContent = T('introMeta', { n: Math.min(round, s.tasks.length) });
+      $('intro-meta').textContent = T('introMeta', { n: Math.min(stationRound(s.id), s.tasks.length) });
       $('intro-strikes').hidden = !STRIKES;
       // the strikes as the cards they turn into (yellow, yellow… the last one red; a unit may re-theme .mini-card)
       $('intro-strikes').replaceChildren(
@@ -1340,7 +1344,7 @@
     const startStation = (/** @type {string} */ id, read = false) => {
       const s = stationOf(id);
       if (read && s.text) return openReading(s);
-      const tasks = sampleTasks(s.tasks, round, caps, always).map(withStation(id));
+      const tasks = sampleTasks(s.tasks, stationRound(id), caps, always).map(withStation(id));
       begin({ mode: 'station', station: id, tasks });
     };
     const startExam = () => {

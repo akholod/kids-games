@@ -11,6 +11,7 @@ import {
   playWordTasks,
 } from './drivers.mjs';
 import { M10, PROB, fixRounds } from './column-math-fixtures.mjs';
+import { fakeSpeech, quiet as ebQuiet, speak as ebSpeak, lastThem as ebThem, rightShort as ebRight } from './eb-speech.mjs';
 
 const tapNever = () => {
   throw new Error('keyboard test must not tap');
@@ -1043,4 +1044,100 @@ test('column-math v2: 1–4 pick the mode, m10 digits / Backspace / Enter / 1–
   await expect(leaveDialog(page)).toHaveJSProperty('open', false);
   await page.keyboard.press('Enter');
   await expect(fb).toHaveClass(/\bgood\b/);
+});
+
+// ---------- english-bedroom: the speaking tasks (a fake microphone, see eb-speech.mjs) ----------
+
+const ebTask = (page, ok) =>
+  page.evaluate((src) => {
+    const f = new Function(`return ${src}`)();
+    for (const s of EB_CONTENT.stations) for (const t of s.tasks) if (f(t)) return { ...t, station: s.id };
+    return null;
+  }, ok.toString());
+// The key of the chip / option with this value (its <kbd> label).
+const ebKey = (page, sel) => page.locator(sel).first().getAttribute('data-key');
+
+test('english-bedroom with a mic: Space talks, Esc stops listening (not the round), A–D cross out, digits answer, Space + R in sorry', async ({
+  page,
+}) => {
+  await fakeSpeech(page);
+  await open(page, '/games/english-bedroom/');
+  await ebQuiet(page);
+  await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'guessRoom' && t.role === 'ask' && t.set === 'exam'));
+  const root = page.locator('#work .eb-game');
+  // Space opens the mic; Esc stops it without the «leave?» dialog
+  await page.keyboard.press('Space');
+  await expect(page.locator('#eb-mic')).toHaveAttribute('data-state', 'listening');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#eb-mic')).toHaveAttribute('data-state', 'idle');
+  await expect(leaveDialog(page)).toHaveCount(0);
+  await expect(page.locator('#play')).toBeVisible();
+  await ebSpeak(page, tapNever, 'Is there a bed?', { key: true });
+  await expect(ebThem(page)).toHaveText(/^(Yes, there is|No, there isn't)\.$/);
+  for (const k of ['a', 'c']) await page.keyboard.press(k);
+  await expect(root.locator('.eb-rcard[aria-pressed="true"]')).toHaveCount(2);
+  await page.keyboard.press('c');
+  await expect(root.locator('.eb-rcard[data-room="C"]')).toHaveAttribute('aria-pressed', 'false');
+  const secret = await root.getAttribute('data-secret');
+  await ebSpeak(page, tapNever, `It is Room ${secret}!`, { key: true });
+  await expect(root).toHaveAttribute('data-phase', 'won');
+  await expect(page.locator('#feedback .fb.ok')).toBeVisible();
+
+  // answer role: digits 1–4 pick the short answer
+  await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'guessRoom' && t.role === 'answer'));
+  for (let turn = 0; turn < 6 && (await root.getAttribute('data-phase')) === 'play'; turn++) {
+    await expect(page.locator('#eb-answers button:not([disabled])').first()).toBeVisible();
+    const texts = await page.locator('#eb-answers button span').allTextContents();
+    const n = await page.locator('#eb-log .eb-me.is-ok').count();
+    await page.keyboard.press(String(texts.indexOf(await ebRight(page)) + 1));
+    await expect(page.locator('#eb-log .eb-me.is-ok')).toHaveCount(n + 1);
+  }
+  await expect(root).toHaveAttribute('data-phase', 'won');
+
+  // sorry: the alien's line again with R; Space says the line
+  await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'sorry' && t.role === 'B'));
+  await expect(page.locator('#eb-cue')).toBeVisible();
+  const before = await page.evaluate(() => window.__said.length);
+  await page.keyboard.press('r');
+  await expect.poll(() => page.evaluate(() => window.__said.length)).toBe(before + 1);
+  await ebSpeak(page, tapNever, "Don't worry!", { key: true });
+  await expect(page.locator('#eb-log .eb-me.is-ok')).toHaveCount(1);
+});
+
+test('english-bedroom without a mic: tiles by digits / letters, Backspace erases, Enter asks; sorry options by 1–3', async ({ page }) => {
+  await fakeSpeech(page, { mode: 'none' });
+  await open(page, '/games/english-bedroom/');
+  await ebQuiet(page);
+  await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'guessRoom' && t.role === 'ask' && t.set === 'exam'));
+  const root = page.locator('#work .eb-game');
+  await expect(page.locator('#eb-alt')).toBeVisible();
+  // «Is there a» + «rug», erase it, «bed», Enter
+  await page.keyboard.press(await ebKey(page, '#eb-chips .eb-chip[data-value="is-a"]'));
+  await page.keyboard.press(await ebKey(page, '#eb-chips .eb-chip[data-value="rug"]'));
+  await expect(page.locator('#eb-strip')).toContainText('rug');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('#eb-strip')).not.toContainText('rug');
+  await page.keyboard.press(await ebKey(page, '#eb-chips .eb-chip[data-value="bed"]'));
+  await page.keyboard.press('Enter');
+  await expect(ebThem(page)).toHaveText(/^(Yes, there is|No, there isn't)\.$/);
+  // «It is Room» + the secret letter by its digit key, Enter
+  const secret = await root.getAttribute('data-secret');
+  await page.keyboard.press(await ebKey(page, '#eb-chips .eb-chip[data-value="room"]'));
+  await page.keyboard.press(await ebKey(page, `#eb-chips .eb-chip[data-value="${secret}"]`));
+  await page.keyboard.press('Enter');
+  await expect(root).toHaveAttribute('data-phase', 'won');
+
+  await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'sorry' && t.role === 'A'));
+  for (let k = 0; k < 2; k++) {
+    await expect(page.locator('#eb-cue')).toBeVisible();
+    await expect(page.locator('#eb-lines .eb-line')).toHaveCount(3);
+    const n = await page.locator('#eb-log .eb-me.is-ok').count();
+    const i = await page.locator('#eb-lines .eb-line').evaluateAll((els) => els.findIndex((e) => e.dataset.ok === 'true'));
+    await page.keyboard.press(String(i + 1));
+    await expect(page.locator('#eb-log .eb-me.is-ok')).toHaveCount(n + 1);
+  }
+  await expect(root).toHaveAttribute('data-phase', 'won');
+  // Enter = next: the one-task round is over
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#finish')).toBeVisible();
 });

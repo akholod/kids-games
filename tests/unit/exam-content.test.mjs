@@ -882,6 +882,138 @@ test('english-animals: the right option of a choice is not clearly the longest',
   assert.deepEqual(bad, []);
 });
 
+// ---------- english-bedroom: English (Open Up 3), Unit 2 «Bedroom». Contract: .pi/plan-english-bedroom.md ----------
+
+const bootBedroom = () => {
+  const sb = {
+    console,
+    Math,
+    KF: { lang: 'uk', i18n: () => (key) => key, gameData: () => ({}) },
+    KFG: { shuffle: (a) => [...a], canSay: () => false },
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  for (const f of ['shared/exam/exam.js', 'shared/exam/types.js', 'games/english-bedroom/rooms.js', 'games/english-bedroom/content.js']) {
+    vm.runInContext(read(f), sb, { filename: f });
+  }
+  return { E: sb.KFExam, content: clone(sb.EB_CONTENT), artKeys: [...sb.EB_ART_KEYS] };
+};
+// The unit's own renderers live in types.js (DOM): stand-ins are enough for the content check.
+const EB_STUB_TYPES = { guessRoom: () => {}, sorry: () => {} };
+const EB_STATIONS = ['things', 'this-these', 'where', 'is-there', 'sleep', 'alien', 'guess', 'sorry'];
+
+test('english-bedroom: valid with the generic + stub own renderers; 8 stations of ≥ 10 tasks, English, strikes', () => {
+  const { E, content: u } = bootBedroom();
+  assert.deepEqual([...E.validate(clone(u), { ...E.types, ...EB_STUB_TYPES })], []);
+  assert.equal(u.slug, 'english-bedroom');
+  assert.equal(u.contentLang, 'en');
+  assert.deepEqual({ ...u.practice }, { strikes: 3 });
+  assert.deepEqual(
+    u.stations.map((s) => s.id),
+    EB_STATIONS,
+  );
+  assert.deepEqual(Object.keys(u.exam.perStation).sort(), [...EB_STATIONS].sort());
+  // plan: ≥ 10 tasks per station; the guess station «≥ 6 tasks: both roles, both sets»
+  for (const s of u.stations) assert.ok(s.tasks.length >= (s.id === 'guess' ? 6 : 10), `${s.id}: ${s.tasks.length} tasks`);
+  const own = new Set(['guessRoom', 'sorry']);
+  for (const s of u.stations) for (const t of s.tasks) assert.ok(E.types[t.type] || own.has(t.type), `${s.id}: unknown type ${t.type}`);
+  // readings: the culture text and the alien story
+  for (const id of ['sleep', 'alien']) {
+    const st = u.stations.find((s) => s.id === id);
+    assert.ok(st.text?.paragraphs?.length >= 2, `${id}: a reading`);
+  }
+});
+
+test('english-bedroom: the speaking stations hold both roles (and both room sets for guessRoom)', () => {
+  const { content: u } = bootBedroom();
+  const guess = u.stations.find((s) => s.id === 'guess').tasks.filter((t) => t.type === 'guessRoom');
+  assert.ok(guess.length >= 6, `${guess.length} guessRoom tasks`);
+  const combos = new Set(guess.map((t) => `${t.role}/${t.set}`));
+  assert.deepEqual([...combos].sort(), ['answer/exam', 'answer/random', 'ask/exam', 'ask/random']);
+  const sorry = u.stations.find((s) => s.id === 'sorry').tasks.filter((t) => t.type === 'sorry');
+  assert.deepEqual([...new Set(sorry.map((t) => t.role))].sort(), ['A', 'B']);
+  for (const t of [...guess, ...sorry]) assert.equal(typeof t.id, 'string', 'own tasks have a stable id');
+});
+
+// Plan: «Exam: … include ≥ 1 guessRoom and 1 sorry per exam». The engine's exam draw (sampleTasks with examCaps, no `always`)
+// takes perStation[id] tasks of the station at random, so a type is certain only if no other type of that station can be drawn.
+test('english-bedroom: every exam draw includes a guessRoom and a sorry task', () => {
+  const { content: u } = bootBedroom();
+  for (const [id, type] of [
+    ['guess', 'guessRoom'],
+    ['sorry', 'sorry'],
+  ]) {
+    const s = u.stations.find((x) => x.id === id);
+    const others = s.tasks.filter((t) => t.type !== type && (u.sampling.examCaps[t.type] ?? 1) > 0);
+    assert.deepEqual(
+      others.map((t) => t.type),
+      [],
+      `${id}: the exam may draw these instead of a ${type}`,
+    );
+  }
+});
+
+test('english-bedroom: no Cyrillic outside the uk vocab; vocab = [English, Ukrainian] pairs', () => {
+  const { content: u } = bootBedroom();
+  const noVocab = { ...u, stations: u.stations.map(({ vocab, ...s }) => s) };
+  assert.ok(!CYR.test(JSON.stringify(noVocab)), 'Cyrillic outside vocab');
+  for (const s of u.stations) {
+    for (const [en, uk] of s.vocab || []) {
+      assert.ok(!CYR.test(en) && /[a-z]/i.test(en), `${s.id}: vocab English side «${en}»`);
+      assert.ok(CYR.test(uk), `${s.id}: vocab Ukrainian side «${uk}»`);
+    }
+  }
+});
+
+test('english-bedroom: every drawing the tasks use is on window.EB_ART_KEYS, placements are well-formed', () => {
+  const { content: u, artKeys } = bootBedroom();
+  const keys = new Set(artKeys);
+  const used = [];
+  for (const s of u.stations) {
+    for (const t of s.tasks) {
+      if (t.art) used.push(t.art);
+      if (t.pics) used.push(...t.options);
+    }
+  }
+  assert.ok(used.length >= 20, `${used.length} drawings used`);
+  const preps = ['above', 'behind', 'between', 'in-front-of', 'next-to'];
+  for (const k of used) {
+    assert.ok(keys.has(k), `art key «${k}» missing from EB_ART_KEYS`);
+    if (!k.startsWith('at:')) continue;
+    const [, thing, prep, ref, ref2] = k.split(':');
+    assert.ok(preps.includes(prep), `${k}: preposition`);
+    assert.equal(prep === 'between', Boolean(ref2), `${k}: two references only for between`);
+    for (const part of [thing, ref, ref2].filter(Boolean)) assert.ok(keys.has(part), `${k}: «${part}» is not drawn on its own`);
+  }
+});
+
+test('english-bedroom: art.js draws every key of EB_ART_KEYS, every thing a room can hold and the 4 sheet rooms', () => {
+  const sb = { console, Math };
+  sb.window = sb;
+  vm.createContext(sb);
+  for (const f of ['games/english-bedroom/rooms.js', 'games/english-bedroom/content.js', 'games/english-bedroom/art.js']) {
+    vm.runInContext(read(f), sb, { filename: f });
+  }
+  const { EBArt: A, EBRooms: R } = sb;
+  assert.equal(A.has('banana'), false, 'has() is not a yes-to-everything');
+  assert.deepEqual(
+    [...sb.EB_ART_KEYS].filter((k) => !A.has(k)),
+    [],
+  );
+  const things = new Set([...R.POOL_THINGS, ...R.EXAM_ROOMS.flatMap((r) => [...r.things])]);
+  assert.deepEqual(
+    [...things].filter((k) => !A.has(k)),
+    [],
+  );
+  for (const id of 'ABCD') assert.ok(A.has(`room:${id}`), `room:${id}`);
+});
+
+test('english-bedroom: the textbook sentences are not copied (own wording)', () => {
+  const text = JSON.stringify(bootBedroom().content).toLowerCase();
+  for (const book of ['is this a human bedroom', 'this is my new speaker', 'these are our new cushions', 'i play when i feel sad'])
+    assert.ok(!text.includes(book), `book sentence: ${book}`);
+});
+
 // ---------- cultura-asturiana: Cultura Asturiana 3.º, primer trimestre ----------
 
 const bootCultura = () => {
@@ -2584,6 +2716,7 @@ test('every shipped school unit: taskIds are unique within each station', () => 
     'sociales-clima': bootClima().content,
     'naturales-animales': bootNa().content,
     religion: bootReligion().content,
+    'english-bedroom': bootBedroom().content,
   };
   for (const [slug, u] of Object.entries(units)) {
     assert.equal(u.slug, slug);
@@ -2614,6 +2747,7 @@ test('every shipped school unit has practice.strikes === 3 and is still valid; w
     'sociales-clima': bootClima().content,
     'naturales-animales': bootNa().content,
     religion: bootReligion().content,
+    'english-bedroom': bootBedroom().content,
   };
   for (const [slug, u] of Object.entries(units)) {
     assert.equal(u.slug, slug);

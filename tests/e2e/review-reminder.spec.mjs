@@ -20,6 +20,7 @@ const UNITS = [
   'sociales-clima',
   'naturales-animales',
   'religion',
+  'english-bedroom',
 ];
 // games with a review round: the school units + math-exam (.pi/plan-math-review.md §5)
 const REVIEW_GAMES = [...UNITS, 'math-exam'];
@@ -39,7 +40,7 @@ const card = (page, slug) => page.locator(`#games-list a.game-card[href="games/$
 // ---------- catalog: markup ----------
 
 test.describe('catalog badge', () => {
-  test('exactly the 9 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
+  test('exactly the 10 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
     page,
   }) => {
     await open(page, '/');

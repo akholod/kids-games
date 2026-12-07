@@ -15,6 +15,7 @@ import {
   solveMathTask,
 } from './drivers.mjs';
 import { M10, PROB, fixRounds } from './column-math-fixtures.mjs';
+import { fakeSpeech, quiet as ebQuiet, speak as ebSpeak, playAsk, playAnswer, playSorry, sorryTurn } from './eb-speech.mjs';
 
 test.use({ viewport: { width: 1366, height: 657 } });
 
@@ -615,6 +616,7 @@ const PRACTICE_UNITS = [
   ['sociales-clima', 'SC_CONTENT', '__sc'],
   ['naturales-animales', 'NA_CONTENT', '__na'],
   ['religion', 'RE_CONTENT', '__re'],
+  ['english-bedroom', 'EB_CONTENT', '__eb'],
 ];
 for (const [slug, content, hook] of PRACTICE_UNITS) {
   test(`${slug}: the sent-off finish of a station round (the 3 longest wrong questions) fits; its buttons are on screen`, async ({
@@ -814,5 +816,86 @@ for (const [w, hgt] of [
     await expectFits(page, 'm10 words + 🇺🇦');
     await expectOnScreen(page, page.locator('#m10-field'), 'the answer field');
     await expectOnScreen(page, page.locator('#check'), 'check at words');
+  });
+}
+
+// english-bedroom (.pi/plan-english-bedroom.md «UI»: no page scroll at 1280×650 in play): guess ask (mic, tiles open, a long
+// chat), guess answer, sorry (mic, options open) fit before the answer, and «next» is on screen after it. `afterAnswer` collects
+// the page scroll after each answer (checked by the second test).
+const ebNoScroll = async (page, tap, afterAnswer) => {
+  await fakeSpeech(page);
+  await open(page, '/games/english-bedroom/');
+  await ebQuiet(page);
+  const task = (ok) =>
+    page.evaluate((src) => {
+      const f = new Function(`return ${src}`)();
+      for (const s of EB_CONTENT.stations) for (const t of s.tasks) if (f(t)) return { ...t, station: s.id };
+      return null;
+    }, ok.toString());
+  const play = async (t) => page.evaluate((x) => __eb.play([x]), t);
+  const next = page.locator('#feedback .fb-actions .btn').first();
+
+  // guess, ask: a long chat (6 questions), the tiles open, then the guess
+  await play(await task((t) => t.type === 'guessRoom' && t.role === 'ask' && t.set === 'random'));
+  await expect(page.locator('#work .eb-rcard')).toHaveCount(4);
+  await expectFits(page, 'guess ask');
+  for (const q of ['Is there a bed?', 'Is there a rug?', 'Are there lights?', 'Is there lights?', 'Are there photos?', 'Is there a chair?'])
+    await ebSpeak(page, tap, q);
+  await tap(page.locator('#eb-alt-btn'));
+  await expect(page.locator('#eb-alt')).toBeVisible();
+  await expectFits(page, 'guess ask: a long chat + the tiles');
+  await expectOnScreen(page, page.locator('#eb-ask'), 'guess ask: the ask button');
+  await expectOnScreen(page, page.locator('#eb-chips .eb-chip').last(), 'guess ask: the last tile');
+  await expectOnScreen(page, page.locator('#eb-log .eb-b').last(), 'guess ask: the last chat line');
+  await playAsk(page, tap);
+  await expectOnScreen(page, next, 'guess ask: next');
+  afterAnswer.push(['guess ask', await overflow(page)]);
+
+  // guess, answer: the 2×2 buttons
+  await play(await task((t) => t.type === 'guessRoom' && t.role === 'answer' && t.set === 'random'));
+  await expect(page.locator('#eb-answers button')).toHaveCount(4);
+  await expectFits(page, 'guess answer');
+  await expectOnScreen(page, page.locator('#eb-answers button').last(), 'guess answer: the last short answer');
+  await playAnswer(page, tap, { voice: false });
+  await expectOnScreen(page, next, 'guess answer: next');
+  afterAnswer.push(['guess answer', await overflow(page)]);
+
+  // sorry: the mic, then the options open
+  await play(await task((t) => t.type === 'sorry' && t.role === 'A'));
+  await sorryTurn(page);
+  await expectFits(page, 'sorry');
+  await expectOnScreen(page, page.locator('#eb-mic'), 'sorry: the mic');
+  await tap(page.locator('#eb-alt-btn'));
+  await expectFits(page, 'sorry + options');
+  await expectOnScreen(page, page.locator('#eb-lines .eb-line').last(), 'sorry: the last option');
+  await playSorry(page, tap, { voice: false });
+  await expectOnScreen(page, next, 'sorry: next');
+  afterAnswer.push(['sorry', await overflow(page)]);
+};
+
+for (const [w, hgt] of [
+  [1366, 657],
+  [1280, 650],
+]) {
+  test(`english-bedroom at ${w}×${hgt}: guess ask / answer and sorry fit before the answer; next on screen after it`, async ({
+    page,
+    tap,
+  }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: w, height: hgt });
+    await ebNoScroll(page, tap, []);
+  });
+
+  // Regression: the feedback bar of the speaking tasks shrinks the task instead of pushing the page (was ~50–60 px of scroll).
+  test(`english-bedroom at ${w}×${hgt}: no page scroll after the answer of guess ask / answer and sorry`, async ({ page, tap }) => {
+    test.setTimeout(90_000);
+    await page.setViewportSize({ width: w, height: hgt });
+    const afterAnswer = [];
+    await ebNoScroll(page, tap, afterAnswer);
+    expect(afterAnswer).toHaveLength(3);
+    expect(
+      afterAnswer.filter(([, px]) => px > 2),
+      'page scroll after the answer',
+    ).toEqual([]);
   });
 }

@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'english-bedroom',
+    date: '2026-12-07',
+    sites: ['uk', 'es'],
+    icon: '🛏️',
+    game: 'english-bedroom',
+    uk: {
+      title: 'Нова гра: Bedroom 🛏️',
+      text: 'Готуйся до іспиту з англійської: речі в кімнаті, This is / These are, Is there…? і справжня розмова — говори в мікрофон!',
+    },
+    es: {
+      title: 'Juego nuevo: Bedroom 🛏️',
+      text: 'Prepara el examen de inglés: las cosas de tu habitación, This is / These are, Is there…? y una conversación de verdad, ¡habla al micrófono!',
+    },
+  },
+  {
     id: 'column-math',
     date: '2026-12-07',
     sites: ['uk', 'es'],

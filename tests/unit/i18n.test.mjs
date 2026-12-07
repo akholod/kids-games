@@ -81,6 +81,7 @@ const NEW_GAMES = new Set([
   'naturales-animales',
   'religion',
   'column-math',
+  'english-bedroom',
 ]);
 const legacy = (list) => list.filter((g) => !NEW_GAMES.has(g.slug));
 

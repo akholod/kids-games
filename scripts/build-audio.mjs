@@ -17,6 +17,7 @@
 //          + the station notes (rule notes) of games/naturales-animales/content.js (NA_CONTENT),
 //          en also gets games/english-animals/content.js (EA_CONTENT): the `listen` sentence of every task and every paragraph of
 //          every station reading (`station.text`), read paragraph by paragraph (long ones: hashed slugs, see slug()),
+//          and games/english-bedroom/content.js (EB_CONTENT, the same) + EBRooms.PHRASES (games/english-bedroom/rooms.js: the speaking tasks' sentences),
 //          es-slow = the dictado sentences again, slower (KFG.say(text, 'es', { slow: true })),
 //          uk = the words and short texts of games/chytanka/content.js; the voice gets the words without the stress mark
 //          (after U+0301 Polina spells the next consonants: «діду́сь» → «дідус м'який знак», «пирі́г» → «пирі ге»),
@@ -122,6 +123,8 @@ const FILES = [
   'games/dictado/content.js',
   'games/lengua-mundo/content.js',
   'games/english-animals/content.js',
+  'games/english-bedroom/rooms.js',
+  'games/english-bedroom/content.js',
   'games/cultura-asturiana/content.js',
   'games/religion/content.js',
   'games/lengua-poemas/content.js',
@@ -146,6 +149,17 @@ const english = sb.EA_CONTENT
       ...sb.EA_CONTENT.stations.flatMap((s) => s.tasks.filter((t) => t.listen).map((t) => t.listen)),
     ]
   : [];
+// English exam, unit 2 «Bedroom»: the `listen` sentences, the station readings (paragraph by paragraph) and every sentence the
+// speaking tasks can say (EBRooms.PHRASES: answers, the computer's questions, the role-play lines). Both may be missing.
+const bedroom = [
+  ...(sb.EB_CONTENT
+    ? [
+        ...sb.EB_CONTENT.stations.flatMap((s) => s.text?.paragraphs ?? []),
+        ...sb.EB_CONTENT.stations.flatMap((s) => s.tasks.filter((t) => t.listen).map((t) => t.listen)),
+      ]
+    : []),
+  ...(sb.EBRooms ? sb.EBRooms.PHRASES : []),
+];
 // Cultura Asturiana (1.er trimestre): the station readings, paragraph by paragraph. CA_CONTENT may be missing.
 const cultura = sb.CA_CONTENT ? sb.CA_CONTENT.stations.flatMap((s) => s.text?.paragraphs ?? []) : [];
 // Religión temas 1–3 (El arca de Noé): the station readings and the study sheet, paragraph by paragraph. RE_CONTENT may be missing.
@@ -173,7 +187,7 @@ const animales = sb.NA_CONTENT
   : [];
 // [the text the game says (→ the file name), what the voice reads]
 const SOURCES = {
-  en: [...Object.values(sb.WM_CONTENT.words).map((w) => w.en), ...sb.SimonEngine.phrases('en'), ...english].map(same),
+  en: [...Object.values(sb.WM_CONTENT.words).map((w) => w.en), ...sb.SimonEngine.phrases('en'), ...english, ...bedroom].map(same),
   es: [
     ...sb.SimonEngine.phrases('es'),
     ...dictado.map((t) => t.say),

@@ -112,6 +112,8 @@ type ExamSessionTask = ExamTask & { station: string };
 
 interface ExamStation {
   id: string;
+  /** Tasks per round of this station (default: ExamUnit.round, else 8). */
+  round?: number;
   title: string;
   icon: string;
   /** Short explanation shown in the station dialog and on the tile. */

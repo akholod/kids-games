@@ -355,6 +355,20 @@
       },
     },
     {
+      slug: 'english-bedroom',
+      reviewRound: true,
+      title: 'Bedroom',
+      emoji: '🛏️',
+      category: 'english',
+      desc: 'Готуємось до іспиту з англійської: Unit 2 «Bedroom» — речі в кімнаті, This is / These are, my / our, above · behind · between, Is there…?, де ми спимо, історія про інопланетянина і speaking (відгадай кімнату, вибач).',
+      status: 'ready',
+      sites: ['uk', 'es'],
+      es: {
+        title: 'Bedroom',
+        desc: 'Prepárate para el examen de inglés, Unit 2 «Bedroom»: las cosas del dormitorio, This is / These are, my / our, above · behind · between, Is there…?, dónde dormimos, la historia del alien y el speaking (adivina la habitación y pide perdón).',
+      },
+    },
+    {
       slug: 'cultura-asturiana',
       reviewRound: true,
       title: 'Cultura asturiana',
