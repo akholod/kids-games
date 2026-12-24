@@ -1,9 +1,11 @@
 books/
 .pi/
 .codegraph/
+backlog/
 .git/
 node_modules/
 .omc/
+info/
 worker/
 migrations/
 scripts/
@@ -28,3 +30,4 @@ biome.json
 tsconfig.json
 *.d.ts
 .reviews/
+home/dev.html

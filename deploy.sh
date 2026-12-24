@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 
 # Card WebPs are not in git: rebuild them from the source zips in images/cards/ when any is missing.
 if ! node -e "global.window={};require('./shared/cards.js');const fs=require('fs');
-  process.exit(window.KF_CARDS.every(c=>fs.existsSync('images/cards/'+c.id+'.webp')&&fs.existsSync('images/cards/thumb/'+c.id+'.webp'))?0:1)"; then
+  process.exit(globalThis.KF_CARDS.every(c=>fs.existsSync('images/cards/'+c.id+'.webp')&&fs.existsSync('images/cards/thumb/'+c.id+'.webp'))?0:1)"; then
   set -- images/cards/*.zip
   [ -e "$1" ] || { echo "Card images missing and no source zip in images/cards/" >&2; exit 1; }
   build="$HOME/.cache/kf-cards-build"
