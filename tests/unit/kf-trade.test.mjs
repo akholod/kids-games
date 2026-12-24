@@ -15,6 +15,11 @@ const code = fs.readFileSync(process.env.KF_TRADE_SRC || root('shared/kf.js'), '
 const cardsCode = fs.readFileSync(root('shared/cards.js'), 'utf8');
 const creaturesCode = fs.readFileSync(root('shared/creatures.js'), 'utf8');
 const migrationsDir = root('migrations/');
+// Star Wars (.pi/plan-starwars.md): released; `codeSwBeta` = a test-side copy with it back in 'beta' (off for real accounts).
+const swCode = fs.readFileSync(root('shared/starwars.js'), 'utf8');
+const SW_STATUS = /const STARWARS_STATUS = [^\n]*;/;
+assert.ok(SW_STATUS.test(code), 'STARWARS_STATUS line in shared/kf.js changed: update this test');
+const codeSwBeta = code.replace(SW_STATUS, "const STARWARS_STATUS = 'beta';");
 
 // ---- the server: the real Worker on SQLite (same adapter as tests/unit/worker.test.mjs) ----
 const makeD1 = (db) => {
@@ -129,8 +134,11 @@ const settle = async (n = 40) => {
 };
 
 /** One page loading kf.js (+ the real card manifests); its fetch goes to the real Worker. locks: false = no Web Locks. */
-const loadDevice = (srv, { localStorage = makeStorage(), jar = { cookie: null }, locks = true, onLine = true, search = '' } = {}) => {
-  const dev = { listeners: {}, timers: [], now: 0, nextId: 1, localStorage, jar, requests: [] };
+const loadDevice = (
+  srv,
+  { localStorage = makeStorage(), jar = { cookie: null }, locks = true, onLine = true, search = '', src = code, starwars = false } = {},
+) => {
+  const dev = { listeners: {}, timers: [], now: 0, nextId: 1, localStorage, jar, requests: [], inflight: 0 };
   const base = Date.now();
   const navigator = { onLine };
   if (locks) navigator.locks = makeLocks();
@@ -156,7 +164,12 @@ const loadDevice = (srv, { localStorage = makeStorage(), jar = { cookie: null },
     console,
     fetch: async (url, opts = {}) => {
       dev.requests.push(`${opts.method || 'GET'} ${url}`);
-      return srv.fetch(jar, url, opts);
+      dev.inflight++;
+      try {
+        return await srv.fetch(jar, url, opts);
+      } finally {
+        dev.inflight--;
+      }
     },
     setTimeout: (fn, ms) => {
       const id = dev.nextId++;
@@ -172,9 +185,17 @@ const loadDevice = (srv, { localStorage = makeStorage(), jar = { cookie: null },
   vm.createContext(sandbox);
   vm.runInContext(cardsCode, sandbox);
   vm.runInContext(creaturesCode, sandbox);
-  vm.runInContext(code, sandbox);
+  if (starwars) vm.runInContext(swCode, sandbox);
+  vm.runInContext(src, sandbox);
   dev.KF = sandbox.KF;
   dev.fire = (t, e = {}) => (dev.listeners[t] || []).forEach((fn) => fn(e));
+  // Settled = no request of this device in flight (the Worker's hashing runs on the thread pool: slow on a loaded machine).
+  const idle = async () => {
+    do {
+      while (dev.inflight) await new Promise((r) => setImmediate(r));
+      await settle();
+    } while (dev.inflight);
+  };
   dev.tick = async (ms) => {
     dev.now += ms;
     for (;;) {
@@ -182,9 +203,9 @@ const loadDevice = (srv, { localStorage = makeStorage(), jar = { cookie: null },
       if (!due) break;
       dev.timers = dev.timers.filter((t) => t !== due);
       due.fn();
-      await settle();
+      await idle();
     }
-    await settle();
+    await idle();
   };
   dev.trades = () => dev.requests.filter((r) => r.includes('/api/trade'));
   return dev;
@@ -201,9 +222,10 @@ const [C0, C1, C2] = ofCat('common');
 
 let names = 0;
 /** A registered, eligible, synced player on `dev` (cards: { id: n } given before the first push). */
-const player = async (dev, cards = {}) => {
-  const r = await dev.KF.auth.register(`Player ${'abcdefghijklmnop'[names++]}`, '1234', '⚽');
+const player = async (dev, cards = {}, starwars = {}) => {
+  const r = await dev.KF.auth.register(`Player ${'abcdefghijklmnopqrstuvwxyz'[names++ % 26]}`, '1234', '⚽');
   assert.equal(r.ok, true, JSON.stringify(r));
+  Object.assign(dev.KF.get().starwars, starwars); // committed by the answer below
   dev.KF.answer('x', true); // eligible: stats.correct > 0
   for (const [id, n] of Object.entries(cards)) for (let i = 0; i < n; i++) dev.KF.giveCard(id);
   // a loaded machine (full suite) may need more than one round of timers + I/O
@@ -436,4 +458,93 @@ test('the trade event fires with the fresh view after a mutation', async () => {
     seen[0].entries.map((e) => [e.cardId, e.tokenStatus]),
     [[C2, 'waiting']],
   );
+});
+
+// ---- Star Wars, the third collection (.pi/plan-starwars.md): client ⇄ real Worker ----
+
+const KF_STARWARS = (() => {
+  const box = {};
+  vm.runInNewContext(swCode, box);
+  return box.KF_STARWARS;
+})();
+const swOf = (cat) => KF_STARWARS.filter((c) => c.cat === cat).map((c) => c.id);
+const SWL = swOf('legend');
+const SWC = swOf('common');
+const swReady = (srv, opts = {}) => loadDevice(srv, { starwars: true, ...opts });
+
+test('starwars beta: a real account cannot deposit it (no request), even owning duplicates synced from the server', async () => {
+  const srv = makeServer();
+  const d = loadDevice(srv, { src: codeSwBeta, starwars: true }); // the catalog page, collection in 'beta'
+  const me = await player(d, {}, { [SWC[0]]: 2 });
+  assert.equal(d.KF.STARWARS.length, 0);
+  assert.equal(srv.cards(me.id, 'starwars')[SWC[0]], 2, 'the counts themselves are synced');
+  const n = d.trades().length;
+  assert.deepEqual(plain(await d.KF.trade.deposit(1, SWC[0], 'starwars')), { ok: false, error: 'bad_request' });
+  assert.equal(d.trades().length, n, 'no network');
+  assert.equal(srv.entries().length, 0);
+  assert.equal(d.KF.get().starwars[SWC[0]], 2);
+});
+
+test('starwars ready: deposit end to end — the copy leaves once, the entry is a starwars one, other collections untouched', async () => {
+  const srv = makeServer();
+  const d = swReady(srv);
+  const me = await player(d, { [C0]: 2 }, { [SWC[0]]: 2 });
+  const r = await d.KF.trade.deposit(1, SWC[0], 'starwars');
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual(
+    srv.entries().map((e) => [e.collection, e.card_id, e.rarity]),
+    [['starwars', SWC[0], 'common']],
+  );
+  assert.equal(srv.cards(me.id, 'starwars')[SWC[0]], 1);
+  assert.equal(d.KF.get().starwars[SWC[0]], 1);
+  assert.equal(srv.cards(me.id)[C0], 2);
+  assert.equal(d.KF.get().cards[C0], 2);
+  await d.tick(5000);
+  assert.equal(srv.cards(me.id, 'starwars')[SWC[0]], 1, 'the synced device does not bring the deposited copy back');
+});
+
+test('starwars ready: a lost deposit response is replayed with the same operation; the card leaves once', async () => {
+  const srv = makeServer();
+  const d = swReady(srv);
+  const me = await player(d, {}, { [SWL[0]]: 2 });
+  srv.fault({ match: (m, p) => m === 'POST' && p.endsWith('/deposit'), lose: true });
+  assert.deepEqual(plain(await d.KF.trade.deposit(1, SWL[0], 'starwars')), { ok: false, error: 'offline' });
+  assert.equal(srv.entries().length, 1);
+  const again = await d.KF.trade.deposit(1, SWL[0], 'starwars');
+  assert.equal(again.ok, true, JSON.stringify(again));
+  assert.equal(again.replayed, true);
+  assert.equal(srv.entries().length, 1);
+  assert.equal(srv.cards(me.id, 'starwars')[SWL[0]], 1);
+  assert.equal(d.KF.get().starwars[SWL[0]], 1);
+});
+
+test('starwars ready: an id of another collection is refused by the server; nothing moves', async () => {
+  const srv = makeServer();
+  const d = swReady(srv);
+  const me = await player(d, { [C0]: 2 }, { [SWC[1]]: 2 });
+  assert.deepEqual(plain(await d.KF.trade.deposit(1, C0, 'starwars')), { ok: false, error: 'bad_request' });
+  assert.deepEqual(plain(await d.KF.trade.deposit(1, SWC[1], 'cards')), { ok: false, error: 'bad_request' });
+  assert.deepEqual(plain(await d.KF.trade.deposit(1, SWC[1], 'creatures')), { ok: false, error: 'bad_request' });
+  assert.equal(srv.entries().length, 0);
+  assert.deepEqual([srv.cards(me.id)[C0], srv.cards(me.id, 'starwars')[SWC[1]]], [2, 2]);
+});
+
+test('starwars ready: a card received through the general exchanger reaches the owner device', async () => {
+  const srv = makeServer();
+  const A = swReady(srv);
+  const mid = SWL.slice(1, 24);
+  const anna = await player(A, {}, { ...Object.fromEntries(mid.map((id) => [id, 1])), [SWL[0]]: 2 }); // misses SWL[24]
+  const B = swReady(srv);
+  await player(B, {}, { ...Object.fromEntries(mid.map((id) => [id, 1])), [SWL[24]]: 2 }); // misses SWL[0]
+  assert.equal((await A.KF.trade.deposit(1, SWL[0], 'starwars')).ok, true);
+  const b = await B.KF.trade.deposit(1, SWL[24], 'starwars');
+  assert.equal(b.ok, true, JSON.stringify(b));
+  assert.equal(b.entry.receivedCard, SWL[0]);
+  assert.equal(B.KF.get().starwars[SWL[0]], 1);
+  await A.tick(5000);
+  A.fire('focus'); // a clean device pulls on focus
+  await A.tick(5000);
+  assert.equal(srv.cards(anna.id, 'starwars')[SWL[24]], 1);
+  assert.equal(A.KF.get().starwars[SWL[24]], 1);
+  assert.equal(A.KF.get().starwars[SWL[0]], 1);
 });

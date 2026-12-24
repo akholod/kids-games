@@ -1,9 +1,10 @@
 // Card exchanger (plan .pi/plan-trade.md; contract in BACKEND.md). Called from worker/index.js for /api/trade*.
-// Every inventory change edits progress.state.cards/.creatures ON THE SERVER and bumps progress.rev inside one guarded
+// Every inventory change edits progress.state.cards/.creatures/.starwars ON THE SERVER and bumps progress.rev inside one guarded
 // DB.batch(): a `trade_guard` INSERT whose CHECK fails when the expected revision/status is not current rolls the batch back
 // (a 0-row UPDATE would not). Contention → bounded retry from fresh reads.
 import '../shared/cards.js';
 import '../shared/creatures.js';
+import '../shared/starwars.js';
 
 const HOUR = 3600 * 1000;
 const DAY = 24 * HOUR;
@@ -28,12 +29,19 @@ const opIdOk = (s) => typeof s === 'string' && /^[A-Za-z0-9_-]{8,64}$/.test(s);
 /** Fails with a ready error: `{ fail: { error, status, extra } }`. */
 const F = (error, status = 400, extra = {}) => ({ fail: { error, status, extra } });
 
-// ---- manifests (shared/cards.js, shared/creatures.js assign globalThis) ----
+// ---- manifests (shared/cards.js, creatures.js, starwars.js assign globalThis) ----
 
+// Explicit allowlist: collection name -> globalThis manifest key (unknown/inherited keys like 'constructor' are rejected).
+const MANIFEST_KEYS = new Map([
+  ['cards', 'KF_CARDS'],
+  ['creatures', 'KF_CREATURES'],
+  ['starwars', 'KF_STARWARS'],
+]);
 const manifestCache = new Map();
 function manifest(col) {
-  if (col !== 'cards' && col !== 'creatures') return null;
-  const items = (col === 'cards' ? globalThis.KF_CARDS : globalThis.KF_CREATURES) || [];
+  const key = typeof col === 'string' ? MANIFEST_KEYS.get(col) : undefined;
+  if (!key) return null;
+  const items = globalThis[key] || [];
   let m = manifestCache.get(col);
   if (!m || m.items !== items) {
     m = { items, byId: new Map(items.map((c) => [c.id, c])) };

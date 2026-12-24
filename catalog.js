@@ -112,6 +112,34 @@ const T = KF.i18n({
     'cr.zoomOut': '✕ Закрити лупу',
     'cr.keys': '<kbd>F</kbd> — перевернути · <kbd>←</kbd> <kbd>→</kbd> — інші',
     'tease.crRare': '💎 Ого, рідкісна істота!',
+    'col.starwars': 'Зоряні війни',
+    'sw.eyebrow': '★ Галактичний альбом ★',
+    'sw.title': 'Зоряні війни',
+    'sw.text': 'Збирай джедаїв, пілотів, дроїдів і мисливців. Переверни картку — там досьє героя і факти з фільмів!',
+    'sw.total': 'Зібрано {got} з {all} карток Зоряних війн',
+    'sw.packTitle': 'Галактичний пакунок',
+    'sw.packText': 'У ньому 3 картки. Може трапитися легенда!',
+    'sw.packWord': 'ЗОРЯНІ ВІЙНИ',
+    'sw.filter': 'Яку команду показати',
+    'sw.all': 'Усі картки',
+    'sw.sellText': 'Повторок: {n}. За них ти отримаєш +{coins} 🪙. По одній картці кожного героя залишиться в альбомі.',
+    'sw.emptyMine': 'Тут поки порожньо. Відкрий галактичний пакунок — і тут зʼявляться твої герої!',
+    'sw.emptyDone': 'Ти зібрав тут усі картки! 🏆',
+    'sw.pos': 'Картка {i} / {n}',
+    'sw.cardFront': '{name}. Натисни, щоб перевернути картку',
+    'sw.cardBack': '{name}, зворот: досьє і факти з фільмів. Натисни, щоб перевернути назад',
+    'sw.backAlt': 'Зворот картки «{name}»: досьє, характеристики і факти з фільмів',
+    'fac.all': 'Усі',
+    'fac.jedi': 'Джедаї',
+    'fac.sith': 'Ситхи',
+    'fac.rebels': 'Повстанці',
+    'fac.empire': 'Імперія',
+    'fac.republic': 'Республіка',
+    'fac.separatists': 'Сепаратисти',
+    'fac.hunters': 'Мисливці',
+    'fac.droids': 'Дроїди',
+    'tease.swRare': '💎 Ого, рідкісна картка!',
+    'tease.swLegend': '🌟 Невже… ЛЕГЕНДА галактики?!',
     'pk.next': 'Далі →',
     'pk.all': 'Усі три →',
     'pk.tip': 'Торкнись картки, щоб перевернути',
@@ -163,6 +191,7 @@ const T = KF.i18n({
     'stat.packs': 'Пакунки',
     'stat.cards': 'Картки',
     'stat.creatures': 'Істоти',
+    'stat.starwars': 'Зоряні війни',
     'code.box': '🔑 Код прогресу',
     'code.show': 'Показати',
     'code.hide': 'Сховати',
@@ -528,6 +557,36 @@ const T = KF.i18n({
     'cr.zoomOut': '✕ Cerrar la lupa',
     'cr.keys': '<kbd>F</kbd> dar la vuelta · <kbd>←</kbd> <kbd>→</kbd> otras',
     'tease.crRare': '💎 ¡Hala, una criatura rara!',
+    'col.starwars': 'Star Wars',
+    'sw.eyebrow': '★ Álbum galáctico ★',
+    'sw.title': 'Star Wars',
+    'sw.text':
+      'Colecciona jedis, pilotos, droides y cazarrecompensas. Dale la vuelta a la carta: ¡detrás está su ficha y datos de las películas!',
+    'sw.total': 'Tienes {got} de {all} cartas de Star Wars',
+    'sw.packTitle': 'Sobre galáctico',
+    'sw.packText': 'Trae 3 cartas. ¡Te puede salir una legendaria!',
+    'sw.packWord': 'STAR WARS',
+    'sw.filter': 'Qué bando ver',
+    'sw.all': 'Todas',
+    'sw.sellText': 'Repetidas: {n}. Te dan +{coins} 🪙. Una carta de cada personaje se queda en el álbum.',
+    'sw.emptyMine': 'Aquí aún no hay nada. ¡Abre un sobre galáctico y aquí saldrán tus personajes!',
+    'sw.emptyDone': '¡Ya tienes todas las cartas de aquí! 🏆',
+    'sw.pos': 'Carta {i} / {n}',
+    'sw.cardFront': '{name}. Toca para darle la vuelta a la carta',
+    'sw.cardBack': '{name}, parte de atrás: ficha y datos de las películas. Toca para volver',
+    'sw.backAlt': 'Parte de atrás de «{name}»: ficha, puntos y datos de las películas',
+    'fac.all': 'Todos',
+    'fac.jedi': 'Jedi',
+    'fac.sith': 'Sith',
+    'fac.rebels': 'Rebeldes',
+    'fac.empire': 'Imperio',
+    'fac.republic': 'República',
+    'fac.separatists': 'Separatistas',
+    'fac.hunters': 'Cazarrecompensas',
+    'fac.huntersChip': 'Cazarre\u00adcompensas', // soft hyphen: the narrow phone chip may break it
+    'fac.droids': 'Droides',
+    'tease.swRare': '💎 ¡Hala, una carta rara!',
+    'tease.swLegend': '🌟 ¿Será… una LEYENDA de la galaxia?',
     'pk.next': 'Siguiente →',
     'pk.all': 'Ver las tres →',
     'pk.tip': 'Toca la carta para darle la vuelta',
@@ -580,6 +639,7 @@ const T = KF.i18n({
     'stat.packs': 'Sobres',
     'stat.cards': 'Cartas',
     'stat.creatures': 'Criaturas',
+    'stat.starwars': 'Star Wars',
     'code.box': '🔑 Código de progreso',
     'code.show': 'Mostrar',
     'code.hide': 'Ocultar',
@@ -844,7 +904,8 @@ const T = KF.i18n({
 const Intro = { hold: false, release: () => {} };
 // Static markup and the pack template, before anything is drawn; CSS labels come in as custom properties.
 T.apply();
-for (const id of ['pack-tpl', 'pack-tpl-creatures']) T.apply(/** @type {HTMLTemplateElement} */ (document.getElementById(id)).content);
+for (const id of ['pack-tpl', 'pack-tpl-creatures', 'pack-tpl-starwars'])
+  T.apply(/** @type {HTMLTemplateElement} */ (document.getElementById(id)).content);
 document.title = T('title');
 for (const [prop, key] of [
   ['--t-new', 'tile.new'],
@@ -963,7 +1024,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const s = KF.get().stats;
     setMarkup(
       $('stats'),
-      `<div class="stat">${T('stat.games')}: <b>${safeCount(s.games)}</b></div><div class="stat">${T('stat.correct')}: <b>${safeCount(s.correct)}</b></div><div class="stat">${T('stat.packs')}: <b>${safeCount(s.packs)}</b></div><div class="stat">${T('stat.cards')}: <b>${KF.CARDS.filter((c) => KF.get().cards?.[c.id] > 0).length} / ${KF.CARDS.length}</b></div>${KF.CREATURES?.length ? `<div class="stat">${T('stat.creatures')}: <b>${KF.CREATURES.filter((c) => KF.get().creatures?.[c.id] > 0).length} / ${KF.CREATURES.length}</b></div>` : ''}`,
+      `<div class="stat">${T('stat.games')}: <b>${safeCount(s.games)}</b></div><div class="stat">${T('stat.correct')}: <b>${safeCount(s.correct)}</b></div><div class="stat">${T('stat.packs')}: <b>${safeCount(s.packs)}</b></div><div class="stat">${T('stat.cards')}: <b>${KF.CARDS.filter((c) => KF.get().cards?.[c.id] > 0).length} / ${KF.CARDS.length}</b></div>${KF.CREATURES?.length ? `<div class="stat">${T('stat.creatures')}: <b>${KF.CREATURES.filter((c) => KF.get().creatures?.[c.id] > 0).length} / ${KF.CREATURES.length}</b></div>` : ''}${KF.STARWARS?.length ? `<div class="stat">${T('stat.starwars')}: <b>${KF.STARWARS.filter((c) => KF.get().starwars?.[c.id] > 0).length} / ${KF.STARWARS.length}</b></div>` : ''}`,
     );
     $('export-code').value = KF.exportCode();
     // A logged-in account: restore / reset are refused by KF (the server owns the progress), so explain instead of offering them.
@@ -1008,7 +1069,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   render();
 })();
 
-// Card album, pack opening and the big card view. Two collections: football cards and creatures (two-sided cards).
+// Card album, pack opening and the big card view. Three collections: football cards, creatures and Star Wars (both two-sided).
 // Each album grid is built once; KF changes only update tiles in place, so hundreds of images are not re-created on every coin change.
 // The pack stage, the big card view and the grid keys are shared: a collection object (COLS) says how to draw its cards.
 (() => {
@@ -1029,16 +1090,12 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const catLabel = (cat) => (CATS[cat] || CATS.common).label;
   const sellOf = (cat) => (CATS[cat] || CATS.common).sell;
   const pct = (a, b) => `${b ? Math.round((a / b) * 100) : 0}%`;
-  const packArt = (key = 'football') =>
-    $(key === 'creatures' ? 'pack-tpl-creatures' : 'pack-tpl').content.firstElementChild.cloneNode(true);
+  const packArt = (key = 'football') => ((key && $(`pack-tpl-${key}`)) || $('pack-tpl')).content.firstElementChild.cloneNode(true);
   /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('[data-pack-art]')).forEach((el) =>
     el.replaceWith(packArt(el.dataset.packArt)),
   );
 
-  // Creatures: manifest, owned counts and look. Element = emoji + chip colour; the label comes from T.
-  const CR = KF.CREATURES || [];
-  const CR_CATS = KF.CREATURE_CATS || /** @type {typeof KF.CREATURE_CATS} */ ({});
-  const CR_BY_ID = new Map(CR.map((c) => [c.id, c]));
+  // Two-sided collections: groups = emoji + chip colour (creature element / Star Wars faction); the label comes from T.
   const ELEMENTS = {
     magic: ['✨', '#c99bff'],
     nature: ['🌿', '#7be07b'],
@@ -1052,13 +1109,17 @@ function askDialog({ icon, title, text, primary, secondary }) {
     ice: ['❄️', '#bfefff'],
     shadow: ['🌙', '#ab9ee6'],
   };
-  const crHave = (id) => Math.max(0, Math.floor(Number(KF.get().creatures?.[id]) || 0));
-  const crInfo = (cat) => CR_CATS[cat] || CR_CATS.common || { label: '', weight: 0, sell: 0 };
-  const crClass = (cat) => `kf-cr-${CR_CATS[cat] ? cat : 'common'}`;
-  const crName = (c) => KF.creatureName(c);
-  const crNo = (c) => T('cr.no', { n: String(c.n).padStart(3, '0') });
-  const elOf = (c) => ELEMENTS[c.el] || ['✦', '#9fecdf'];
-  const elText = (c) => `${elOf(c)[0]} ${T.has(`el.${c.el}`) ? T(`el.${c.el}`) : c.el}`;
+  // Star Wars factions in display order (the colours follow the badges printed on the cards).
+  const FACTIONS = {
+    jedi: ['⚔️', '#6cc8ff'],
+    sith: ['⚡', '#ff5a6a'],
+    rebels: ['🔥', '#ff9d47'],
+    empire: ['⚙️', '#b9c4d8'],
+    republic: ['🏛️', '#f3d58a'],
+    separatists: ['🪐', '#5fd6b0'],
+    hunters: ['🎯', '#8fe07a'],
+    droids: ['🤖', '#c4a8ff'],
+  };
 
   // Card picture with a styled fallback (offline / missing image). full = big image, thumb shown underneath while it loads.
   function face(card, { full = false, lazy = false, missing = false } = {}) {
@@ -1096,9 +1157,9 @@ function askDialog({ icon, title, text, primary, secondary }) {
     return el;
   }
 
-  // Creature picture (2:3): thumb (album), front (640px, thumb underneath while it loads) or back (description).
-  function crFace(c, { thumb = false, lazy = false, back = false } = {}) {
-    const el = h('span', { className: `cr-card ${crClass(c.cat)}` });
+  // Two-sided picture (2:3) of collection x: thumb (album), front (640px, thumb underneath while it loads) or back (description).
+  function crFace(x, c, { thumb = false, lazy = false, back = false } = {}) {
+    const el = h('span', { className: `cr-card ${x.cls(c.cat)}` });
     const front = !thumb && !back;
     const img = h('img', {
       alt: '',
@@ -1108,23 +1169,23 @@ function askDialog({ icon, title, text, primary, secondary }) {
       draggable: false,
     });
     if (lazy) img.loading = 'lazy';
-    if (front) el.style.setProperty('--thumb', `url("${KF.creatureImg(c.id, { thumb: true })}")`);
+    if (front) el.style.setProperty('--thumb', `url("${x.img(c.id, { thumb: true })}")`);
     img.addEventListener('error', () => {
       if (front && !img.dataset.thumb) {
         img.dataset.thumb = '1';
-        img.src = KF.creatureImg(c.id, { thumb: true });
+        img.src = x.img(c.id, { thumb: true });
         return;
       }
       el.classList.add('is-broken');
       el.style.removeProperty('--thumb');
     });
-    img.src = KF.creatureImg(c.id, { thumb, back });
+    img.src = x.img(c.id, { thumb, back });
     const alt = h(
       'span',
       { className: 'cr-alt' },
-      h('span', { className: 'cr-alt-el', textContent: elOf(c)[0] }),
-      h('span', { className: 'cr-alt-name', textContent: crName(c) }),
-      h('span', { className: 'cr-alt-no', textContent: crNo(c) }),
+      h('span', { className: 'cr-alt-el', textContent: x.groupOf(c)[0] }),
+      h('span', { className: 'cr-alt-name', textContent: x.name(c) }),
+      h('span', { className: 'cr-alt-no', textContent: x.no(c) }),
     );
     alt.setAttribute('aria-hidden', 'true');
     el.append(img, alt);
@@ -1145,6 +1206,15 @@ function askDialog({ icon, title, text, primary, secondary }) {
       { className: 'card-back cr-back' },
       h('span', { className: 'cr-back-rune' }),
       h('span', { className: 'cr-back-orb', textContent: '🐉' }),
+      h('span', { className: 'card-back-word', textContent: 'KEEPER FUN' }),
+    );
+  // Star Wars: navy with a gold frame, a starfield, hyperspace rings and a gold star (the cards print ★ for rarity).
+  const starwarsBack = () =>
+    h(
+      'span',
+      { className: 'card-back cr-back sw-back' },
+      h('span', { className: 'cr-back-rune sw-back-rings' }),
+      h('span', { className: 'cr-back-orb sw-back-star', textContent: '★' }),
       h('span', { className: 'card-back-word', textContent: 'KEEPER FUN' }),
     );
 
@@ -1334,179 +1404,199 @@ function askDialog({ icon, title, text, primary, secondary }) {
     rove($('album'), list.find((b) => b.tabIndex === 0) || list[0]);
   }
 
-  // ---- Creature album: one grid in number order, filters by element ----
-  const crTiles = new Map(); // id -> { c, el, owned, n }
-  const elChips = {};
-  let elFilter = 'all',
-    crOwn = 'all',
-    crBuilt = false;
-  for (const c of CR) {
-    const el = h('div');
-    $('cr-album').append(el);
-    crTiles.set(c.id, { c, el, owned: null, n: 0 });
-  }
-  for (const key of ['all', ...Object.keys(ELEMENTS).filter((k) => CR.some((c) => c.el === k))]) {
-    const n = h('small'),
-      [bar, fill] = meter();
-    bar.setAttribute('aria-hidden', 'true');
-    const b = h(
-      'button',
-      { type: 'button', className: 'cat-chip el-chip' },
-      h(
-        'b',
-        {},
-        h('span', { className: 'el-icon', textContent: key === 'all' ? '✦' : ELEMENTS[key][0] }),
-        h('span', { className: 'el-name', textContent: T(`el.${key}`) }),
-      ),
-      n,
-      bar,
-    );
-    b.querySelector('.el-icon').setAttribute('aria-hidden', 'true');
-    if (key !== 'all') b.style.setProperty('--el', ELEMENTS[key][1]);
-    b.dataset.el = key;
-    b.addEventListener('click', () => {
-      elFilter = key;
-      crApply();
-    });
-    elChips[key] = { b, n, fill, list: key === 'all' ? CR : CR.filter((c) => c.el === key) };
-    $('cr-filter').append(b);
-  }
-  chipKeys($('cr-filter'), () => Object.values(elChips).map((c) => c.b));
-  $('cr-own').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-own]');
-    if (b) {
-      crOwn = b.dataset.own;
-      crApply();
-    }
-  });
+  // ---- Two-sided collections (creatures, Star Wars): one grid in number order, filters by group ----
+  // One factory, one instance per collection: its own tiles, chips, filters and first-render flag. DOM ids use the
+  // collection's prefix (cr-album, sw-album, ...), texts its i18n prefix with the creature text as the fallback.
+  /** @param {{ key: 'creatures' | 'starwars', pre: string, items: any[], cats: Record<string, { label: string, weight: number, sell: number }>,
+   *   name: (c: any) => string, img: (id: string, o?: { back?: boolean, thumb?: boolean }) => string, group: string,
+   *   groups: Record<string, string[]>, groupT: string, back: () => HTMLElement, tease: Record<string, string> }} o */
+  function makeTwoSided(o) {
+    const { key, pre, items, cats, group, groups } = o;
+    const byId = new Map(items.map((c) => [c.id, c]));
+    const have = (id) => Math.max(0, Math.floor(Number(KF.get()[key]?.[id]) || 0));
+    const info = (cat) => cats[cat] || cats.common || { label: '', weight: 0, sell: 0 };
+    const cls = (cat) => `kf-${pre}-${cats[cat] ? cat : 'common'}`;
+    const tx = (k, vars) => T(T.has(`${pre}.${k}`) ? `${pre}.${k}` : `cr.${k}`, vars);
+    const no = (c) => T('cr.no', { n: String(c.n).padStart(3, '0') });
+    const groupOf = (c) => groups[c[group]] || ['✦', '#9fecdf'];
+    const groupText = (c) => `${groupOf(c)[0]} ${T.has(`${o.groupT}.${c[group]}`) ? T(`${o.groupT}.${c[group]}`) : c[group]}`;
+    const root = $(`${pre}-album`);
+    const tiles = new Map(); // id -> { c, el, owned, n }
+    const chips = {};
+    let gFilter = 'all',
+      own = 'all',
+      built = false;
 
-  function updateCrTile(t) {
-    const n = crHave(t.c.id),
-      owned = n > 0;
-    if (owned !== t.owned) {
-      let el;
-      if (owned) {
-        el = h(
-          'button',
-          { type: 'button', className: `tile ct ${crClass(t.c.cat)}`, tabIndex: -1 },
-          crFace(t.c, { thumb: true, lazy: true }),
-        );
-        el.dataset.id = t.c.id;
-        if (crBuilt) el.classList.add('fresh');
-      } else {
-        el = h(
-          'div',
-          { className: 'tile ct ct-missing' },
-          h('span', { className: 'ct-el', textContent: elOf(t.c)[0] }),
-          h('span', { className: 'ct-q', textContent: '?' }),
-          h('span', { className: 'ct-no', textContent: crNo(t.c) }),
-        );
-        el.setAttribute('role', 'img');
-        el.setAttribute('aria-label', T('cr.missing', { n: String(t.c.n).padStart(3, '0') }));
+    const x = {
+      key,
+      api: key,
+      two: true,
+      on: items.length > 0,
+      cats,
+      root,
+      openBtn: $(`${pre}-open-pack`),
+      byId,
+      have,
+      cls,
+      label: (cat) => info(cat).label,
+      sell: (cat) => info(cat).sell,
+      name: o.name,
+      img: o.img,
+      no,
+      groupOf,
+      groupText,
+      tx,
+      face: (c, f) => crFace(x, c, { thumb: !f?.full }),
+      back: o.back,
+      preload: (c) => {
+        new Image().src = o.img(c.id);
+      },
+      tease: o.tease,
+      pos: T.has(`${pre}.pos`) ? `${pre}.pos` : 'cr.pos',
+      dupValue: () => items.reduce((sum, c) => sum + Math.max(0, have(c.id) - 1) * info(c.cat).sell, 0),
+      sellText: T.has(`${pre}.sellText`) ? `${pre}.sellText` : 'cr.sellText',
+      render,
+    };
+    if (!x.on) return x;
+
+    for (const c of items) {
+      const el = h('div');
+      root.append(el);
+      tiles.set(c.id, { c, el, owned: null, n: 0 });
+    }
+    for (const g of ['all', ...Object.keys(groups).filter((k) => items.some((c) => c[group] === k))]) {
+      const n = h('small'),
+        [bar, fill] = meter();
+      bar.setAttribute('aria-hidden', 'true');
+      const b = h(
+        'button',
+        { type: 'button', className: 'cat-chip el-chip' },
+        h(
+          'b',
+          {},
+          h('span', { className: 'el-icon', textContent: g === 'all' ? '✦' : groups[g][0] }),
+          h('span', { className: 'el-name', textContent: T(T.has(`${o.groupT}.${g}Chip`) ? `${o.groupT}.${g}Chip` : `${o.groupT}.${g}`) }),
+        ),
+        n,
+        bar,
+      );
+      b.querySelector('.el-icon').setAttribute('aria-hidden', 'true');
+      if (g !== 'all') b.style.setProperty('--el', groups[g][1]);
+      b.dataset[group] = g;
+      b.addEventListener('click', () => {
+        gFilter = g;
+        apply();
+      });
+      chips[g] = { b, n, fill, list: g === 'all' ? items : items.filter((c) => c[group] === g) };
+      $(`${pre}-filter`).append(b);
+    }
+    chipKeys($(`${pre}-filter`), () => Object.values(chips).map((c) => c.b));
+    $(`${pre}-own`).addEventListener('click', (e) => {
+      const b = e.target.closest('[data-own]');
+      if (b) {
+        own = b.dataset.own;
+        apply();
       }
-      el.hidden = t.el.hidden;
-      t.el.replaceWith(el);
-      Object.assign(t, { el, owned, n: 0 });
-    }
-    if (owned && n !== t.n) {
-      t.n = n;
-      t.el.querySelector('.dup')?.remove();
-      if (n > 1) t.el.append(h('span', { className: 'dup', textContent: `×${n}` }));
-      t.el.setAttribute('aria-label', T('tile.have', { name: crName(t.c), cat: crInfo(t.c.cat).label.toLowerCase(), n }));
-    }
-  }
-  const crDupValue = () => CR.reduce((sum, c) => sum + Math.max(0, crHave(c.id) - 1) * crInfo(c.cat).sell, 0);
+    });
+    $(`${pre}-pack-price`).textContent = KF.PACK_PRICE;
+    $(`${pre}-open-pack`).addEventListener('click', () => buyPack(x));
+    $(`${pre}-sell-all`).addEventListener('click', () => sellAll(x, $(`${pre}-sell-all`)));
 
-  function renderCreatures() {
-    if (!CR.length) return;
-    let changed = !crBuilt;
-    for (const t of crTiles.values()) {
-      const was = t.owned;
-      updateCrTile(t);
-      if (was !== t.owned) changed = true;
+    function updateTile(t) {
+      const n = have(t.c.id),
+        owned = n > 0;
+      if (owned !== t.owned) {
+        let el;
+        if (owned) {
+          el = h(
+            'button',
+            { type: 'button', className: `tile ct ${cls(t.c.cat)}`, tabIndex: -1 },
+            crFace(x, t.c, { thumb: true, lazy: true }),
+          );
+          el.dataset.id = t.c.id;
+          if (built) el.classList.add('fresh');
+        } else {
+          el = h(
+            'div',
+            { className: 'tile ct ct-missing' },
+            h('span', { className: 'ct-el', textContent: groupOf(t.c)[0] }),
+            h('span', { className: 'ct-q', textContent: '?' }),
+            h('span', { className: 'ct-no', textContent: no(t.c) }),
+          );
+          el.setAttribute('role', 'img');
+          el.setAttribute('aria-label', tx('missing', { n: String(t.c.n).padStart(3, '0') }));
+        }
+        el.hidden = t.el.hidden;
+        t.el.replaceWith(el);
+        Object.assign(t, { el, owned, n: 0 });
+      }
+      if (owned && n !== t.n) {
+        t.n = n;
+        t.el.querySelector('.dup')?.remove();
+        if (n > 1) t.el.append(h('span', { className: 'dup', textContent: `×${n}` }));
+        t.el.setAttribute('aria-label', T('tile.have', { name: o.name(t.c), cat: info(t.c.cat).label.toLowerCase(), n }));
+      }
     }
-    crBuilt = true;
-    for (const chip of Object.values(elChips)) {
-      const got = chip.list.filter((c) => crTiles.get(c.id).owned).length;
-      chip.n.textContent = `${got}/${chip.list.length}`;
-      chip.fill.style.width = pct(got, chip.list.length);
-    }
-    const total = elChips.all.list.filter((c) => crTiles.get(c.id).owned).length,
-      all = CR.length;
-    $('cr-count').textContent = total;
-    $('cr-of').textContent = T('album.of', { n: all });
-    $('cr-bar').style.width = pct(total, all);
-    $('cr-total').setAttribute('aria-label', T('cr.total', { got: total, all }));
-    packButton($('cr-open-pack'), $('cr-pack-hint'));
-    const d = KF.duplicates('creatures');
-    $('cr-sell-all').hidden = !d;
-    $('cr-sell-all').textContent = T('sell.all', { n: d, coins: crDupValue() });
-    switchCount('creatures', total, all);
-    if (changed) crApply();
-  }
 
-  function crApply() {
-    let shown = 0;
-    for (const t of crTiles.values()) {
-      const ok = (elFilter === 'all' || t.c.el === elFilter) && (crOwn === 'all' || (crOwn === 'mine') === t.owned);
-      t.el.hidden = !ok;
-      if (ok) shown++;
+    function render() {
+      if (!x.on) return;
+      let changed = !built;
+      for (const t of tiles.values()) {
+        const was = t.owned;
+        updateTile(t);
+        if (was !== t.owned) changed = true;
+      }
+      built = true;
+      for (const chip of Object.values(chips)) {
+        const got = chip.list.filter((c) => tiles.get(c.id).owned).length;
+        chip.n.textContent = `${got}/${chip.list.length}`;
+        chip.fill.style.width = pct(got, chip.list.length);
+      }
+      const total = chips.all.list.filter((c) => tiles.get(c.id).owned).length,
+        all = items.length;
+      $(`${pre}-count`).textContent = total;
+      $(`${pre}-of`).textContent = T('album.of', { n: all });
+      $(`${pre}-bar`).style.width = pct(total, all);
+      $(`${pre}-total`).setAttribute('aria-label', tx('total', { got: total, all }));
+      packButton(x.openBtn, $(`${pre}-pack-hint`));
+      const d = KF.duplicates(key);
+      $(`${pre}-sell-all`).hidden = !d;
+      $(`${pre}-sell-all`).textContent = T('sell.all', { n: d, coins: x.dupValue() });
+      switchCount(key, total, all);
+      if (changed) apply();
     }
-    for (const [key, c] of Object.entries(elChips)) c.b.setAttribute('aria-pressed', key === elFilter);
-    for (const b of $('cr-own').querySelectorAll('[data-own]')) b.setAttribute('aria-pressed', b.dataset.own === crOwn);
-    $('cr-empty').hidden = !!shown;
-    $('cr-empty').textContent = T(crOwn === 'mine' ? 'cr.emptyMine' : 'cr.emptyDone');
-    const list = shownOwned($('cr-album'));
-    rove($('cr-album'), list.find((b) => b.tabIndex === 0) || list[0]);
-  }
 
-  // ---- Collection switcher (remembered per browser; #creatures / #football deep links) ----
-  const COL_KEY = 'kf-album-col';
-  const store = () => (KF.TEST_MODE ? sessionStorage : localStorage);
-  let colNow = 'football';
-  function switchCount(key, got, all) {
-    $(`col-n-${key}`).textContent = `${got} / ${all}`;
-    $(`col-bar-${key}`).style.width = pct(got, all);
-    $(`col-btn-${key}`).setAttribute('aria-label', T('col.aria', { name: T(`col.${key}`), got, all }));
+    function apply() {
+      let shown = 0;
+      for (const t of tiles.values()) {
+        const ok = (gFilter === 'all' || t.c[group] === gFilter) && (own === 'all' || (own === 'mine') === t.owned);
+        t.el.hidden = !ok;
+        if (ok) shown++;
+      }
+      for (const [g, c] of Object.entries(chips)) c.b.setAttribute('aria-pressed', g === gFilter);
+      for (const b of $(`${pre}-own`).querySelectorAll('[data-own]')) b.setAttribute('aria-pressed', b.dataset.own === own);
+      $(`${pre}-empty`).hidden = !!shown;
+      $(`${pre}-empty`).textContent = tx(own === 'mine' ? 'emptyMine' : 'emptyDone');
+      const list = shownOwned(root);
+      rove(root, list.find((b) => b.tabIndex === 0) || list[0]);
+    }
+    return x;
   }
-  function setCol(key) {
-    colNow = key === 'creatures' && CR.length ? 'creatures' : 'football';
-    $('col-football').hidden = colNow !== 'football';
-    $('col-creatures').hidden = colNow !== 'creatures';
-    for (const b of $('col-switch').querySelectorAll('[data-col]')) b.setAttribute('aria-pressed', b.dataset.col === colNow);
-    try {
-      store().setItem(COL_KEY, colNow);
-    } catch {}
-  }
-  $('col-switch').hidden = !CR.length;
-  $('col-switch').addEventListener('click', (e) => {
-    const b = e.target.closest('[data-col]');
-    if (b) setCol(b.dataset.col);
-  });
-  chipKeys($('col-switch'), () => [...$('col-switch').querySelectorAll('[data-col]')]);
-  function fromHash() {
-    const key = location.hash.slice(1);
-    if (key !== 'creatures' && key !== 'football' && key !== 'album') return;
-    if (key !== 'album') setCol(key);
-    $('tab-album').click();
-  }
-  try {
-    setCol(store().getItem(COL_KEY) || 'football');
-  } catch {
-    setCol('football');
-  }
-  addEventListener('hashchange', fromHash);
 
   // ---- Collections: how the shared views draw their cards ----
-  /** @typedef {{ key: string, api: 'creatures' | undefined, cats: Record<string, { label: string, sell: number }>, root: any, openBtn: HTMLElement,
+  /** @typedef {{ key: string, api: 'creatures' | 'starwars' | undefined, two?: boolean, on: boolean,
+   *   cats: Record<string, { label: string, sell: number }>, root: any, openBtn: HTMLElement,
    *   byId: Map<string, any>, have: (id: string) => number, cls: (cat: string) => string, label: (cat: string) => string, sell: (cat: string) => number,
    *   name: (c: any) => string, face: (c: any, o?: { full?: boolean }) => HTMLElement, back: () => HTMLElement, preload: (c: any) => void,
-   *   tease: Record<string, string>, pos: string, dupValue: () => number, sellText: string }} Col */
+   *   tease: Record<string, string>, pos: string, dupValue: () => number, sellText: string, render: () => void,
+   *   img?: (id: string, o?: { back?: boolean, thumb?: boolean }) => string, no?: (c: any) => string, groupOf?: (c: any) => string[],
+   *   groupText?: (c: any) => string, tx?: (k: string, vars?: Record<string, any>) => string }} Col */
   /** @type {Record<string, Col>} */
   const COLS = {
     football: {
       key: 'football',
       api: undefined,
+      on: true,
       cats: CATS,
       root: $('album'),
       openBtn: $('open-pack'),
@@ -1525,30 +1615,77 @@ function askDialog({ icon, title, text, primary, secondary }) {
       pos: 'card.pos',
       dupValue,
       sellText: 'sell.text',
+      render: renderAlbum,
     },
-    creatures: {
+    creatures: makeTwoSided({
       key: 'creatures',
-      api: 'creatures',
-      cats: CR_CATS,
-      root: $('cr-album'),
-      openBtn: $('cr-open-pack'),
-      byId: CR_BY_ID,
-      have: crHave,
-      cls: crClass,
-      label: (cat) => crInfo(cat).label,
-      sell: (cat) => crInfo(cat).sell,
-      name: crName,
-      face: (c, o) => crFace(c, { thumb: !o?.full }),
+      pre: 'cr',
+      items: KF.CREATURES || [],
+      cats: KF.CREATURE_CATS || /** @type {typeof KF.CREATURE_CATS} */ ({}),
+      name: (c) => KF.creatureName(c),
+      img: (id, o) => KF.creatureImg(id, o),
+      group: 'el',
+      groups: ELEMENTS,
+      groupT: 'el',
       back: creatureBack,
-      preload: (c) => {
-        new Image().src = KF.creatureImg(c.id);
-      },
       tease: { rare: T('tease.crRare'), legend: T('tease.legend') },
-      pos: 'cr.pos',
-      dupValue: crDupValue,
-      sellText: 'cr.sellText',
-    },
+    }),
+    starwars: makeTwoSided({
+      key: 'starwars',
+      pre: 'sw',
+      items: KF.STARWARS || [],
+      cats: KF.STARWARS_CATS || KF.CREATURE_CATS || /** @type {typeof KF.CREATURE_CATS} */ ({}),
+      name: (c) => KF.starwarsName(c),
+      img: (id, o) => KF.starwarsImg(id, o),
+      group: 'fac',
+      groups: FACTIONS,
+      groupT: 'fac',
+      back: starwarsBack,
+      tease: { rare: T('tease.swRare'), legend: T('tease.swLegend') },
+    }),
   };
+  const COL_ORDER = ['football', 'creatures', 'starwars'];
+
+  // ---- Collection switcher (remembered per browser; #football / #creatures / #starwars deep links) ----
+  const COL_KEY = 'kf-album-col';
+  const store = () => (KF.TEST_MODE ? sessionStorage : localStorage);
+  let colNow = 'football';
+  function switchCount(key, got, all) {
+    $(`col-n-${key}`).textContent = `${got} / ${all}`;
+    $(`col-bar-${key}`).style.width = pct(got, all);
+    $(`col-btn-${key}`).setAttribute('aria-label', T('col.aria', { name: T(`col.${key}`), got, all }));
+  }
+  function setCol(key) {
+    colNow = COLS[key]?.on ? key : 'football';
+    for (const k of COL_ORDER) $(`col-${k}`).hidden = colNow !== k;
+    for (const b of $('col-switch').querySelectorAll('[data-col]')) b.setAttribute('aria-pressed', b.dataset.col === colNow);
+    try {
+      store().setItem(COL_KEY, colNow);
+    } catch {}
+  }
+  {
+    const shown = COL_ORDER.filter((k) => COLS[k].on);
+    for (const k of COL_ORDER) $(`col-btn-${k}`).hidden = !COLS[k].on;
+    $('col-switch').hidden = shown.length < 2;
+    $('col-switch').dataset.n = String(shown.length);
+  }
+  $('col-switch').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-col]');
+    if (b) setCol(b.dataset.col);
+  });
+  chipKeys($('col-switch'), () => [...$('col-switch').querySelectorAll('[data-col]')].filter((b) => !b.hidden));
+  function fromHash() {
+    const key = location.hash.slice(1);
+    if (!COL_ORDER.includes(key) && key !== 'album') return;
+    if (key !== 'album') setCol(key);
+    $('tab-album').click();
+  }
+  try {
+    setCol(store().getItem(COL_KEY) || 'football');
+  } catch {
+    setCol('football');
+  }
+  addEventListener('hashchange', fromHash);
 
   // Keyboard: Tab enters a grid once, arrows move between your cards, Enter opens one.
   for (const c of Object.values(COLS)) {
@@ -1613,9 +1750,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     btn.focus();
   }
   $('sell-all').addEventListener('click', () => sellAll(COLS.football, $('sell-all')));
-  $('cr-sell-all').addEventListener('click', () => sellAll(COLS.creatures, $('cr-sell-all')));
 
-  // ---- Big card view (creatures: two-sided, flip + magnifier for the back) ----
+  // ---- Big card view (two-sided collections: flip + magnifier for the back) ----
   const dd = $('card-dialog');
   let viewId = null,
     viewCol = COLS.football,
@@ -1625,9 +1761,9 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const viewIds = () => viewList || shownOwned(viewCol.root).map((b) => b.dataset.id);
   const zoomOpen = () => !$('zoom-view').hidden;
 
-  function crFlipCard(c) {
-    const front = h('span', { className: 'cr-side cr-front' }, crFace(c));
-    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(c, { back: true })); // loads now: the flip is instant
+  function crFlipCard(x, c) {
+    const front = h('span', { className: 'cr-side cr-front' }, crFace(x, c));
+    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(x, c, { back: true })); // loads now: the flip is instant
     return h('button', { type: 'button', className: 'cr-flip' }, h('span', { className: 'cr-flip-inner' }, front, back));
   }
   function setSide(s) {
@@ -1639,7 +1775,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     b.querySelector('.cr-front').classList.toggle('is-shown', s === 'front');
     b.querySelector('.cr-back-side').classList.toggle('is-shown', s === 'back');
     $('detail-card').dataset.side = s;
-    b.setAttribute('aria-label', T(s === 'back' ? 'cr.cardBack' : 'cr.cardFront', { name: crName(c) }));
+    b.setAttribute('aria-label', viewCol.tx(s === 'back' ? 'cardBack' : 'cardFront', { name: viewCol.name(c) }));
     $('detail-flip').setAttribute('aria-pressed', String(s === 'back'));
   }
   const flipDetail = () => setSide(side === 'back' ? 'front' : 'back');
@@ -1648,7 +1784,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const c = viewCol,
       card = c.byId.get(viewId);
     if (!card) return;
-    const cr = c.key === 'creatures',
+    const cr = !!c.two,
       n = c.have(card.id),
       list = viewIds(),
       at = list.indexOf(card.id);
@@ -1656,13 +1792,14 @@ function askDialog({ icon, title, text, primary, secondary }) {
       dd.className = `stage detail-stage ${c.cls(card.cat)}`;
       dd.dataset.glow = card.cat;
       dd.dataset.col = c.key;
-      const f = cr ? crFlipCard(card) : face(card, { full: true });
+      dd.toggleAttribute('data-two', cr);
+      const f = cr ? crFlipCard(c, card) : face(card, { full: true });
       if (dir) f.classList.add(dir > 0 ? 'from-right' : 'from-left');
       $('detail-card').replaceChildren(f);
       if (cr) {
         $('detail-card').removeAttribute('aria-label');
         setSide('front');
-        $('detail-el').textContent = `${elText(card)} · ${crNo(card)}`;
+        $('detail-el').textContent = `${c.groupText(card)} · ${c.no(card)}`;
       } else {
         $('detail-card').setAttribute('aria-label', card.name);
         delete $('detail-card').dataset.side;
@@ -1708,10 +1845,10 @@ function askDialog({ icon, title, text, primary, secondary }) {
   }
   function openZoom() {
     const c = viewCol.byId.get(viewId);
-    if (viewCol.key !== 'creatures' || !c) return;
+    if (!viewCol.two || !c) return;
     setSide('back');
-    $('zoom-pic').src = KF.creatureImg(c.id, { back: true });
-    $('zoom-pic').alt = T('cr.backAlt', { name: crName(c) });
+    $('zoom-pic').src = viewCol.img(c.id, { back: true });
+    $('zoom-pic').alt = viewCol.tx('backAlt', { name: viewCol.name(c) });
     $('zoom-view').hidden = false;
     $('zoom-view').scrollTo(0, 0);
     $('zoom-view').focus();
@@ -1741,7 +1878,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       step(e.key === 'ArrowRight' ? 1 : -1);
       return;
     }
-    if (viewCol.key !== 'creatures' || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!viewCol.two || e.ctrlKey || e.metaKey || e.altKey) return;
     // F flips anywhere; Space flips unless a button has focus (the card itself is a button: Space clicks it)
     if (e.key === 'f' || e.key === 'F' || (e.key === ' ' && !e.target.closest?.('button'))) {
       e.preventDefault();
@@ -1781,13 +1918,13 @@ function askDialog({ icon, title, text, primary, secondary }) {
     lastCol = COLS.football;
   const live = (p) => P === p && p.phase !== 'summary' && pd.open;
 
-  // Creature pack: once revealed, the card turns front <-> back (tap / F / Space), «Далі» (Enter / →) goes on.
-  function crPackFlip(card) {
-    const front = h('span', { className: 'cr-side cr-front is-shown' }, crFace(card));
-    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(card, { back: true })); // loads now: the flip is instant
+  // Two-sided pack: once revealed, the card turns front <-> back (tap / F / Space), «Далі» (Enter / →) goes on.
+  function crPackFlip(x, card) {
+    const front = h('span', { className: 'cr-side cr-front is-shown' }, crFace(x, card));
+    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(x, card, { back: true })); // loads now: the flip is instant
     return h('span', { className: 'cr-flip pk-flip' }, h('span', { className: 'cr-flip-inner' }, front, back));
   }
-  const turnable = (p = P) => !!p && p.col.key === 'creatures' && p.phase === 'front';
+  const turnable = (p = P) => !!p && !!p.col.two && p.phase === 'front';
   function setPackSide(s) {
     const p = P,
       f = $('pack-hit').querySelector('.pk-flip');
@@ -1799,7 +1936,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('pack-hit').dataset.side = s;
     $('pack-flip').setAttribute('aria-pressed', String(s === 'back'));
     $('pack-zoom-btn').hidden = s !== 'back';
-    hit(T(s === 'back' ? 'cr.cardBack' : 'cr.cardFront', { name: p.col.name(p.got[p.i]) }));
+    hit(p.col.tx(s === 'back' ? 'cardBack' : 'cardFront', { name: p.col.name(p.got[p.i]) }));
   }
   function packTurn() {
     if (!turnable() || P.busy) return;
@@ -1819,8 +1956,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (!turnable()) return;
     const card = P.got[P.i];
     setPackSide('back');
-    $('pack-zoom-pic').src = KF.creatureImg(card.id, { back: true });
-    $('pack-zoom-pic').alt = T('cr.backAlt', { name: crName(card) });
+    $('pack-zoom-pic').src = P.col.img(card.id, { back: true });
+    $('pack-zoom-pic').alt = P.col.tx('backAlt', { name: P.col.name(card) });
     $('pack-zoom').hidden = false;
     $('pack-zoom').scrollTo(0, 0);
     $('pack-zoom').focus();
@@ -1851,7 +1988,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     got.forEach(c.preload);
     P = { col: c, got, counts, i: -1, phase: 'pack', busy: false };
     pd.dataset.col = c.key;
-    $('pack-actions').hidden = c.key !== 'creatures';
+    pd.toggleAttribute('data-two', !!c.two);
+    $('pack-actions').hidden = !c.two;
     packLeave();
     setGlow(null);
     $('pack-summary').hidden = true;
@@ -1897,12 +2035,12 @@ function askDialog({ icon, title, text, primary, secondary }) {
     p.busy = true;
     const el = h(
       'div',
-      { className: `flip ${c.cls(card.cat)}${special(card) ? ' special' : ''}${c.key === 'creatures' ? ' cr' : ''}` },
+      { className: `flip ${c.cls(card.cat)}${special(card) ? ' special' : ''}${c.two ? ' cr' : ''}` },
       h(
         'div',
         { className: 'flip-inner' },
         h('div', { className: 'face face-back' }, c.back()),
-        h('div', { className: 'face face-front' }, c.key === 'creatures' ? crPackFlip(card) : c.face(card, { full: true })),
+        h('div', { className: 'face face-front' }, c.two ? crPackFlip(c, card) : c.face(card, { full: true })),
       ),
     );
     packLeave();
@@ -1978,7 +2116,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       card = p.got[p.i];
     $('pack-tease').textContent = '';
     const tags = h('div', { className: 'tags' }, h('span', { className: `cat-tag ${c.cls(card.cat)}`, textContent: c.label(card.cat) }));
-    if (c.key === 'creatures') tags.append(h('span', { className: 'el-tag', textContent: elText(card) }));
+    if (c.two) tags.append(h('span', { className: 'el-tag', textContent: c.groupText(card) }));
     tags.append(statusTag(c, card, p.counts[p.i]));
     $('pack-info').replaceChildren(h('h2', { textContent: c.name(card) }), tags);
     $('pack-info').classList.add('show');
@@ -2002,8 +2140,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('pack-skip').hidden = true;
     $('pack-summary').hidden = false;
     $('pack-step').textContent = T('pack.mine');
-    // creatures: each card opens the big two-sided view (prev / next stay inside this pack)
-    const look = c.key === 'creatures',
+    // two-sided: each card opens the big two-sided view (prev / next stay inside this pack)
+    const look = !!c.two,
       ids = [...new Set(p.got.map((x) => x.id))];
     $('sum-cards').replaceChildren(
       ...p.got.map((x, i) => {
@@ -2042,9 +2180,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('again-hint').textContent = T('pack.againNeed', { n: need });
   }
 
-  $('pack-price').textContent = $('cr-pack-price').textContent = KF.PACK_PRICE;
+  $('pack-price').textContent = KF.PACK_PRICE;
   $('open-pack').addEventListener('click', () => buyPack(COLS.football));
-  $('cr-open-pack').addEventListener('click', () => buyPack(COLS.creatures));
   $('pack-again').addEventListener('click', () => buyPack(lastCol));
   $('pack-hit').addEventListener('click', advance);
   $('pack-skip').addEventListener('click', summary);
@@ -2054,7 +2191,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   $('pack-zoom-btn').addEventListener('click', openPackZoom);
   $('pack-zoom-close').addEventListener('click', closePackZoom);
   $('pack-zoom-img').addEventListener('click', closePackZoom);
-  // Creature card shown: F / Space turn it, Enter / → go on. A focused control button keeps its own Enter / Space.
+  // Two-sided card shown: F / Space turn it, Enter / → go on. A focused control button keeps its own Enter / Space.
   pd.addEventListener('keydown', (e) => {
     if (!turnable() || packZoomOpen() || e.ctrlKey || e.metaKey || e.altKey) return;
     const other = !!e.target.closest?.('button') && e.target !== $('pack-hit');
@@ -2093,8 +2230,11 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const TR = KF.trade;
   const tradeOn = !!TR;
   const GENERAL = 1;
-  const apiOf = (c) => (c.key === 'creatures' ? 'creatures' : 'cards');
-  const colOf = (api) => (api === 'creatures' ? COLS.creatures : COLS.football);
+  // Trade API collection <-> album: football is 'cards', the two-sided ones keep their key. Unknown = a neutral stub («?»).
+  const apiOf = (c) => c.api || 'cards';
+  /** @type {Col} */
+  const NO_COL = { ...COLS.football, key: '', on: false, cats: {}, byId: new Map(), cls: () => '', label: () => '', name: () => '?' };
+  const colOf = (api) => (api === 'cards' ? COLS.football : Object.hasOwn(COLS, api) && COLS[api].two ? COLS[api] : NO_COL);
   const me = () => KF.auth?.user || null;
   /** @type {KFTradeView | null} */
   let tv = null;
@@ -2126,11 +2266,11 @@ function askDialog({ icon, title, text, primary, secondary }) {
   function art(api, id) {
     const c = colOf(api),
       card = c.byId.get(id),
-      cr = c.key === 'creatures';
+      cr = !!c.two;
     const el = h(
       'span',
       { className: `t-art${cr ? ' t-art-cr' : ''}` },
-      card ? (cr ? crFace(card, { thumb: true }) : face(card)) : h('span', { className: 't-art-q', textContent: '?' }),
+      card ? (cr ? crFace(c, card, { thumb: true }) : face(card)) : h('span', { className: 't-art-q', textContent: '?' }),
     );
     el.setAttribute('aria-hidden', 'true');
     return el;
@@ -2218,7 +2358,11 @@ function askDialog({ icon, title, text, primary, secondary }) {
       markSeen();
       if (S.state === 'ineligible' && v.eligible) S.state = '';
       paint();
-    } else badge();
+    } else {
+      badge();
+      // something happened while the exchanger is closed (a lazy pass: closing ended, a fallback card): show its notice
+      setTimeout(showNotes, 300);
+    }
     if (dd.open && deal.open) drawDeal();
   }
 
@@ -2429,7 +2573,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const from = /** @type {HTMLElement} */ (document.activeElement);
     if (dd.open) dd.close();
     trReturn = from && !dd.contains(from) && from !== document.body ? from : null;
-    S.col = col === 'creatures' && CR.length ? 'creatures' : 'football';
+    S.col = COLS[col]?.on ? col : 'football';
     S.tab = tab;
     S.msg = null;
     S.room = S.players = null;
@@ -2496,8 +2640,9 @@ function askDialog({ icon, title, text, primary, secondary }) {
       t.setAttribute('aria-selected', String(on));
       t.tabIndex = on ? 0 : -1;
     }
-    $('tr-cols').hidden = !CR.length || blocked || v === 'picker' || (home && S.tab === 'friends');
+    $('tr-cols').hidden = COL_ORDER.filter((k) => COLS[k].on).length < 2 || blocked || v === 'picker' || (home && S.tab === 'friends');
     for (const b of /** @type {NodeListOf<HTMLElement>} */ ($('tr-cols').querySelectorAll('[data-col]'))) {
+      b.hidden = !COLS[b.dataset.col]?.on;
       b.setAttribute('aria-pressed', String(b.dataset.col === S.col));
       const n = colCount(COLS[b.dataset.col]);
       const el = /** @type {HTMLElement} */ (b.querySelector('.tr-n'));
@@ -2609,7 +2754,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     );
     const grid = h(
       'div',
-      { className: `tr-got${api === 'creatures' ? ' cr' : ''}` },
+      { className: `tr-got${colOf(api).two ? ' cr' : ''}` },
       ...got.map((e) => {
         const el = h(
           'div',
@@ -2772,7 +2917,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const x = r.exchanger;
     const name = x.friend?.name || '';
     const api = apiOf(COLS[S.col]);
-    const cr = api === 'creatures';
+    const cr = !!COLS[S.col].two;
     const toks = r.entries
       .filter((e) => e.exchangerId === x.id && e.tokenStatus === 'waiting' && e.collection === api)
       .sort((a, b) => a.depositedAt - b.depositedAt);
@@ -2849,7 +2994,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   }
   function offerTile(o, tok) {
     const name = cardName(o.collection, o.cardId);
-    const cr = o.collection === 'creatures' ? ' cr' : '';
+    const cr = colOf(o.collection).two ? ' cr' : '';
     if (!o.owned && tok) {
       const b = h(
         'button',
@@ -2886,7 +3031,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   }
   function dupsView() {
     const c = COLS[S.col];
-    const cr = c.key === 'creatures';
+    const cr = !!c.two;
     const list = [...c.byId.values()].filter((card) => c.have(card.id) > 1);
     const where = S.dupsTo === GENERAL ? T('deal.general') : T('tr.pair', { name: S.room?.exchanger.friend?.name || friendName(S.dupsTo) });
     if (!list.length) return [empty(T('tr.noDups'))];
@@ -3365,14 +3510,12 @@ function askDialog({ icon, title, text, primary, secondary }) {
   }
 
   KF.on('change', () => {
-    renderAlbum();
-    renderCreatures();
+    for (const k of COL_ORDER) COLS[k].render();
     if (P?.phase === 'summary') drawAgain();
     if (dd.open) drawDetail();
     if (td.open && S.view === 'dups') paint();
   });
-  renderAlbum();
-  renderCreatures();
+  for (const k of COL_ORDER) COLS[k].render();
   fromHash();
   if (KF.TEST_MODE)
     window.__album = {

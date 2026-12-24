@@ -8,6 +8,13 @@ import { fileURLToPath } from 'node:url';
 // KF_SYNC_SRC = a scratch copy of kf.js (proving a test red without touching the real file).
 const code = fs.readFileSync(process.env.KF_SYNC_SRC || fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
 
+// Star Wars (.pi/plan-starwars.md): the manifest is loaded on the catalog only, so a game page never offers the collection,
+// yet its counts must sync like the other inventories. `codeSwBeta` = a test-side copy with the collection back in 'beta'.
+const swCode = fs.readFileSync(fileURLToPath(new URL('../../shared/starwars.js', import.meta.url)), 'utf8');
+const SW_STATUS = /const STARWARS_STATUS = [^\n]*;/;
+assert.ok(SW_STATUS.test(code), 'STARWARS_STATUS line in shared/kf.js changed: update this test');
+const codeSwBeta = code.replace(SW_STATUS, "const STARWARS_STATUS = 'beta';");
+
 const makeStorage = () => {
   const m = new Map();
   return {
@@ -152,6 +159,8 @@ const loadDevice = (
     cards = FAKE_CARDS,
     jar = null, // shared cookie holder { token } (tabs of one browser); default: the device itself
     navigator = undefined, // { locks } for tabs; absent = no Web Locks (as in the older tests)
+    src = code, // kf.js source (e.g. a copy with the Star Wars collection 'ready')
+    starwars = false, // load the real shared/starwars.js manifest (the catalog page)
   } = {},
 ) => {
   const dev = { token, listeners: {}, docListeners: {}, timers: [], now: 0, nextId: 1, fetches: 0, localStorage, sessionStorage };
@@ -195,7 +204,8 @@ const loadDevice = (
   if (cards) sandbox.KF_CARDS = cards;
   sandbox.addEventListener = (t, fn) => (dev.listeners[t] ||= []).push(fn);
   vm.createContext(sandbox);
-  vm.runInContext(code, sandbox);
+  if (starwars) vm.runInContext(swCode, sandbox);
+  vm.runInContext(src, sandbox);
   dev.KF = sandbox.KF;
   dev.fire = (t, e = {}) => (dev.listeners[t] || []).forEach((fn) => fn(e));
   dev.tick = async (ms) => {
@@ -1347,4 +1357,149 @@ test('round purse: a held round budgets against the ledger merged from another d
   assert.equal(A.KF.finishGame('g', { score: 3, max: 4 }).credited, 1);
   await A.tick(2000);
   assert.equal(coinsOn(srv), 41);
+});
+
+// ---- Star Wars: the third inventory syncs like cards/creatures, whatever the availability (.pi/plan-starwars.md A3/A4) ----
+
+test('merge3: Star Wars counts merge like cards, an owned card is never lost, old states get {} (collection unavailable here)', () => {
+  const { KF } = loadDevice(makeServer()); // a page without the manifest: the collection is off
+  const m = KF._merge3;
+  const st = (starwars) => freshState({ starwars });
+  assert.equal(m(st({ x: 2 }), st({ x: 1 }), st({ x: 1 })).starwars.x, 1, 'two devices sold the same duplicate');
+  assert.equal(m(st({ x: 2 }), st({ x: 1 }), st({ x: 2 })).starwars.x, 1, 'sold on one side');
+  assert.equal(m(st({ x: 1 }), st({ x: 2 }), st({ x: 3 })).starwars.x, 4, 'copies found on both sides add up');
+  assert.deepEqual(plain(m(st({}), st({ a: 1 }), st({ b: 2 })).starwars), { a: 1, b: 2 });
+  for (const [b, l, s] of [
+    [{ x: 1 }, { x: 1 }, {}],
+    [{ x: 1 }, {}, { x: 1 }],
+    [{ x: 1 }, { x: 0 }, { x: 1 }],
+    [{ x: 1 }, { x: 1 }, { x: 0 }],
+    [{ x: 3 }, { x: 0 }, { x: 0 }],
+  ])
+    assert.equal(m(st(b), st(l), st(s)).starwars.x, 1, `min one: ${JSON.stringify([b, l, s])}`);
+  const old = m(freshState({ cards: { p: 1 } }), freshState({ cards: { p: 1 } }), freshState({ cards: { p: 1 } }));
+  assert.deepEqual(plain(old.starwars), {});
+  // the other inventories keep their own rules next to it
+  const all3 = m(
+    freshState({ cards: { c: 2 }, creatures: { k: 2 }, starwars: { s: 2 } }),
+    freshState({ cards: { c: 1 }, creatures: { k: 1 }, starwars: { s: 2 } }),
+    freshState({ cards: { c: 2 }, creatures: { k: 2 }, starwars: { s: 1 } }),
+  );
+  assert.deepEqual([all3.cards.c, all3.creatures.k, all3.starwars.s], [1, 1, 1]);
+});
+
+for (const [what, opts] of [
+  ['no manifest', {}],
+  ['beta', { src: codeSwBeta, starwars: true }],
+])
+  test(`a device without the collection (${what}) pulls, writes and pushes without erasing Star Wars counts`, async () => {
+    const srv = makeServer();
+    srv.progress.set(1, { rev: 1, state: freshState({ coins: 4, starwars: { s001: 2, s150: 1 } }) });
+    const d = loadDevice(srv, opts);
+    await d.KF.auth.login(1, '1234');
+    assert.equal(d.KF.STARWARS.length, 0, 'unavailable on this device');
+    assert.deepEqual(plain(d.KF.get().starwars), { s001: 2, s150: 1 });
+    d.KF.addCoins(1);
+    d.KF.giveCard('pedri');
+    await d.tick(2000);
+    assert.equal(srv.progress.get(1).rev, 2);
+    assert.deepEqual(srv.progress.get(1).state.starwars, { s001: 2, s150: 1 });
+    assert.equal(coinsOn(srv), 5);
+    // a reload reads the account slot: still there
+    const d2 = loadDevice(srv, { ...opts, localStorage: d.localStorage, token: d.token });
+    assert.deepEqual(plain(d2.KF.get().starwars), { s001: 2, s150: 1 });
+    d2.KF.addCoins(1);
+    await d2.tick(5000);
+    assert.deepEqual(srv.progress.get(1).state.starwars, { s001: 2, s150: 1 });
+  });
+
+test('a stale device without the collection vs a server-side Star Wars trade: 409 merge keeps the server count', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ starwars: { s010: 2 } }) });
+  const A = loadDevice(srv);
+  await A.KF.auth.login(1, '1234');
+  srv.trade(1, (s) => {
+    s.starwars.s010 = 1; // deposited into an exchanger
+    s.starwars.s011 = 1; // received from an exchanger
+  });
+  A.KF.addCoins(2); // stale: base s010 = 2
+  await A.tick(2000);
+  assert.deepEqual(srv.progress.get(1).state.starwars, { s010: 1, s011: 1 }, '1 + (2 − 2); the received one kept');
+  assert.equal(coinsOn(srv), 2);
+  assert.deepEqual(plain(A.KF.get().starwars), { s010: 1, s011: 1 });
+});
+
+test('lost PUT response, then a Star Wars trade on the server: the retry keeps the trade, coins counted once', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ starwars: { s020: 2 } }) });
+  const d = loadDevice(srv);
+  await d.KF.auth.login(1, '1234');
+  srv.fault({ match: isPut, apply: true, outcome: 'lose' });
+  d.KF.addCoins(3);
+  await d.tick(2000);
+  assert.equal(srv.applied, 1);
+  srv.trade(1, (s) => {
+    s.starwars.s020 = 1;
+  });
+  await d.tick(10000);
+  await d.tick(5000);
+  assert.equal(coinsOn(srv), 3);
+  assert.deepEqual(srv.progress.get(1).state.starwars, { s020: 1 });
+  assert.deepEqual(plain(d.KF.get().starwars), { s020: 1 });
+  assert.equal(d.KF.auth.status, 'synced');
+});
+
+test('two devices sell the same Star Wars duplicate: the card is kept, both sales paid', async () => {
+  const srv = makeServer();
+  const A = loadDevice(srv, { starwars: true });
+  const B = loadDevice(srv, { starwars: true });
+  assert.equal(A.KF.STARWARS.length, 200);
+  await A.KF.auth.login(1, '1234');
+  A.KF.get().starwars.s001 = 2; // a legend, sells for 15
+  A.KF.addCoins(0);
+  await A.tick(2000);
+  assert.equal(srv.progress.get(1).state.starwars.s001, 2);
+  await B.KF.auth.login(1, '1234');
+  assert.equal(B.KF.get().starwars.s001, 2);
+  assert.equal(A.KF.sellDuplicate('s001', 'starwars'), 15);
+  assert.equal(B.KF.sellDuplicate('s001', 'starwars'), 15);
+  await A.tick(2000);
+  await B.tick(2000); // 409 → merge
+  assert.equal(srv.progress.get(1).state.starwars.s001, 1);
+  assert.equal(coinsOn(srv), 30);
+  A.fire('focus');
+  await A.tick(5000);
+  assert.equal(A.KF.get().starwars.s001, 1);
+  assert.equal(B.KF.get().starwars.s001, 1);
+});
+
+test('two devices open Star Wars packs concurrently: every card of both packs reaches the server', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ coins: 40 }) });
+  const A = loadDevice(srv, { starwars: true });
+  const B = loadDevice(srv, { starwars: true });
+  await A.KF.auth.login(1, '1234');
+  await B.KF.auth.login(1, '1234');
+  const got = [...A.KF.openPack('starwars'), ...B.KF.openPack('starwars')];
+  const want = {};
+  for (const c of got) want[c.id] = (want[c.id] || 0) + 1;
+  await A.tick(2000);
+  await B.tick(2000);
+  assert.deepEqual(srv.progress.get(1).state.starwars, want);
+  assert.equal(coinsOn(srv), 20);
+  assert.equal(srv.progress.get(1).state.stats.packs, 2);
+});
+
+test('guest adoption keeps the guest Star Wars cards next to the account ones', async () => {
+  const srv = makeServer();
+  srv.progress.set(1, { rev: 1, state: freshState({ starwars: { s002: 1 } }) });
+  const ls = makeStorage();
+  ls.setItem('kf-progress-v1', JSON.stringify(freshState({ coins: 1, starwars: { s001: 2, s002: 1 } })));
+  const d = loadDevice(srv, { localStorage: ls });
+  const r = await d.KF.auth.login(1, '1234');
+  assert.equal(r.hasGuestProgress, true);
+  assert.equal(d.KF.auth.adoptGuest(), true);
+  assert.deepEqual(plain(d.KF.get().starwars), { s001: 2, s002: 2 });
+  await d.tick(2000);
+  assert.deepEqual(srv.progress.get(1).state.starwars, { s001: 2, s002: 2 });
 });

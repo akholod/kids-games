@@ -18,7 +18,8 @@ the Worker code handles `/api/*` and `/shared/site.js` (answers `window.KF_SITE 
 - `migrations/0002_signup.sql` — `users.signup_key` (self-registration abuse guard) + index.
 - `migrations/0003_disabled.sql` — `users.disabled` (deactivated account).
 - `migrations/0004_trade.sql` — card exchanger (`users.trade_eligible` + backfill, `trade_*` tables) and `progress.write_ack`.
-- `worker/trade.js` — the exchanger (`/api/trade*`); imports `shared/cards.js` / `shared/creatures.js` (they assign `globalThis.KF_CARDS` / `KF_CREATURES`) for card ids and rarities.
+- `migrations/0005_starwars.sql` — widens `trade_entries.collection` CHECK to `cards | creatures | starwars` (table rebuild; never edit 0004).
+- `worker/trade.js` — the exchanger (`/api/trade*`); imports `shared/cards.js` / `shared/creatures.js` / `shared/starwars.js` (they assign `globalThis.KF_CARDS` / `KF_CREATURES` / `KF_STARWARS`) for card ids and rarities; the collection → manifest map is an explicit 3-key allowlist.
 - `scripts/user-status.mjs` — `list`, `disable <name>`, `enable <name>` [`--local`]: a disabled user is hidden from
   `GET /api/users`, gets `404 no_user` on login, and its sessions get `401` (the script also deletes them); progress stays, the name stays taken.
 - `scripts/add-user.mjs` — add a user by hand: `node scripts/add-user.mjs <name> <pin> [avatar] [--local]`.
@@ -143,13 +144,13 @@ login/register do not reset the sandbox coins). `'test_mode'` is no longer retur
 
 ## Card exchanger (`/api/trade*`, `worker/trade.js`)
 
-Plan: `.pi/plan-trade.md`. Collections `cards` (football; rarities `common | futsal | rare | legend`) and `creatures` (`common | rare | legend`);
+Plan: `.pi/plan-trade.md`. Collections `cards` (football; rarities `common | futsal | rare | legend`) `creatures` (`common | rare | legend`) and `starwars` (`common | rare | legend`; 200 cards, `s001`…);
 exchange only within the same collection AND rarity (`rarity` = the manifest's `cat`). No coins anywhere. A **token** is made by putting ONE duplicate
 (owned count ≥ 2) into an exchanger; it is redeemed for one card of that collection/rarity the player does not own.
 All routes need the session cookie (`401 { error: 'auth' }`, disabled users too). `POST` needs `Content-Type: application/json` (415 otherwise). Times are ms since epoch.
 The general exchanger has id **1** (`generalId`); friend exchangers have ids ≥ 2. Both sites (uk/es) share everything.
 
-**Inventory is server-side here.** Every inventory change edits `progress.state.cards` / `.creatures` counts on the server and bumps `progress.rev`
+**Inventory is server-side here.** Every inventory change edits `progress.state.cards` / `.creatures` / `.starwars` counts on the server and bumps `progress.rev`
 in ONE guarded `DB.batch()` (a `trade_guard` INSERT whose CHECK fails when the expected rev/status is not current rolls the whole batch back;
 bounded retry on contention, then `409 conflict`). Other devices pick the change up through the normal 409 → merge3 path.
 Awards that happen while the player is away (general matches, 72 h fallback, refunds, closing returns) also bump `progress.rev`:
@@ -219,7 +220,7 @@ Errors: `bad_request` (self), `not_found` (unknown/disabled friend), `not_eligib
 `POST /api/trade/:id/respond` `{ operationId, accept: boolean }` (invitee only; other → `not_found`) → outcome `{ kind: 'respond', exchangerId, status: 'active' | 'declined' }`.
 `closed` if no longer pending / expired. Accept needs `exchangers` limit room (`limit`). Notifies the inviter (`invite_accepted` / `invite_declined`).
 
-`POST /api/trade/:id/deposit` `{ operationId, baseRev, collection: 'cards'|'creatures', cardId }` — `:id` = 1 (general) or an `active` friend exchanger of mine.
+`POST /api/trade/:id/deposit` `{ operationId, baseRev, collection: 'cards'|'creatures'|'starwars', cardId }` — `:id` = 1 (general) or an `active` friend exchanger of mine.
 Checks: card in the manifest (`bad_request`), `baseRev` = current `progress.rev` (`conflict`), count ≥ 2 (`no_duplicate`), limits, `no_missing`. Effect: count −1, new entry with a waiting token.
 Outcome `{ kind: 'deposit', exchangerId, collection, cardId, rarity, entryId }`; response has `progress`. In the general exchanger a settlement pass runs right after, so the response `entry`/`progress`
 may already show the received card (`entry.tokenStatus === 'redeemed'`).
@@ -268,7 +269,8 @@ ExchangerView{ id, kind: 'friend'|'general', status: 'pending'|'active'|'closing
 | `offer_taken` | offer owner (friend exchanger) | `{ exchangerId, entryId /* the offer */, collection, cardId, rarity, by: PU }` |
 | `refund` | token owner | `{ entryId, collection, cardId, rarity, reason: 'complete', offer: 'removed'\|'system' }` |
 
-### Tables (`0004_trade.sql`)
+### Tables (`0004_trade.sql`, `0005_starwars.sql`)
 `trade_exchangers` (general row id 1 seeded; partial unique index = one open exchanger per unordered pair `user_a < user_b`), `trade_entries` (offer + token; `received_offer` UNIQUE),
 `trade_ops` (PK `(user_id, operation_id)`), `trade_notifications` (UNIQUE `(user_id, kind, ref)`), `trade_rate`, `trade_guard` (always empty; CHECK `guard_ok` is the batch assertion).
+`0005_starwars.sql` rebuilds `trade_entries` only (new table with the wider CHECK, copy with an explicit column list, drop, rename, same 3 indexes; `PRAGMA defer_foreign_keys = ON`, no `foreign_keys = OFF`); the `received_offer` self-reference follows the rename, `trade_ops.entry_id` has no FK. Rows/ids are preserved.
 Apply with `wrangler d1 migrations apply keeper-fun-games` (`deploy.sh` does) before deploying the Worker.

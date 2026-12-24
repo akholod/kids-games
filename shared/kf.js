@@ -149,6 +149,14 @@
       'creatures-full.desc': 'Збери всіх істот',
       'creature-legend.title': 'Легендарна істота',
       'creature-legend.desc': 'Знайди легендарну істоту',
+      'starwars-10.title': 'Юний падаван',
+      'starwars-10.desc': 'Збери 10 різних карток Зоряних війн',
+      'starwars-50.title': 'Лицар-джедай',
+      'starwars-50.desc': 'Збери 50 різних карток Зоряних війн',
+      'starwars-full.title': 'Уся галактика',
+      'starwars-full.desc': 'Збери всі картки Зоряних війн',
+      'starwars-legend.title': 'Легенда галактики',
+      'starwars-legend.desc': 'Знайди легендарну картку Зоряних війн',
     },
     es: {
       'cat.math': 'Matemáticas',
@@ -218,6 +226,14 @@
       'creatures-full.desc': 'Consigue todas las criaturas',
       'creature-legend.title': 'Criatura legendaria',
       'creature-legend.desc': 'Encuentra una criatura legendaria',
+      'starwars-10.title': 'Joven padawan',
+      'starwars-10.desc': 'Consigue 10 cartas distintas de Star Wars',
+      'starwars-50.title': 'Caballero Jedi',
+      'starwars-50.desc': 'Consigue 50 cartas distintas de Star Wars',
+      'starwars-full.title': 'Toda la galaxia',
+      'starwars-full.desc': 'Consigue todas las cartas de Star Wars',
+      'starwars-legend.title': 'Leyenda galáctica',
+      'starwars-legend.desc': 'Encuentra una carta legendaria de Star Wars',
     },
   });
 
@@ -483,6 +499,10 @@
   // 'beta' = only in test mode (?parent): no collection, no creature achievements for the kids; 'ready' = for everyone.
   const CREATURES_STATUS = /** @type {'beta' | 'ready'} */ ('ready');
   const CREATURES_ON = CREATURES_STATUS === 'ready' || TEST_MODE;
+  // Star Wars: the third collection (shared/starwars.js, window.KF_STARWARS, loaded on the catalog only; empty without it).
+  // The flag controls availability only, never persistence: saved state.starwars counts are kept whatever the flag says.
+  const STARWARS_STATUS = /** @type {'beta' | 'ready'} */ ('ready');
+  const STARWARS_ON = STARWARS_STATUS === 'ready' || TEST_MODE;
   // What's new dialog (shared/news.js): 'beta' = only in test mode.
   const NEWS_STATUS = /** @type {'beta' | 'ready'} */ ('ready');
   const NEWS_ON = NEWS_STATUS === 'ready' || TEST_MODE;
@@ -497,12 +517,29 @@
     legend: { label: T('creature.legend'), weight: 4, sell: 15 },
   };
 
+  const STARWARS = STARWARS_ON && Array.isArray(window.KF_STARWARS) ? window.KF_STARWARS : [];
+  const STARWARS_BY_ID = new Map(STARWARS.map((c) => [c.id, c]));
+  // Same economy as the creatures (labels are the creature ones).
+  const STARWARS_CATS = {
+    common: { label: T('creature.common'), weight: 80, sell: 2 },
+    rare: { label: T('creature.rare'), weight: 16, sell: 5 },
+    legend: { label: T('creature.legend'), weight: 4, sell: 15 },
+  };
+
   // Collections by name = the key in the state where the owned counts live.
+  // gated: unavailable (no public duplicates/deposit) while its manifest is empty (flag off, page without the manifest).
   const COLLECTIONS = {
     cards: { key: 'cards', items: CARDS, byId: CARD_BY_ID, cats: CARD_CATS },
     creatures: { key: 'creatures', items: CREATURES, byId: CREATURE_BY_ID, cats: CREATURE_CATS },
+    starwars: { key: 'starwars', items: STARWARS, byId: STARWARS_BY_ID, cats: STARWARS_CATS, gated: true },
   };
+  // Keys of every inventory in the state, independent of availability (sync merge, normalization).
+  const INVENTORY_KEYS = ['cards', 'creatures', 'starwars'];
   const collectionOf = (col) => (typeof col === 'string' && Object.hasOwn(COLLECTIONS, col) ? COLLECTIONS[col] : null);
+  const usableCollection = (col) => {
+    const coll = collectionOf(col);
+    return coll && (!coll.gated || coll.items.length > 0) ? coll : null;
+  };
   const catOf = (coll, c) => (c && coll.cats[c.cat]) || coll.cats.common;
 
   const SCRIPT_SRC =
@@ -515,8 +552,13 @@
     }
   };
   const cardImg = (id, thumb) => assetUrl(`../images/cards/${thumb ? 'thumb/' : ''}${id}.webp`);
-  const creatureImg = (id, { back = false, thumb = false } = {}) =>
-    assetUrl(`../images/creatures/${LANG}/${thumb ? 'thumb/' : ''}${id}${back ? '-b' : ''}.webp`);
+  // Two-sided per-language collections: images/<dir>/<LANG>/[thumb/]<id>[-b].webp
+  const twoSidedImg = (dir, id, { back = false, thumb = false } = {}) =>
+    assetUrl(`../images/${dir}/${LANG}/${thumb ? 'thumb/' : ''}${id}${back ? '-b' : ''}.webp`);
+  const creatureImg = (id, opts) => twoSidedImg('creatures', id, opts);
+  const starwarsImg = (id, opts) => twoSidedImg('starwars', id, opts);
+  // Name in the site language, Ukrainian as the fallback.
+  const localName = (c) => c[LANG] || c.uk || '';
 
   // Old emoji stickers -> cards (by player, first existing id wins). Others are refunded in coins.
   const STICKER_CARDS = {
@@ -573,7 +615,7 @@
 
   const uniqueCards = (s) => Object.keys(s.cards).filter((id) => s.cards[id] > 0).length;
   const ownedOfCat = (s, cat) => CARDS.filter((c) => c.cat === cat && s.cards[c.id] > 0).length;
-  const uniqueCreatures = (s) => Object.keys(s.creatures).filter((id) => s.creatures[id] > 0).length;
+  const uniqueOwned = (s, key) => Object.keys(s[key]).filter((id) => s[key][id] > 0).length;
   const totalCorrect = (s) => s.stats.correct;
   const playedGames = (s) => s.stats.games;
 
@@ -656,40 +698,24 @@
       desc: T('planet-notable.desc'),
       check: (s) => (s.gameData?.['sociales-planeta']?.exam?.n || 0) >= NOTABLE_NOTA,
     },
-    ...(CREATURES_ON ? creatureAchievements() : []),
+    ...(CREATURES_ON
+      ? twoSidedAchievements('creatures', ['creatures-10', 'creatures-50', 'creatures-full', 'creature-legend'], ['🐾', '🔮', '🐉', '✨'])
+      : []),
+    ...(STARWARS_ON
+      ? twoSidedAchievements('starwars', ['starwars-10', 'starwars-50', 'starwars-full', 'starwars-legend'], ['⚔️', '🚀', '🌌', '👑'])
+      : []),
   ];
 
-  function creatureAchievements() {
-    return [
-      {
-        id: 'creatures-10',
-        icon: '🐾',
-        title: T('creatures-10.title'),
-        desc: T('creatures-10.desc'),
-        check: (s) => uniqueCreatures(s) >= 10,
-      },
-      {
-        id: 'creatures-50',
-        icon: '🔮',
-        title: T('creatures-50.title'),
-        desc: T('creatures-50.desc'),
-        check: (s) => uniqueCreatures(s) >= 50,
-      },
-      {
-        id: 'creatures-full',
-        icon: '🐉',
-        title: T('creatures-full.title'),
-        desc: T('creatures-full.desc'),
-        check: (s) => CREATURES.length > 0 && CREATURES.every((c) => s.creatures[c.id] > 0),
-      },
-      {
-        id: 'creature-legend',
-        icon: '✨',
-        title: T('creature-legend.title'),
-        desc: T('creature-legend.desc'),
-        check: (s) => CREATURES.some((c) => c.cat === 'legend' && s.creatures[c.id] > 0),
-      },
+  // The 4 achievements of a two-sided collection: 10 / 50 different, all, a legend. Manifest read at check time.
+  function twoSidedAchievements(/** @type {'creatures' | 'starwars'} */ key, /** @type {string[]} */ ids, /** @type {string[]} */ icons) {
+    const items = () => COLLECTIONS[key].items;
+    const checks = [
+      (s) => uniqueOwned(s, key) >= 10,
+      (s) => uniqueOwned(s, key) >= 50,
+      (s) => items().length > 0 && items().every((c) => s[key][c.id] > 0),
+      (s) => items().some((c) => c.cat === 'legend' && s[key][c.id] > 0),
     ];
+    return ids.map((id, i) => ({ id, icon: icons[i], title: T(`${id}.title`), desc: T(`${id}.desc`), check: checks[i] }));
   }
 
   const fresh = () => ({
@@ -697,6 +723,7 @@
     coins: 0,
     cards: {}, // card id -> count
     creatures: {}, // creature id -> count
+    starwars: {}, // Star Wars card id -> count (kept whatever the availability flag says)
     achievements: {}, // id -> timestamp
     games: {}, // slug -> { plays, best, max, lastPlayed }
     gameData: {}, // slug -> game-specific saved data (KF.gameData)
@@ -709,6 +736,7 @@
   const merge = (base, data) => {
     const s = { ...base, ...data };
     s.stats = { ...base.stats, ...(data.stats || {}) };
+    if (!plain(s.starwars)) s.starwars = {};
     return migrateStickers(s);
   };
 
@@ -1097,8 +1125,8 @@
     const pick = ld > sd || (ld === sd && l.stats.streak >= s.stats.streak) ? l.stats : s.stats;
     for (const k of ['streak', 'dayStreak', 'lastDay']) out.stats[k] = pick[k];
     out.coins = Math.max(0, out.coins);
-    // a card or creature owned on any side is never lost (two devices may sell the same duplicate)
-    for (const key of ['cards', 'creatures']) {
+    // a card, creature or Star Wars card owned on any side is never lost (two devices may sell the same duplicate)
+    for (const key of INVENTORY_KEYS) {
       for (const id of new Set([...Object.keys(b[key]), ...Object.keys(l[key]), ...Object.keys(s[key])])) {
         if ((b[key][id] >= 1 || l[key][id] >= 1 || s[key][id] >= 1) && !(out[key][id] >= 1)) out[key][id] = 1;
       }
@@ -1849,7 +1877,7 @@
     invite: (friendId) => (tradeId(friendId) ? tradeMutate('/trade/friends', { friendId }, false) : Promise.resolve(BAD)),
     respond: (id, accept) => (tradeId(id) ? tradeMutate(`/trade/${id}/respond`, { accept: !!accept }, false) : Promise.resolve(BAD)),
     deposit: (id, cardId, collection = 'cards') =>
-      tradeId(id) && typeof cardId === 'string' && collectionOf(collection)
+      tradeId(id) && typeof cardId === 'string' && usableCollection(collection)
         ? tradeMutate(`/trade/${id}/deposit`, { collection, cardId }, true)
         : Promise.resolve(BAD),
     redeem: (id, tokenId, offerId) =>
@@ -1868,6 +1896,7 @@
   //  - friends 101–103 eligible with shirts, 104 not eligible (hidden from players(); inviting him → not_eligible who:'friend');
   //  - general pool: offers of football commons (2) and a rare creature from friends; my waiting token for a football rare
   //    (nothing suitable: waits) and an OVERDUE one (80 h) for a common creature → resolved by the system fallback on the first call;
+  //  - when the Star Wars collection is available: 2 more offers of it in the general pool and 2 in exchanger 3 (appended last);
   //  - exchanger 2: an incoming invitation from 101 (pending); exchanger 3: active with 102, with 102's offers of both collections
   //    and one of my own waiting tokens (football common).
   // The sandbox player's own cards/creatures change through the normal state (album updates, achievements run).
@@ -1983,6 +2012,13 @@
       entry(102, 3, 'creatures', 'common', 2, 6);
       for (const e of b.entries.slice(n0)) e.token = 'cancelled';
       entry(0, 3, 'cards', 'common', 4, 2);
+      // Star Wars offers (only when the collection is available), after the older fixtures so their ids stay put
+      const n1 = b.entries.length;
+      entry(101, GENERAL, 'starwars', 'common', 0, 8);
+      entry(103, GENERAL, 'starwars', 'rare', 1, 4);
+      entry(102, 3, 'starwars', 'common', 1, 9);
+      entry(102, 3, 'starwars', 'rare', 2, 3);
+      for (const e of b.entries.slice(n1)) e.token = 'cancelled';
       return b;
     };
     const read = () => {
@@ -2499,6 +2535,8 @@
     CARD_CATS,
     CREATURES,
     CREATURE_CATS,
+    STARWARS,
+    STARWARS_CATS,
     ACHIEVEMENTS,
     PACK_PRICE,
     PACK_SIZE,
@@ -2534,8 +2572,10 @@
       const day = today();
       const from = new Date(Date.now() - NEWS_DAYS * 864e5).toISOString().slice(0, 10);
       const games = new Map(KF.siteGames().map((g) => [g.slug, g]));
+      // an entry about a collection is hidden while that collection is unavailable (before the NEWS_MAX limit)
+      const hidden = (n) => n.link === '#starwars' && !STARWARS.length;
       return window.KF_NEWS.filter(
-        (n) => n.sites.includes(LANG) && n.date >= from && n.date <= day && !seen.has(n.id) && (!n.game || games.has(n.game)),
+        (n) => n.sites.includes(LANG) && n.date >= from && n.date <= day && !seen.has(n.id) && (!n.game || games.has(n.game)) && !hidden(n),
       )
         .sort((a, b) => b.date.localeCompare(a.date))
         .slice(0, NEWS_MAX)
@@ -2677,9 +2717,11 @@
 
     cardImg,
     creatureImg,
+    starwarsImg,
 
-    // Creature name in the site language.
-    creatureName: (c) => c[LANG] || c.uk || '',
+    // Creature / Star Wars card name in the site language (Ukrainian fallback).
+    creatureName: localName,
+    starwarsName: localName,
 
     // Game-specific persistent data (plain JSON). Respects test mode.
     //   const d = KF.gameData('math-exam');  KF.gameData('math-exam', { ...d, x: 1 });
@@ -2751,7 +2793,7 @@
 
     canBuyPack: () => state.coins >= PACK_PRICE,
 
-    // col: 'cards' (football, default) or 'creatures'.
+    // col: 'cards' (football, default), 'creatures' or 'starwars' (null while unavailable: no charge).
     // Returns [{ ...item, isNew }] (PACK_SIZE items) or null if not enough coins / empty or unknown collection.
     // Emits one 'pack' event with that array (no per-item 'card' events).
     openPack(col = 'cards') {
@@ -2768,7 +2810,7 @@
 
     // Total extra copies (count - 1 for every owned item) of a collection.
     duplicates(col = 'cards') {
-      const coll = collectionOf(col);
+      const coll = usableCollection(col);
       return coll ? Object.values(state[coll.key]).reduce((sum, n) => sum + Math.max(0, n - 1), 0) : 0;
     },
 

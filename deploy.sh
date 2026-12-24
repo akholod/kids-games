@@ -25,14 +25,27 @@ if ! node -e "global.window={};require('./shared/cards.js');const fs=require('fs
 fi
 
 # Creature WebPs are not in git either: rebuild them from the source zips in images/creatures/ when any is missing.
-if ! node -e "global.window={};require('./shared/creatures.js');const fs=require('fs');
-  process.exit(window.KF_CREATURES.every(c=>['uk','es'].every(l=>['','-b'].every(s=>fs.existsSync('images/creatures/'+l+'/'+c.id+s+'.webp'))&&fs.existsSync('images/creatures/'+l+'/thumb/'+c.id+'.webp')))?0:1)"; then
+if ! node -e "require('./shared/creatures.js');const fs=require('fs');
+  process.exit(globalThis.KF_CREATURES.every(c=>['uk','es'].every(l=>['','-b'].every(s=>fs.existsSync('images/creatures/'+l+'/'+c.id+s+'.webp'))&&fs.existsSync('images/creatures/'+l+'/thumb/'+c.id+'.webp')))?0:1)"; then
   set -- images/creatures/*.zip
   [ -e "$1" ] || { echo "Creature images missing and no source zip in images/creatures/" >&2; exit 1; }
   build="$HOME/.cache/kf-creatures-build"
   rm -rf "$build" && mkdir -p "$build"
   for zip in "$@"; do unzip -q -o "$zip" -d "$build"; done
   python3 -I scripts/build-creatures.py "$(dirname "$(find "$build" -name 'manifest*.csv' | head -n 1)")"
+  rm -rf "$build"
+fi
+
+# Star Wars WebPs are not in git either: rebuild them from the source zip in images/starwars/ when any is missing
+# (names / rarity / faction: scripts/starwars-cards.csv).
+if ! node -e "require('./shared/starwars.js');const fs=require('fs');
+  process.exit(globalThis.KF_STARWARS.every(c=>['uk','es'].every(l=>['','-b'].every(s=>fs.existsSync('images/starwars/'+l+'/'+c.id+s+'.webp'))&&fs.existsSync('images/starwars/'+l+'/thumb/'+c.id+'.webp')))?0:1)"; then
+  set -- images/starwars/*.zip
+  [ -e "$1" ] || { echo "Star Wars images missing and no source zip in images/starwars/" >&2; exit 1; }
+  build="$HOME/.cache/kf-starwars-build"
+  rm -rf "$build" && mkdir -p "$build"
+  for zip in "$@"; do unzip -q -o "$zip" -d "$build"; done
+  python3 -I scripts/build-starwars.py "$(dirname "$(find "$build" -type d -name 'Українська' | head -n 1)")"
   rm -rf "$build"
 fi
 

@@ -16,6 +16,7 @@ deploy.sh
 .wrangler/
 images/cards/*.zip
 images/creatures/*.zip
+images/starwars/*.zip
 images/*.zip
 package.json
 pnpm-lock.yaml

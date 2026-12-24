@@ -6,7 +6,20 @@ import assert from 'node:assert/strict';
 import { boot, answers, plain } from './kf-boot.mjs';
 
 const wallet = (KF) => KF.get().coins;
-const STATE_KEYS = ['achievements', 'cards', 'coins', 'creatures', 'earned', 'gameData', 'games', 'mistakes', 'newsSeen', 'stats', 'v'];
+const STATE_KEYS = [
+  'achievements',
+  'cards',
+  'coins',
+  'creatures',
+  'earned',
+  'gameData',
+  'games',
+  'mistakes',
+  'newsSeen',
+  'starwars',
+  'stats',
+  'v',
+];
 // Any key anywhere in a stored object that looks like a purse/round.
 const roundishKeys = (x, path = '') =>
   x && typeof x === 'object'

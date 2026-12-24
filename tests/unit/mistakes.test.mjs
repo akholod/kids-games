@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const code = fs.readFileSync(fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
+const code = fs.readFileSync(process.env.KF_SRC || fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8'); // KF_SRC = a scratch copy
 
 const KEY = 'kf-progress-v1';
 const BUDGET = 65536; // bytes of JSON.stringify(state.mistakes)
@@ -591,6 +591,7 @@ test('sync: the real PUT body (populated progress, full mistake log, 100 queued 
   }
   for (let i = 0; i < 300; i++) d.KF.get().cards[`card-id-${i}`.padEnd(24, 'c')] = 3;
   for (let i = 0; i < 300; i++) d.KF.get().creatures[`creature-${i}`.padEnd(16, 'c')] = 2;
+  for (let i = 1; i <= 200; i++) d.KF.get().starwars[`s${String(i).padStart(3, '0')}`] = 2; // the whole Star Wars album
   // a full mistake log: 30 days of long keys with Unicode examples (over the budget, so it is cut to it)
   for (let i = -29; i <= 0; i++) {
     for (let k = 0; k < 8; k++) d.KF.mistake(`unit-${k % 3}`, longKey(day(i), 'u', k), 'w', BIG_EX);
@@ -604,6 +605,7 @@ test('sync: the real PUT body (populated progress, full mistake log, 100 queued 
   const body = srv.raw[0];
   assert.ok(body, 'a PUT was sent');
   assert.equal(JSON.parse(body).results.length, 100);
+  assert.equal(Object.keys(JSON.parse(body).state.starwars).length, 200, 'the Star Wars counts travel too');
   assert.ok(Buffer.byteLength(body, 'utf8') < PUT_LIMIT, `${Buffer.byteLength(body, 'utf8')} bytes`);
 });
 

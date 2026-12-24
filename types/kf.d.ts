@@ -68,6 +68,8 @@ interface KFState {
   cards: Record<string, number>;
   /** creature id -> count */
   creatures: Record<string, number>;
+  /** Star Wars card id -> count (kept whatever the availability flag says) */
+  starwars: Record<string, number>;
   /** achievement id -> timestamp */
   achievements: Record<string, number>;
   /** slug -> result summary */
@@ -169,8 +171,26 @@ interface KFCreatureGot extends KFCreature {
   isNew: boolean;
 }
 
+type KFStarWarsCat = 'common' | 'rare' | 'legend';
+type KFStarWarsFaction = 'jedi' | 'sith' | 'rebels' | 'empire' | 'republic' | 'separatists' | 'hunters' | 'droids';
+
+/** Entry of window.KF_STARWARS (shared/starwars.js). */
+interface KFStarWars {
+  id: string;
+  n: number;
+  cat: KFStarWarsCat;
+  fac: KFStarWarsFaction;
+  uk: string;
+  es: string;
+}
+
+/** A Star Wars card as returned by openPack('starwars'). */
+interface KFStarWarsGot extends KFStarWars {
+  isNew: boolean;
+}
+
 /** Collection name = the key of the owned counts in the state. */
-type KFCollection = 'cards' | 'creatures';
+type KFCollection = 'cards' | 'creatures' | 'starwars';
 
 interface KFCardCatInfo {
   label: string;
@@ -229,8 +249,8 @@ interface KFAuth {
 
 // ---- card exchanger (BACKEND.md «Card exchanger») ----
 
-type KFTradeCollection = 'cards' | 'creatures';
-/** The manifest's `cat`: football cards `common | futsal | rare | legend`, creatures `common | rare | legend`. */
+type KFTradeCollection = 'cards' | 'creatures' | 'starwars';
+/** The manifest's `cat`: football cards `common | futsal | rare | legend`, creatures and Star Wars `common | rare | legend`. */
 type KFTradeRarity = 'common' | 'futsal' | 'rare' | 'legend';
 
 /** One deposited copy: the offer (`offerStatus`) and its token (`tokenStatus`). Times are ms since epoch. */
@@ -418,7 +438,7 @@ interface KFEvents {
   coins: number;
   achievement: KFAchievement;
   card: KFCardGot;
-  pack: KFCardGot[] | KFCreatureGot[];
+  pack: KFCardGot[] | KFCreatureGot[] | KFStarWarsGot[];
   /** slug of the game that reached its daily cap */
   'earn-cap': string;
   auth: { user: KFUser | null; status: KFAuthStatus };
@@ -467,6 +487,9 @@ interface KFAPI {
   CARD_CATS: Record<KFCardCat, KFCardCatInfo>;
   CREATURES: KFCreature[];
   CREATURE_CATS: Record<KFCreatureCat, KFCardCatInfo>;
+  /** The manifest, or [] while the collection is unavailable (beta = test mode only, or no shared/starwars.js on the page). */
+  STARWARS: KFStarWars[];
+  STARWARS_CATS: Record<KFStarWarsCat, KFCardCatInfo>;
   ACHIEVEMENTS: KFAchievement[];
   PACK_PRICE: number;
   PACK_SIZE: number;
@@ -519,6 +542,10 @@ interface KFAPI {
   creatureImg(id: string, opts?: { back?: boolean; thumb?: boolean }): string;
   /** Name in the site language. */
   creatureName(c: Pick<KFCreature, 'uk' | 'es'>): string;
+  /** images/starwars/<KF.lang>/[thumb/]<id>[-b].webp */
+  starwarsImg(id: string, opts?: { back?: boolean; thumb?: boolean }): string;
+  /** Name in the site language (Ukrainian fallback). */
+  starwarsName(c: Pick<KFStarWars, 'uk' | 'es'>): string;
 
   /** Game-specific persistent data (plain JSON). Read returns {} when nothing is saved. */
   gameData<T = any>(slug: string): T;
@@ -531,10 +558,11 @@ interface KFAPI {
   mistakes(slug: string): KFMistakeLog;
 
   canBuyPack(): boolean;
-  /** PACK_SIZE cards (default) or creatures, or null if not enough coins / empty or unknown collection. Emits one 'pack' event. */
+  /** PACK_SIZE cards (default), creatures or Star Wars cards, or null if not enough coins / empty or unknown collection. Emits one 'pack' event. */
   openPack(col?: 'cards'): KFCardGot[] | null;
   openPack(col: 'creatures'): KFCreatureGot[] | null;
-  openPack(col?: KFCollection): KFCardGot[] | KFCreatureGot[] | null;
+  openPack(col: 'starwars'): KFStarWarsGot[] | null;
+  openPack(col?: KFCollection): KFCardGot[] | KFCreatureGot[] | KFStarWarsGot[] | null;
   /** Extra copies in a collection (default football cards). */
   duplicates(col?: KFCollection): number;
   /** Sells ONE extra copy; returns coins gained (0 if no duplicate). */
@@ -644,6 +672,7 @@ declare var KFUI: KFUIAPI;
 declare var KF_SITE: { lang: KFLang };
 declare var KF_CARDS: KFCard[];
 declare var KF_CREATURES: KFCreature[];
+declare var KF_STARWARS: KFStarWars[];
 declare var KF_NEWS: KFNewsEntry[];
 declare var MathExam: MathExamAPI;
 // Loosely typed for now (typed by the lanes that migrate those games).
@@ -659,6 +688,7 @@ interface Window {
   KF_SITE: { lang: KFLang };
   KF_CARDS: KFCard[];
   KF_CREATURES: KFCreature[];
+  KF_STARWARS: KFStarWars[];
   MathExam: MathExamAPI;
   SP_CONTENT: SPContent;
   SP_TYPES: ExamRenderers;

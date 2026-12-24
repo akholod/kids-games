@@ -1,6 +1,6 @@
 // «What's new» dialog on the catalog: own shared/news.js entries (dates relative to today), test mode.
 // Runs on laptop + phone and on the news-only projects ipad / iphone / android / safari.
-import { test, expect, open, visibleCyrillic } from './helpers.mjs';
+import { test, expect, open, routeStarwarsBeta, visibleCyrillic } from './helpers.mjs';
 
 const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10);
 
@@ -211,4 +211,51 @@ test.describe('keyboard', () => {
     await expect(dialog(page)).toBeVisible();
     expect(page.url()).not.toMatch(/\/games\//);
   });
+});
+
+// Star Wars (.pi/plan-starwars.md «News»): a #starwars entry is shown only while the collection is available and opens
+// the Star Wars album; with the collection in beta (a copy of kf.js) the kids do not get it and the other entry still shows.
+const SW_NEWS = [
+  {
+    id: 't-sw',
+    date: day(0),
+    sites: ['uk', 'es'],
+    icon: '🚀',
+    link: '#starwars',
+    uk: { title: 'Тест: Зоряні війни', text: 'Нова колекція.' },
+    es: { title: 'Prueba: Star Wars', text: 'Colección nueva.' },
+  },
+  { ...NEWS[0], id: 't-other' },
+];
+
+for (const [who, path] of [
+  ['the kids', '/'],
+  ['?parent', '/?parent'],
+])
+  test(`a #starwars item opens the Star Wars album (${who})`, async ({ page, tap, hasTouch }) => {
+    await routeNews(page, SW_NEWS);
+    await page.goto(path);
+    await expect(dialog(page)).toBeVisible();
+    expect(await items(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))).toEqual(['t-sw', 't-other']);
+    const item = page.locator('#news-list .news-item[data-id="t-sw"]');
+    await expect(item).toHaveAttribute('href', '#starwars');
+    if (hasTouch) {
+      // same WebKit workaround as the #creatures item above
+      const box = await item.boundingBox();
+      if (!box) throw new Error('no news item box');
+      await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+    } else await tap(item);
+    await expect(dialog(page)).toBeHidden();
+    await expect(page.locator('#tab-album')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#col-starwars')).toBeVisible();
+    await expect(page.locator('#col-football')).toBeHidden();
+  });
+
+test('beta copy: without ?parent the #starwars item is hidden, the other one shows', async ({ page }) => {
+  await routeStarwarsBeta(page);
+  await routeNews(page, SW_NEWS);
+  await page.goto('/');
+  await expect(dialog(page)).toBeVisible();
+  expect(await items(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-id')))).toEqual(['t-other']);
+  await expect(page.locator('#news-list a[href="#starwars"]')).toHaveCount(0);
 });

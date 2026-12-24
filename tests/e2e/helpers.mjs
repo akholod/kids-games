@@ -1,4 +1,6 @@
 // Shared e2e helpers: deterministic Math.random, error-failing `page` fixture, page opening in test mode.
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { test as base, expect } from '@playwright/test';
 
 export { expect };
@@ -48,6 +50,17 @@ export const open = async (page, path = '/', { lang } = {}) => {
   const q = lang ? `?parent&lang=${lang}` : '?parent';
   await page.goto(path + q);
   await page.evaluate(() => document.fonts.ready);
+};
+
+// shared/kf.js with the Star Wars collection back in 'beta' (?parent only), to check the gate after the release.
+// Built from the KF_E2E_SWAP copy when there is one. Call before opening the page.
+export const routeStarwarsBeta = async (page) => {
+  const swap = (process.env.KF_E2E_SWAP || '').split(',').find((p) => p.startsWith('shared/kf.js='));
+  const src = fs.readFileSync(swap ? swap.split('=')[1] : fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
+  const status = /const STARWARS_STATUS = [^\n]*;/;
+  expect(src, 'STARWARS_STATUS line in shared/kf.js').toMatch(status);
+  const body = src.replace(status, "const STARWARS_STATUS = 'beta';");
+  await page.route('**/shared/kf.js', (r) => r.fulfill({ contentType: 'text/javascript', body }));
 };
 
 export const coins = (page) => page.evaluate(() => KF.get().coins);

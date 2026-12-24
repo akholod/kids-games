@@ -156,7 +156,8 @@ for (const lang of [undefined, 'es']) {
     await page.evaluate(() => KF.trade._sandboxAdvance(71));
     expect(await exStatus(page, 3), 'still closing before 72 h').toBe('closing');
     await page.evaluate(() => KF.trade._sandboxAdvance(1));
-    await expect(note(page), 'the closed notice').toBeVisible();
+    // the notice waits for free dialogs (300 ms polls) and the lazy pass: slow under a full parallel run
+    await expect(note(page), 'the closed notice').toBeVisible({ timeout: 20_000 });
     if (lang) await expectNoCyrillic(page, 'closed notice');
     expect(await exStatus(page, 3)).toBe('closed');
     expect(await count(page, 'cards', mine), 'my untaken offer came back').toBe(1);

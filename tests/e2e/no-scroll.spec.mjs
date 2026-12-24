@@ -899,3 +899,69 @@ for (const [w, hgt] of [
     ).toEqual([]);
   });
 }
+
+// Star Wars (.pi/plan-starwars.md «Lane D»): the galactic pack dialog (sealed, front, back, summary) and the big two-sided
+// card (front, back) stay inside short laptop windows with their main buttons on screen.
+for (const [w, hgt] of [
+  [1366, 657],
+  [1280, 650],
+]) {
+  test(`starwars ${w}×${hgt}: pack dialog and big card fit, main buttons on screen`, async ({ page, tap }) => {
+    await page.setViewportSize({ width: w, height: hgt });
+    const fitsWindow = async (sel, what) => {
+      await page.waitForTimeout(150);
+      const box = await page.locator(sel).boundingBox();
+      expect(box.y, `${what}: top`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(hgt);
+      expect(box.x + box.width, `${what}: right`).toBeLessThanOrEqual(w);
+    };
+    await open(page, '/');
+    await page.evaluate(() => window.__album.setCol('starwars'));
+    await tap(page.locator('#tab-album'));
+    await tap(page.locator('#sw-open-pack'));
+    await expect(page.locator('#pack-dialog')).toHaveAttribute('data-col', 'starwars');
+    await fitsWindow('#pack-dialog', 'sealed pack');
+    await expectOnScreen(page, page.locator('#pack-hit'), 'sealed pack: the pack');
+    for (let i = 0; i < 6 && (await page.evaluate(() => window.__album.pack.phase)) !== 'front'; i++) {
+      await page.waitForFunction(() => !window.__album.pack?.busy);
+      if ((await page.evaluate(() => window.__album.pack.phase)) !== 'front') await tap(page.locator('#pack-hit'));
+    }
+    await page.waitForFunction(() => window.__album.pack.phase === 'front' && !window.__album.pack.busy);
+    await fitsWindow('#pack-dialog', 'revealed card (front)');
+    await expectOnScreen(page, page.locator('#pack-next'), 'front: next');
+    await expectOnScreen(page, page.locator('#pack-flip'), 'front: flip');
+    await tap(page.locator('#pack-flip'));
+    await expect(page.locator('#pack-hit')).toHaveAttribute('data-side', 'back');
+    await fitsWindow('#pack-dialog', 'revealed card (back)');
+    await expectOnScreen(page, page.locator('#pack-zoom-btn'), 'back: magnifier');
+    await expectOnScreen(page, page.locator('#pack-next'), 'back: next');
+    await tap(page.locator('#pack-skip'));
+    await expect(page.locator('#pack-summary')).toBeVisible();
+    await fitsWindow('#pack-dialog', 'summary');
+    await expectOnScreen(page, page.locator('#pack-done'), 'summary: done');
+    await expectOnScreen(page, page.locator('#pack-again'), 'summary: buy again');
+    await tap(page.locator('#sum-cards .sum-card').first());
+    await expect(page.locator('#card-dialog')).toHaveAttribute('data-col', 'starwars');
+    await fitsWindow('#card-dialog', 'big card (front)');
+    await expectOnScreen(page, page.locator('#detail-flip'), 'big card: flip');
+    await expectOnScreen(page, page.locator('#detail-close'), 'big card: close');
+    await tap(page.locator('#detail-flip'));
+    await expect(page.locator('#detail-card')).toHaveAttribute('data-side', 'back');
+    await fitsWindow('#card-dialog', 'big card (back)');
+    await expectOnScreen(page, page.locator('#detail-zoom'), 'big card back: magnifier');
+    // a duplicate: the sell / exchanger buttons join the card
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      const id = window.KF_STARWARS[0].id;
+      KF.get().starwars[id] = 3;
+      KF.addCoins(0);
+      window.__album.openDetail(id, 'starwars');
+    });
+    await expect(page.locator('#detail-sell')).toBeVisible();
+    await fitsWindow('#card-dialog', 'big card with a duplicate');
+    await expectOnScreen(page, page.locator('#detail-sell'), 'duplicate: sell');
+    await expectOnScreen(page, page.locator('#detail-trade'), 'duplicate: exchanger');
+    await expectOnScreen(page, page.locator('#detail-flip'), 'duplicate: flip');
+  });
+}

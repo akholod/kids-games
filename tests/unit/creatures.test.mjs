@@ -308,9 +308,9 @@ test('creature achievements: texts in uk and es, category labels', () => {
     Object.values(KF.CREATURE_CATS).map((c) => c.label),
     ['Звичайна', 'Рідкісна', 'Легендарна'],
   );
-  // the new achievements come after the football ones
+  // the creature achievements come after the football ones; the Star Wars ones follow them
   const ids = KF.ACHIEVEMENTS.map((a) => a.id);
-  assert.deepEqual(plain(ids.slice(-4)), CREATURE_ACH);
+  assert.deepEqual(plain(ids.slice(-8)), [...CREATURE_ACH, 'starwars-10', 'starwars-50', 'starwars-full', 'starwars-legend']);
 });
 
 test('creature achievements: full and legend need the manifest, the counts work without it', () => {

@@ -1013,3 +1013,197 @@ test('concurrent invitations (real interleaving): one slot left → exactly one 
   assert.deepEqual(rs2.map((r) => r.status).sort(), [200, 429]);
   assert.equal(openOf(app, eve.id), 2);
 });
+
+// ---- Star Wars, the third collection (.pi/plan-starwars.md «Lane C» C1): same rules, its own pool ----
+
+const SW = (cat) => globalThis.KF_STARWARS.filter((c) => c.cat === cat).map((c) => c.id);
+const SL = SW('legend');
+const SR = SW('rare');
+const SC = SW('common');
+const swState = (starwars, extra = {}) => baseState({}, { starwars, ...extra });
+
+test('starwars manifest on the server: 200 cards = 25 legend + 50 rare + 125 common (plan data)', () => {
+  assert.deepEqual([globalThis.KF_STARWARS.length, SL.length, SR.length, SC.length], [200, 25, 50, 125]);
+});
+
+test('starwars deposit rejections: ids of other collections, unknown/inherited collection names, last copy, no_missing', async () => {
+  const app = makeApp();
+  const anna = await join(app, 'Anna', {
+    ...swState({ ...own(but(SL, SL[0], SL[24])), [SL[0]]: 2, [SR[0]]: 1, [SC[0]]: 2 }),
+    cards: { [R[0]]: 2 },
+    creatures: { [CR[0]]: 2 },
+  });
+  const rev = (await anna.progress()).rev;
+  fails(await anna.deposit(1, CR[0], { collection: 'starwars' }), 400, 'bad_request'); // a creature id as a starwars card
+  fails(await anna.deposit(1, R[0], { collection: 'starwars' }), 400, 'bad_request'); // a football id as a starwars card
+  fails(await anna.deposit(1, SL[0]), 400, 'bad_request'); // a starwars id in the football collection
+  fails(await anna.deposit(1, SL[0], { collection: 'creatures' }), 400, 'bad_request');
+  for (const collection of ['Starwars', 'starwars ', 'KF_STARWARS', 'constructor', '__proto__', 'toString', 'hasOwnProperty'])
+    fails(await anna.deposit(1, SL[0], { collection }), 400, 'bad_request', {});
+  fails(await anna.deposit(1, SR[0], { collection: 'starwars' }), 409, 'no_duplicate', {}); // the last copy is never deposited
+  fails(await anna.deposit(1, SR[1], { collection: 'starwars' }), 409, 'no_duplicate', {}); // not owned
+  assert.equal((await anna.progress()).rev, rev, 'nothing changed');
+  assert.equal(count(app, 'trade_entries'), 0);
+  // SL[0]: misses SL[24] → one token; the second (same rarity) has nothing left to get
+  const d = ok(await anna.deposit(1, SL[0], { collection: 'starwars' }));
+  assert.deepEqual(d.outcome, {
+    kind: 'deposit',
+    exchangerId: 1,
+    collection: 'starwars',
+    cardId: SL[0],
+    rarity: 'legend',
+    entryId: d.entry.id,
+  });
+  assert.equal(d.progress.state.starwars[SL[0]], 1);
+  assert.deepEqual([d.progress.state.cards[R[0]], d.progress.state.creatures[CR[0]]], [2, 2], 'other collections untouched');
+  assert.equal(app.db.prepare('SELECT collection FROM trade_entries WHERE id = ?').get(d.entry.id).collection, 'starwars');
+  noCoinsMoved(app);
+});
+
+test('starwars general: matched with a starwars card of the same rarity the owner misses; counts conserved', async () => {
+  const app = makeApp();
+  const mid = SL.slice(1, 24);
+  const anna = await join(app, 'Anna', swState({ ...own(mid), [SL[0]]: 2 })); // misses SL[24]
+  const bob = await join(app, 'Bob', swState({ ...own(mid), [SL[24]]: 2 })); // misses SL[0]
+  const a = ok(await anna.deposit(1, SL[0], { collection: 'starwars' }));
+  assert.equal(a.entry.tokenStatus, 'waiting');
+  const b = ok(await bob.deposit(1, SL[24], { collection: 'starwars' }));
+  assert.deepEqual([b.entry.tokenStatus, b.entry.receivedCard, b.entry.receivedSource], ['redeemed', SL[0], 'player']);
+  assert.deepEqual([b.progress.state.starwars[SL[0]], b.progress.state.starwars[SL[24]]], [1, 1]);
+  const e = await anna.entry(a.entry.id);
+  assert.deepEqual([e.tokenStatus, e.offerStatus, e.receivedCard, e.receivedSource], ['redeemed', 'taken', SL[24], 'player']);
+  const sw = await anna.cards('starwars');
+  assert.deepEqual([sw[SL[0]], sw[SL[24]]], [1, 1]);
+  assert.deepEqual((await anna.notes('award'))[0].payload, {
+    entryId: a.entry.id,
+    collection: 'starwars',
+    cardId: SL[0],
+    rarity: 'legend',
+    receivedCard: SL[24],
+    source: 'player',
+  });
+  assert.deepEqual([total(app, 'starwars', SL[0]), total(app, 'starwars', SL[24])], [2, 2]);
+  assert.deepEqual([await anna.cards(), await anna.cards('creatures')], [{}, {}], 'nothing leaked into other collections');
+  noCoinsMoved(app);
+});
+
+test('starwars never matches across collections (same rarity) or rarities, in either direction', async () => {
+  const app = makeApp();
+  // Anna: a starwars rare token; misses every football rare and creature rare too
+  const anna = await join(app, 'Anna', { ...swState({ [SR[0]]: 2 }), cards: { [R[0]]: 2 }, creatures: { [CR[0]]: 2 } });
+  // Bob: offers a football rare, a creature rare and a starwars common/legend Anna misses
+  const bob = await join(app, 'Bob', {
+    ...swState({ [SC[0]]: 2, [SL[0]]: 2, [SR[0]]: 1 }),
+    cards: { [R[1]]: 2 },
+    creatures: { [CR[1]]: 2 },
+  });
+  const tok = ok(await anna.deposit(1, SR[0], { collection: 'starwars' })).entry.id;
+  const tokC = ok(await anna.deposit(1, R[0])).entry.id;
+  const tokCr = ok(await anna.deposit(1, CR[0], { collection: 'creatures' })).entry.id;
+  // Bob's starwars tokens need a starwars common/legend; Anna's starwars rare and her other-collection rares never fit
+  const bSc = ok(await bob.deposit(1, SC[0], { collection: 'starwars' })).entry.id;
+  const bSl = ok(await bob.deposit(1, SL[0], { collection: 'starwars' })).entry.id;
+  const bR = ok(await bob.deposit(1, R[1])).entry.id;
+  const bCr = ok(await bob.deposit(1, CR[1], { collection: 'creatures' })).entry.id;
+  const ea = Object.fromEntries(ok(await anna.trade()).entries.map((e) => [e.id, e]));
+  const eb = Object.fromEntries(ok(await bob.trade()).entries.map((e) => [e.id, e]));
+  assert.equal(ea[tok].tokenStatus, 'waiting', 'a starwars rare token never takes a football/creature rare');
+  assert.equal(eb[bSc].tokenStatus, 'waiting', 'a starwars common token never takes a starwars rare');
+  assert.equal(eb[bSl].tokenStatus, 'waiting', 'a starwars legend token never takes a starwars rare');
+  // the football and creature tokens are served inside their own collections only
+  assert.deepEqual([ea[tokC].receivedCard, eb[bR].receivedCard], [R[1], R[0]]);
+  assert.deepEqual([ea[tokCr].receivedCard, eb[bCr].receivedCard], [CR[1], CR[0]]);
+  assert.deepEqual(await bob.cards('starwars'), { [SC[0]]: 1, [SL[0]]: 1, [SR[0]]: 1 }, 'Bob got no starwars card');
+  assert.deepEqual(await anna.cards('starwars'), { [SR[0]]: 1 });
+  noCoinsMoved(app);
+});
+
+test('starwars general: 72 h fallback from the system = a starwars card of the same rarity the owner misses', async () => {
+  const app = makeApp();
+  const anna = await join(app, 'Anna', swState({ ...own(but(SR, SR[0], SR[49])), [SR[0]]: 2 })); // misses only SR[49]
+  const tok = ok(await anna.deposit(1, SR[0], { collection: 'starwars' })).entry.id;
+  clock = T0 + 72 * HOUR - 1;
+  assert.equal((await anna.entry(tok)).tokenStatus, 'waiting');
+  clock = T0 + 72 * HOUR;
+  const e = await anna.entry(tok);
+  assert.deepEqual([e.tokenStatus, e.receivedCard, e.receivedSource, e.offerStatus], ['redeemed', SR[49], 'system', 'available']);
+  const sw = await anna.cards('starwars');
+  assert.deepEqual([sw[SR[0]], sw[SR[49]]], [1, 1]);
+  assert.deepEqual([await anna.cards(), await anna.cards('creatures')], [{}, {}]);
+  assert.equal((await anna.notes('award'))[0].payload.collection, 'starwars');
+  noCoinsMoved(app);
+});
+
+test('starwars: rarity completed by a pack → token cancelled, the same starwars card comes back', async () => {
+  const app = makeApp();
+  const anna = await join(app, 'Anna', swState({ ...own(but(SL, SL[0], SL[24])), [SL[0]]: 2 })); // misses only SL[24]
+  const tok = ok(await anna.deposit(1, SL[0], { collection: 'starwars' })).entry.id;
+  await anna.setState((s) => {
+    s.starwars[SL[24]] = 1;
+  });
+  ok(await anna.trade());
+  const e = await anna.entry(tok);
+  assert.deepEqual([e.tokenStatus, e.offerStatus, e.receivedCard], ['cancelled', 'returned', null]);
+  assert.equal((await anna.cards('starwars'))[SL[0]], 2);
+  assert.deepEqual((await anna.notes('refund'))[0].payload, {
+    entryId: tok,
+    collection: 'starwars',
+    cardId: SL[0],
+    rarity: 'legend',
+    reason: 'complete',
+    offer: 'removed',
+  });
+});
+
+test('starwars friend exchanger: deposit, the friend sees and redeems it; other collections are offer_unavailable; closing returns it', async () => {
+  const app = makeApp();
+  const anna = await join(app, 'Anna', { ...swState({ [SR[0]]: 2, [SR[1]]: 2 }), creatures: { [CR[0]]: 2 } });
+  const bob = await join(app, 'Bob', { ...swState({ [SR[2]]: 2 }), creatures: { [CR[1]]: 2 } });
+  const ex = await friends(anna, bob);
+  const a1 = ok(await anna.deposit(ex, SR[0], { collection: 'starwars' })).entry.id;
+  const a2 = ok(await anna.deposit(ex, SR[1], { collection: 'starwars' })).entry.id;
+  const aC = ok(await anna.deposit(ex, CR[0], { collection: 'creatures' })).entry.id;
+  const bTok = ok(await bob.deposit(ex, SR[2], { collection: 'starwars' })).entry.id;
+  const bCr = ok(await bob.deposit(ex, CR[1], { collection: 'creatures' })).entry.id;
+  const view = ok(await bob.trade(`/${ex}`));
+  assert.deepEqual(view.offers, [
+    { id: a1, collection: 'starwars', cardId: SR[0], rarity: 'rare', depositedAt: T0, owned: false },
+    { id: a2, collection: 'starwars', cardId: SR[1], rarity: 'rare', depositedAt: T0, owned: false },
+    { id: aC, collection: 'creatures', cardId: CR[0], rarity: 'rare', depositedAt: T0, owned: false },
+  ]);
+  fails(await bob.redeem(ex, bTok, aC), 409, 'offer_unavailable'); // a creature rare for a starwars token
+  fails(await bob.redeem(ex, bCr, a1), 409, 'offer_unavailable'); // a starwars rare for a creature token
+  const opId = op();
+  const r = ok(await bob.redeem(ex, bTok, a1, { opId }));
+  assert.deepEqual(r.outcome, {
+    kind: 'redeem',
+    exchangerId: ex,
+    tokenId: bTok,
+    offerId: a1,
+    collection: 'starwars',
+    cardId: SR[0],
+    rarity: 'rare',
+    source: 'player',
+    entryId: bTok,
+  });
+  assert.equal(r.progress.state.starwars[SR[0]], 1);
+  assert.equal(r.progress.state.creatures[CR[0]], undefined);
+  const again = ok(await bob.redeem(ex, bTok, a1, { opId, baseRev: 0 }));
+  assert.equal(again.replayed, true);
+  assert.equal((await bob.cards('starwars'))[SR[0]], 1, 'a replay gives nothing again');
+  // closing: Anna's untaken starwars offer goes home after exactly 72 h
+  ok(await anna.close(ex));
+  clock = T0 + 72 * HOUR - 1;
+  assert.equal((await anna.cards('starwars'))[SR[1]], 1);
+  clock = T0 + 72 * HOUR;
+  ok(await anna.trade(`/${ex}`));
+  const ea = await anna.entry(a2);
+  assert.deepEqual([ea.offerStatus, ea.tokenStatus], ['returned', 'cancelled']);
+  // a1's token (still waiting) moved to the general exchanger, already 72 h old → a starwars rare from the system
+  const e1 = await anna.entry(a1);
+  assert.deepEqual([e1.exchangerId, e1.tokenStatus, e1.receivedSource], [1, 'redeemed', 'system']);
+  assert.ok(SR.includes(e1.receivedCard) && ![SR[0], SR[1]].includes(e1.receivedCard), e1.receivedCard);
+  assert.deepEqual(await anna.cards('starwars'), { [SR[0]]: 1, [SR[1]]: 2, [e1.receivedCard]: 1 });
+  assert.equal((await anna.cards('creatures'))[CR[0]], 2, 'the untaken creature offer went home as a creature');
+  noCoinsMoved(app);
+});

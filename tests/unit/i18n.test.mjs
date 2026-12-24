@@ -113,10 +113,10 @@ test('uk: siteGames = previous catalog (listed games), uk texts', () => {
 });
 
 test('es: achievements, categories, card categories are Spanish, no Cyrillic', () => {
-  // ?parent: the creature collection (beta) and its achievements are on, so their texts are checked too
   const KF = load(code, { site: { lang: 'es' }, search: '?parent' });
   assert.equal(KF.lang, 'es');
-  assert.equal(KF.ACHIEVEMENTS.length, 27);
+  assert.equal(KF.ACHIEVEMENTS.length, 31, '27 + 4 Star Wars');
+  assert.equal(load(code, { site: { lang: 'es' } }).ACHIEVEMENTS.length, 31, 'the kids get the same ones');
   const uk = load(code, { site: { lang: 'uk' }, search: '?parent' });
   KF.ACHIEVEMENTS.forEach((a, i) => {
     assert.equal(a.id, uk.ACHIEVEMENTS[i].id);
@@ -127,6 +127,7 @@ test('es: achievements, categories, card categories are Spanish, no Cyrillic', (
   });
   for (const v of Object.values(KF.CARD_CATS)) assert.ok(!CYR.test(v.label) && v.label);
   for (const v of Object.values(KF.CREATURE_CATS)) assert.ok(!CYR.test(v.label) && v.label);
+  for (const v of Object.values(KF.STARWARS_CATS)) assert.ok(!CYR.test(v.label) && v.label);
   for (const v of Object.values(KF.CATEGORIES)) assert.ok(!CYR.test(v.title) && v.title);
   assert.equal(KF.CARD_CATS.legend.weight, 2);
 });

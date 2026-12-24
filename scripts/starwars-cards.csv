@@ -1,0 +1,201 @@
+n,cat,faction,uk,es
+1,legend,jedi,Люк Скайвокер,Luke Skywalker
+2,legend,rebels,Лея Органа,Leia Organa
+3,legend,rebels,Хан Соло,Han Solo
+4,legend,jedi,Обі-Ван Кенобі,Obi-Wan Kenobi
+5,legend,droids,BB-8,BB-8
+6,rare,rebels,Вікет,Wicket
+7,legend,jedi,Йода,Yoda
+8,legend,rebels,Чубакка,Chewbacca
+9,legend,droids,R2-D2,R2-D2
+10,legend,droids,C-3PO,C-3PO
+11,legend,sith,Дарт Вейдер,Darth Vader
+12,legend,sith,Імператор Палпатін,Emperador Palpatine
+13,legend,rebels,Ландо Калріссіан,Lando Calrissian
+14,legend,hunters,Боба Фетт,Boba Fett
+15,legend,jedi,Енакін Скайвокер,Anakin Skywalker
+16,legend,republic,Падме Амідала,Padmé Amidala
+17,legend,jedi,Квай-Гон Джинн,Qui-Gon Jinn
+18,legend,jedi,Мейс Вінду,Mace Windu
+19,legend,sith,Дарт Мол,Darth Maul
+20,legend,sith,Граф Дуку,Conde Dooku
+21,legend,separatists,Генерал Гривус,General Grievous
+22,rare,republic,Джа-Джа Бінкс,Jar Jar Binks
+23,legend,jedi,Асока Тано,Ahsoka Tano
+24,rare,republic,Капітан Рекс,Capitán Rex
+25,legend,hunters,Мандалорець,El Mandaloriano
+26,legend,jedi,Ґроґу,Grogu
+27,legend,jedi,Рей,Rey
+28,rare,rebels,Фінн,Finn
+29,rare,rebels,По Дамерон,Poe Dameron
+30,legend,sith,Кайло Рен,Kylo Ren
+31,rare,hunters,Джабба Хатт,Jabba el Hutt
+32,rare,empire,Гранд Мофф Таркін,Gran Moff Tarkin
+33,rare,rebels,Адмірал Акбар,Almirante Ackbar
+34,rare,hunters,Джанго Фетт,Jango Fett
+35,rare,empire,Штурмовик,Soldado de Asalto
+36,rare,republic,Клон-Штурмовик,Soldado Clon
+37,rare,separatists,Бойовий Дроїд B1,Droide de Combate B1
+38,rare,rebels,Джин Ерсо,Jyn Erso
+39,rare,rebels,Кассіан Андор,Cassian Andor
+40,rare,droids,K-2SO,K-2SO
+41,rare,empire,Гранд-Адмірал Траун,Gran Almirante Thrawn
+42,rare,rebels,Гера Сіндулла,Hera Syndulla
+43,rare,jedi,Кенан Джаррус,Kanan Jarrus
+44,rare,jedi,Езра Бріджер,Ezra Bridger
+45,rare,rebels,Сабіна Рен,Sabine Wren
+46,rare,rebels,Зеб Орреліос,Zeb Orrelios
+47,rare,droids,Чоппер,Chopper
+48,rare,rebels,Бо-Катан Крайз,Bo-Katan Kryze
+49,rare,jedi,Кал Кестіс,Cal Kestis
+50,rare,droids,BD-1,BD-1
+51,rare,rebels,Ведж Антіллес,Wedge Antilles
+52,common,rebels,Ніен Нанб,Nien Nunb
+53,common,rebels,Мон Мотма,Mon Mothma
+54,common,rebels,Біггс Дарклайтер,Biggs Darklighter
+55,common,rebels,Лобот,Lobot
+56,common,hunters,Грідо,Greedo
+57,common,hunters,Біб Фортуна,Bib Fortuna
+58,common,hunters,Салаціус Крамб,Salacious Crumb
+59,common,hunters,Макс Ребо,Max Rebo
+60,common,hunters,Босск,Bossk
+61,common,hunters,IG-88,IG-88
+62,common,hunters,Денгар,Dengar
+63,common,empire,Генерал Вірс,General Veers
+64,common,empire,Адмірал Піетт,Almirante Piett
+65,common,rebels,Дядько Оуен,Tío Owen
+66,common,rebels,Тітка Беру,Tía Beru
+67,common,hunters,Джава,Jawa
+68,common,hunters,Тускенський Рейдер,Incursor Tusken
+69,common,empire,Сніговий Штурмовик,Soldado de Nieve
+70,common,empire,Штурмовик-Розвідник,Soldado Explorador
+71,common,empire,Пілот TIE,Piloto TIE
+72,common,empire,Імператорський Гвардієць,Guardia Real
+73,common,hunters,Гаморреанець,Gamorreano
+74,rare,hunters,Ранкор,Rancor
+75,common,hunters,Вампа,Wampa
+76,common,rebels,Таунтаун,Tauntaun
+77,common,rebels,Угнот,Ugnaught
+78,common,rebels,Генерал Мадін,General Madine
+79,common,rebels,Тібо,Teebo
+80,common,rebels,Вождь Чирпа,Jefe Chirpa
+81,common,rebels,Логрей,Logray
+82,common,hunters,Оола,Oola
+83,common,hunters,Сай Снутлз,Sy Snootles
+84,common,empire,Адмірал Мотті,Almirante Motti
+85,common,rebels,Шмі Скайвокер,Shmi Skywalker
+86,common,hunters,Ватто,Watto
+87,common,hunters,Себульба,Sebulba
+88,common,republic,Бос Насс,Jefe Nass
+89,common,republic,Капітан Панака,Capitán Panaka
+90,rare,jedi,Кі-Аді-Мунді,Ki-Adi-Mundi
+91,rare,jedi,Пло Кун,Plo Koon
+92,rare,jedi,Кіт Фісто,Kit Fisto
+93,rare,jedi,Айла Секура,Aayla Secura
+94,rare,jedi,Шаак Ті,Shaak Ti
+95,common,jedi,Лумінара Ундулі,Luminara Unduli
+96,common,jedi,Барріс Оффі,Barriss Offee
+97,common,jedi,Депа Біллаба,Depa Billaba
+98,common,jedi,Яддль,Yaddle
+99,common,jedi,Джокаста Ну,Jocasta Nu
+100,common,rebels,Бейл Органа,Bail Organa
+101,common,republic,Капітан Тайфо,Capitán Typho
+102,common,separatists,Нут Ганрей,Nute Gunray
+103,common,separatists,Поггль Менший,Poggle el Menor
+104,common,hunters,Зам Весселл,Zam Wesell
+105,common,republic,Лама Су,Lama Su
+106,common,republic,Декстер Джеттстер,Dexter Jettster
+107,common,republic,Командер Коді,Comandante Cody
+108,common,separatists,Супербойовий Дроїд,Superdroide de Combate
+109,common,separatists,Дроїдека,Droideka
+110,common,separatists,Магнагвардієць,Magnaguardia
+111,common,republic,Канцлер Валорум,Canciller Valorum
+112,rare,sith,Асаж Вентресс,Asajj Ventress
+113,rare,sith,Севідж Опресс,Savage Opress
+114,rare,hunters,Хондо Оннака,Hondo Ohnaka
+115,rare,hunters,Кад Бейн,Cad Bane
+116,common,hunters,Аурра Сінг,Aurra Sing
+117,common,hunters,Ембо,Embo
+118,common,sith,Мати Талзін,Madre Talzin
+119,common,rebels,Герцогиня Сатин,Duquesa Satine
+120,common,hunters,Пре Візсла,Pre Vizsla
+121,common,republic,Файвз,Fives
+122,common,republic,Ехо,Echo
+123,rare,republic,Гантер,Hunter
+124,common,republic,Рекер,Wrecker
+125,common,republic,Тек,Tech
+126,common,republic,Кросгер,Crosshair
+127,rare,republic,Омега,Omega
+128,common,empire,Агент Каллус,Agente Kallus
+129,rare,empire,Великий Інквізитор,Gran Inquisidor
+130,common,empire,Сьома Сестра,Séptima Hermana
+131,common,empire,П'ятий Брат,Quinto Hermano
+132,common,rebels,Чам Сіндулла,Cham Syndulla
+133,common,republic,Кікс,Kix
+134,common,republic,Вольф,Wolffe
+135,common,republic,Грегор,Gregor
+136,common,republic,Командер Фокс,Comandante Fox
+137,common,hunters,Зіро Хатт,Ziro el Hutt
+138,common,republic,Лакс Бонтері,Lux Bonteri
+139,common,rebels,Со Геррера,So Gerrera
+140,common,jedi,Ріо Чучі,Rio Chuchi
+141,common,jedi,Квінлан Вос,Quinlan Vos
+142,rare,hunters,Фенек Шенд,Fennec Shand
+143,common,hunters,Сід,Sid
+144,rare,empire,Сноук,Snoke
+145,rare,empire,Генерал Хакс,General Hux
+146,rare,empire,Капітан Фазма,Capitana Phasma
+147,rare,rebels,Маз Каната,Maz Kanata
+148,common,rebels,Роуз Тіко,Rose Tico
+149,common,rebels,Адмірал Холдо,Almirante Holdo
+150,common,rebels,Джанна,Jannah
+151,common,droids,D-0,D-0
+152,common,rebels,Зорі Блісс,Zori Bliss
+153,common,rebels,Карсон Тева,Carson Teva
+154,common,rebels,Бабу Фрік,Baboo Frik
+155,common,empire,Генерал Прайд,General Pryde
+156,common,rebels,Порг,Porg
+157,common,jedi,Кришталевий Лис,Zorro de Cristal
+158,common,sith,Ситський Штурмовик,Tropa Sith
+159,common,empire,Штурмовик Ордену,Soldado de la Primera Orden
+160,common,empire,Преторіанський Гвардієць,Guardia Pretoriana
+161,common,droids,BB-9E,BB-9E
+162,common,rebels,Лола (Дроїд),Lola (Droide)
+163,common,separatists,Ратар,Ratar
+164,rare,rebels,Чіррут Імве,Chirrut Îmwe
+165,common,rebels,Бейз Мальбус,Baze Malbus
+166,common,rebels,Боді Рук,Bodhi Rook
+167,rare,empire,Орсон Кренік,Orson Krennic
+168,common,rebels,Гален Ерсо,Galen Erso
+169,common,rebels,Лютен Раель,Luthen Rael
+170,common,empire,Дедра Міро,Dedra Meero
+171,common,empire,Сіріл Карн,Cyril Karn
+172,common,rebels,Кіно Лой,Kino Loy
+173,common,rebels,Маарва Андор,Maarva Andor
+174,common,rebels,B2EMO,B2EMO
+175,common,rebels,Бікс Калін,Bix Caleen
+176,common,jedi,Торбін,Torbin
+177,common,hunters,Тобіас Бекетт,Tobias Beckett
+178,common,hunters,Вел,Vel
+179,common,hunters,Енфіс Нест,Enfys Nest
+180,common,droids,L3-37,L3-37
+181,common,empire,Драйден Вос,Dryden Vos
+182,rare,hunters,Гріф Карга,Greef Karga
+183,common,rebels,Кара Дюн,Cara Dune
+184,common,separatists,Лот-Вовк,Lot-Vow
+185,rare,droids,IG-11,IG-11
+186,rare,empire,Мофф Гідеон,Moff Gideon
+187,common,hunters,Зброярка,La Armera
+188,common,hunters,Паз Візсла,Paz Vizsla
+189,common,hunters,Кобб Ванс,Cobb Vanzz
+190,common,hunters,Пелі Мотто,Peli Motto
+191,common,hunters,Блек Кррсантан,Black Krrsantan
+192,common,hunters,Мігс Мейфелд,Migs Mayfeld
+193,common,empire,Темний Штурмовик,Dark Trooper
+194,rare,hunters,Фігрін Д'Ан,Figrin D'An
+195,common,jedi,Шін Хаті,Shin Hati
+196,common,sith,Морган Ельсбет,Morgan Elsbeth
+197,common,republic,Бейлан Скол,Bail Skol
+198,common,empire,Q9-0 (Зеро),Q9-0 (Zero)
+199,common,empire,Маррок,Marrok
+200,common,hunters,Сарлакк,Sarlacc

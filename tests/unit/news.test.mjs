@@ -6,12 +6,16 @@ import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
 
 const read = (p) => fs.readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-const code = read('../../shared/kf.js');
+const code = read(process.env.KF_SRC ? `file://${process.env.KF_SRC}` : '../../shared/kf.js');
+const swCode = read('../../shared/starwars.js');
 // The feature is 'ready' (the kids get it). The 'beta' gate (test mode only) is checked on a copy of kf.js
 // with NEWS_STATUS = 'beta' (test-side only; kf.js is not changed).
 const READY = "const NEWS_STATUS = /** @type {'beta' | 'ready'} */ ('ready');";
 assert.ok(code.includes(READY), 'NEWS_STATUS line in shared/kf.js changed: update this test');
 const codeBeta = code.replace(READY, "const NEWS_STATUS = 'beta';");
+// The Star Wars collection is released too; swBeta = a copy with it back in beta.
+const SW_STATUS = /const STARWARS_STATUS = [^\n]*;/;
+assert.match(code, SW_STATUS, 'STARWARS_STATUS line in shared/kf.js changed: update this test');
 
 const makeStorage = () => {
   const m = new Map();
@@ -30,6 +34,8 @@ const load = ({
   localStorage = makeStorage(),
   sessionStorage = makeStorage(),
   games = null, // extra KF.GAMES entries
+  starwars = false, // the real shared/starwars.js loaded (the catalog page)
+  swBeta = false, // the Star Wars collection in 'beta'
 } = {}) => {
   const sandbox = {
     localStorage,
@@ -60,7 +66,9 @@ const load = ({
   };
   sandbox.window = sandbox;
   vm.createContext(sandbox);
-  vm.runInContext(ready ? code : codeBeta, sandbox);
+  if (starwars) vm.runInContext(swCode, sandbox);
+  const src = ready ? code : codeBeta;
+  vm.runInContext(swBeta ? src.replace(SW_STATUS, "const STARWARS_STATUS = 'beta';") : src, sandbox);
   if (games) sandbox.KF.GAMES.push(...games);
   return sandbox.KF;
 };
@@ -353,5 +361,35 @@ test('shared/news.js: entries are valid', () => {
       for (const s of n.sites) assert.ok(g.sites.includes(s), `${at}: game ${n.game} is not on site ${s}`);
     }
     if (n.link !== undefined) assert.ok(typeof n.link === 'string' && n.link.startsWith('#') && n.link.length > 1, `${at}: link`);
+  }
+});
+
+// Star Wars (.pi/plan-starwars.md, «News»): an entry linking #starwars is shown only while the collection is available
+// (the manifest is loaded; in beta also only in test mode), and it is dropped BEFORE the 4-entry limit.
+test('a #starwars entry: shown to the kids; hidden from them in beta and on a page without the manifest', () => {
+  const news = [entry('sw', '2026-11-12', { link: '#starwars' }), entry('cr', '2026-11-10', { link: '#creatures' })];
+  const kids = { news, ready: true, parent: false, starwars: true };
+  assert.deepEqual(ids(load(kids)), ['sw', 'cr'], 'kids: released');
+  assert.deepEqual(ids(load({ ...kids, swBeta: true })), ['cr'], 'kids: beta');
+  assert.deepEqual(ids(load({ news, starwars: true, swBeta: true })), ['sw', 'cr'], 'beta: parents on the catalog');
+  assert.deepEqual(ids(load({ ...kids, starwars: false })), ['cr'], 'a page without the manifest');
+  const [n] = load({ news, starwars: true }).news();
+  assert.equal(n.href, '#starwars');
+});
+
+test('a hidden #starwars entry does not take one of the 4 places', () => {
+  const news = [
+    entry('sw', '2026-11-15', { link: '#starwars' }),
+    ...['01', '02', '03', '04', '05'].map((d) => entry(`n${d}`, `2026-11-${d}`)),
+  ];
+  const kids = { news, ready: true, parent: false, starwars: true };
+  assert.deepEqual(ids(load({ ...kids, swBeta: true })), ['n05', 'n04', 'n03', 'n02']);
+  assert.deepEqual(ids(load(kids)), ['sw', 'n05', 'n04', 'n03']);
+});
+
+test('release day 2026-12-24: the kids of both sites get the real Star Wars entry, linked to the album', () => {
+  for (const lang of ['uk', 'es']) {
+    const KF = load({ lang, news: loadContent(), now: Date.parse('2026-12-24T12:00:00Z'), ready: true, parent: false, starwars: true });
+    assert.equal(KF.news().find((n) => n.id === 'starwars')?.href, '#starwars', lang);
   }
 });

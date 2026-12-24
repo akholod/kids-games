@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'starwars',
+    date: '2026-12-24',
+    sites: ['uk', 'es'],
+    icon: '🚀',
+    link: '#starwars',
+    uk: {
+      title: 'Нові картки: Зоряні війни! 🚀',
+      text: 'Збери 200 героїв галактики! Відкривай пакунки, перевертай картки — там досьє героя — і обмінюйся повторками з друзями.',
+    },
+    es: {
+      title: '¡Nuevas cartas: Star Wars! 🚀',
+      text: '¡Colecciona 200 héroes de la galaxia! Abre sobres, da la vuelta a las cartas para ver su ficha e intercambia las repetidas con tus amigos.',
+    },
+  },
+  {
     id: 'english-bedroom',
     date: '2026-12-07',
     sites: ['uk', 'es'],
