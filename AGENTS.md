@@ -11,6 +11,10 @@ Sites (personal account, `*.workers.dev`; old https://keeper-fun-games.surge.sh 
 
 ## Structure
 - `index.html` + `catalog.js` — catalog (game list, coins, card album with packs — three collections: football cards, creatures and Star Wars, switched in the Album tab, `#creatures` / `#starwars` deep links — achievements, login/new player with a quick shirt choice).
+- `home/` — the home screen «Моя школа / Mi cole» (plan `.pi/plan-school.md`): a pixel-art school with a yard where the pupil walks to a room and opens its games. ES modules without a build: `main.js` = the only module that knows the site's globals (`KF`, `KFMistakes`, `KFCatalog` = the bridge to `catalog.js`: player menu, exchanger count, albums, `toSchool`), history and Esc; `places.js` (rooms, yard, `layout({ width, height, dpr, rooms, pad })`, `ambience(date)` = evening 20–7, snow 1 Dec–15 Feb, tree 6 Dec–7 Jan) and `walk.js` = pure, unit-tested; `school.js` (`mountSchool(root, opts)`), `painter.js`/`scene.js`/`yard.js`/… drawing, `room.js`, `hud.js`, `text.js` (uk/es), `dev.html` (dev page, not deployed). `KF.HOME_ON` decides (`HOME_STATUS` in kf.js + the gate script in `index.html`, changed together: `tests/unit/home-gate.test.mjs`); any failure → the old list. `?home=list` / `?home=school` per tab. A game's room = `place` in `KF.GAMES`; new rooms are added as new floors, old ones never move; `mixedRounds: true` = rounds of different lengths (the record has no «of N» and no stars).
+- `shared/pad.js` — on-screen arrows for touch screens (ES module, no knowledge of the school): `createPad({ labels, shape, arrow, onChange, action, onAction })`, `padBox`, `wantsPad`; reuse it in new games with walking.
+- `shared/sfx.js` (`window.KFSfx`) — 16 synthesised sounds, no audio files: `play(name, opts)` never throws, `muted`/`toggle`/`onChange` (per device, `kf-sfx-muted`), `duck()` while a microphone listens; speech has priority. `kf-ui.js` plays answers, round results, rewards and puts the one mute button `.kf-sound` into the header; always call it as `window.KFSfx?.`. Mute never silences speech a task needs.
+- `shared/card-fx.js` (`window.KFCardFx`, catalog only) — tilt, foil by rarity, tearing a pack, legend burst; no coins or state in it.
 - `profile/` (`index.html` + `profile.js`) — player profile: FIFA-style player card with stats, shirt editor (patterns, colours, picture or number 1–99, special shirts unlocked by achievements), rename and PIN change (both need the current PIN).
 - `shared/kit.js` — shirt avatars (`globalThis.KFKit`): the stored format `k:<pattern>:<c1>:<c2>:<mark>` (old bare-emoji avatars stay valid), choices, `valid`/`parse`/`format`, special-shirt unlocks and the SVG renderer `KFKit.svg(kit, opts)`; also imported by the Worker to validate avatars, so no DOM at load time. Loaded before `kf.js` on the catalog and the profile.
 - `games/<slug>/` — one game per folder, no build step: `index.html` (markup + inline CSS), `game.js` (game code, classic script, IIFE),
@@ -53,7 +57,7 @@ Sites (personal account, `*.workers.dev`; old https://keeper-fun-games.surge.sh 
   visible focus, hover states, no swipe-only or hover-only actions.
 - UI text: Ukrainian by default; tasks may mix UA/ES/EN on purpose (see IDEAS.md).
 - Short rounds (2–5 min), instant feedback, celebrate wins. Exam-prep practice rounds (the school units' stations, math-exam training) end gently at the 3rd mistake with no coins (`unit.practice = { strikes: 3 }`; coins are held until a round finishes); records and stars are never lost.
-- Every game: include `../../shared/kf.css`, `cards.js`, `kf.js`, `kf-ui.js`, `kf-game.js`; call `KF.answer(slug, correct)` per answer
+- Every game: include `../../shared/kf.css`, `cards.js`, `kf.js`, `sfx.js`, `kf-ui.js`, `kf-game.js` (in this order; `tests/unit/sfx-tags.test.mjs`); call `KF.answer(slug, correct)` per answer
   and `KF.finishGame(slug, { score, max })` at round end; add a "back to catalog" link (`../../`).
 - Rewards must not be farmable: pay less for easy content (`KF.answer(slug, ok, { coin: 0.5 })`, `finishGame(..., { bonus })`)
   and pay the perfect-round bonus only until a level is done perfectly once. Every game's coins pass a daily budget in
@@ -63,7 +67,7 @@ Sites (personal account, `*.workers.dev`; old https://keeper-fun-games.surge.sh 
 - New exam unit (school subject/unit): folder `games/<slug>/` with `index.html` (copy the `sociales-planeta` stub: `exam.css` link, unit `<style>` only for what is unit-specific, `<main id="exam-root">`, scripts incl. `shared/exam/exam.js`+`types.js`),
   `content.js` (`window.<NAME> = ` an `ExamUnit`: slug = folder, stations with tasks, `exam.perStation`; optional `strings`/`lists`/`hues`/`sampling`/`round`) and `game.js` (`KFExam.mount(unit, { art, types })`);
   only for task types beyond choice/tf/sort/order/pairs/label/fill/pick add `types.js` (renderers `(task, work, ctx)`) and `art.js`. Then `KF.GAMES` entry (`beta`), run `tests/unit/exam-content.test.mjs` (add the unit there), add an e2e spec (see `exam-engine.spec.mjs`: a content-only unit via `page.route`).
-- New game → add entry to `GAMES` in `shared/kf.js`: `beta` while in progress (visible only in test mode), then `ready`.
+- New game → add entry to `GAMES` in `shared/kf.js` with its room `place`: `beta` while in progress (visible only in test mode), then `ready`.
 - What's new: whenever a new game, new tasks/units or a new feature reaches the kids (release to `ready` or new content in a released game), add an entry to `shared/news.js` in the same change (id, `date` = release day, `sites`, `icon`, `game` or `link`, uk + es `{ title, text }`: short, simple words for an 8-year-old; es = Spain Spanish, «tú», no Cyrillic). **Show the proposed texts (both languages) to the user and get them approved before deploying**; never deploy an unapproved entry.
 - Language: `KF.lang` (`'uk' | 'es'`, from `KF_SITE`; never use hostname/`navigator.language`). `?lang=es` / `?lang=uk` forces it in the tab (like `?parent`), `?lang=off` drops it.
   Texts: `const T = KF.i18n({ uk: {...}, es: {...} })`, `T('key', { n })`, `T.apply()` for `[data-i18n*]`; missing es key → uk. The uk dictionary keeps today's exact text. Spanish site: Spain Spanish, «tú», no Cyrillic.
@@ -90,3 +94,27 @@ Sites (personal account, `*.workers.dev`; old https://keeper-fun-games.surge.sh 
   `books/` must never be uploaded). Needs `wrangler login` to the personal account (`account_id` in `wrangler.jsonc`).
 - Local: `wrangler dev --local --persist-to ~/.cache/kf-wrangler-state --port 8790 > ~/.cache/kf-dev.log 2>&1` (Spanish: add `--env es`, other port)
   (logs must go outside the project, otherwise the asset watcher reload-loops).
+
+<!-- BACKLOG.MD GUIDELINES START -->
+<!-- backlog.md-instructions-version: 1.57.4 -->
+<CRITICAL_INSTRUCTION>
+
+## Backlog.md Workflow
+
+This project uses Backlog.md for task and project management.
+
+**At the beginning of each conversation in this project, run `backlog instructions overview` before answering or taking action. Re-read it only if you have not read it yet in the current conversation.**
+
+Use the overview to decide whether to search, read, create, or update Backlog tasks.
+
+Before task lifecycle actions, read the matching detailed guide:
+- `backlog instructions task-creation` before creating or splitting tasks
+- `backlog instructions task-execution` before planning, changing status or assignee, adding a plan or implementation notes, or implementing task work
+- `backlog instructions task-finalization` before checking acceptance criteria, writing final summaries, or moving tasks to terminal statuses
+
+Use `backlog <command> --help` before running unfamiliar commands. Help shows options, fields, and examples.
+
+Do not edit Backlog task, draft, document, decision, or milestone markdown files directly. Use the `backlog` CLI so metadata, relationships, and history stay consistent.
+
+</CRITICAL_INSTRUCTION>
+<!-- BACKLOG.MD GUIDELINES END -->

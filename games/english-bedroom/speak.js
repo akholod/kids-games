@@ -70,12 +70,15 @@ window.EBSpeak = /** @type {EBSpeakApi} */ (
         // no KFG on the page
       }
       return new Promise((resolve) => {
+        /** No sound effects while the mic is open: the recogniser would hear them. */
+        const release = window.KFSfx?.duck();
         /** @type {any} */
         let rec;
         try {
           rec = new Ctor();
         } catch {
           blocked = 'unsupported';
+          release?.();
           resolve({ error: 'unsupported' });
           return;
         }
@@ -90,6 +93,7 @@ window.EBSpeak = /** @type {EBSpeakApi} */ (
         const finish = () => {
           if (done) return;
           done = true;
+          release?.();
           clearTimeout(safety);
           clearTimeout(hard);
           if (active === rec) {

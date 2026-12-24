@@ -118,18 +118,25 @@ interface KFNewsItem {
 type KFCategoryId = 'math' | 'english' | 'fun' | 'sociales' | 'ukrainian' | 'lengua';
 type KFGameStatus = 'ready' | 'beta' | 'soon';
 
+/** A room or a corner of the school where a game lives (home/places.js). */
+type KFPlace = 'lab' | 'globe' | 'library' | 'english' | 'math' | 'horreo' | 'ark' | 'stadium';
+
 interface KFGame {
   slug: string;
   /** Ukrainian title (the Spanish one is in `es`; siteGames() resolves both). */
   title: string;
   emoji: string;
   category: KFCategoryId;
+  /** Its room on the home screen «Моя школа». */
+  place: KFPlace;
   desc: string;
   status: KFGameStatus;
   sites: KFLang[];
   es: { title: string; desc: string };
   /** An exam unit (KFExam) with a review round: the catalog card shows the «🔁 N» badge that opens `games/<slug>/?fallos`. */
   reviewRound?: boolean;
+  /** Its rounds have different lengths: the best score has no «out of» and no stars in the school. */
+  mixedRounds?: boolean;
 }
 
 interface KFCategory {
@@ -434,6 +441,8 @@ interface KFTradeAPI {
 
 interface KFEvents {
   change: KFState;
+  /** After `KF.answer`: everything is counted and saved already. */
+  answer: { slug: string; correct: boolean };
   /** Wallet change (can be negative). Not fired for the credit of a round purse: see 'settle'. */
   coins: number;
   achievement: KFAchievement;
@@ -494,6 +503,8 @@ interface KFAPI {
   PACK_PRICE: number;
   PACK_SIZE: number;
   TEST_MODE: boolean;
+  /** The home screen is «Моя школа» (home/) instead of the list of games. */
+  HOME_ON: boolean;
   /** false without Web Locks (`navigator.locks`): tabs are not coordinated, trade actions must stay disabled. */
   syncSafe: boolean;
   AVATARS: string[];
@@ -589,12 +600,41 @@ interface KFUIAPI {
   /**
    * Settlement row on a finish screen + animation into the header coin pill. Call it in the same task as KF.finishGame.
    * Placed into `opts.into`, else `[data-kf-settle]` inside `finishRoot`, else before the first button block.
-   * Nothing (and an old row removed) for `credited: 0`; the same receipt again returns the existing row.
+   * `opts.win` overrides when the win sound plays. Nothing (and an old row removed) for `credited: 0`; the same receipt again returns the existing row.
    */
-  roundResult(finishRoot: Element, receipt: KFRoundReceipt, opts?: { into?: Element | null }): HTMLElement | null;
+  roundResult(finishRoot: Element, receipt: KFRoundReceipt, opts?: { into?: Element | null; win?: boolean }): HTMLElement | null;
   /** Gentle «the match coins will be lost» warning before leaving an unfinished round with a non-empty purse; resolves true to leave (immediately when there is nothing to lose). */
   confirmLeave(): Promise<boolean>;
   SYNC: Record<string, { short: string; long: string }>;
+}
+
+// ---- card-fx.js (catalog only) ----
+
+/** `document` event 'kf-card-fx', detail = { type, rarity?, col? }: the moments for sounds. */
+type KFCardFxMoment = 'tear-start' | 'tear-done' | 'reveal' | 'legend-burst';
+
+interface KFCardFxTear {
+  /** 0…1, how much of the edge is torn. */
+  readonly progress: number;
+  /** Tears the rest by itself; returns how long it takes, ms (0 with reduced motion). The hand gesture ends here. */
+  run(): number;
+  /** Fully torn now. */
+  end(): void;
+  destroy(): void;
+}
+
+interface KFCardFxAPI {
+  /** Children of a tiltable card: a sliding shadow + the tilt layer around `inner` (the flip keeps its own rotateY). */
+  layers(inner: HTMLElement): HTMLElement[];
+  /** Adds the light of the rarity to a card face (common: nothing; legend: rainbow foil); `back` = only at the edges, the text stays clean. */
+  foil(face: HTMLElement, rarity: string, opts?: { back?: boolean }): HTMLElement;
+  /** Tilt after the mouse / finger; a drag never becomes a click. Returns destroy(). No-op with reduced motion. */
+  tilt(card: HTMLElement, opts?: { rarity?: string; hit?: HTMLElement; calm?: () => boolean; intro?: boolean }): () => void;
+  /** Tearable pack art; reduced motion: no gesture, run() = 0. */
+  tear(hit: HTMLElement, pack: HTMLElement, on?: { onStart?: () => void; onTorn?: () => void }): KFCardFxTear;
+  /** Sparks + a ring from the middle of `host`; removes itself. Returns stop(). */
+  burst(host: HTMLElement, opts?: { rarity?: string }): () => void;
+  emit(type: KFCardFxMoment, detail?: { rarity?: string; col?: string }): void;
 }
 
 // ---- math-exam engine (games/math-exam/ENGINE-API.md) ----
@@ -669,6 +709,7 @@ interface MathExamAPI {
 
 declare var KF: KFAPI;
 declare var KFUI: KFUIAPI;
+declare var KFCardFx: KFCardFxAPI;
 declare var KF_SITE: { lang: KFLang };
 declare var KF_CARDS: KFCard[];
 declare var KF_CREATURES: KFCreature[];
@@ -685,6 +726,7 @@ declare var QUIZ_QUESTIONS: any;
 interface Window {
   KF: KFAPI;
   KFUI: KFUIAPI;
+  KFCardFx: KFCardFxAPI;
   KF_SITE: { lang: KFLang };
   KF_CARDS: KFCard[];
   KF_CREATURES: KFCreature[];
@@ -702,3 +744,18 @@ interface Window {
   __goalkeeper: any;
   __album: any;
 }
+
+/** What the catalog page (catalog.js) offers to the school (home/main.js). Exists only when `KF.HOME_ON`. */
+interface KFCatalogAPI {
+  /** The player button: a guest signs in, an expired session enters the PIN, a player gets «my profile / another player». */
+  player(): void;
+  /** Invitations and received cards waiting in the exchanger. */
+  tradeCount: number;
+  /** Called when `tradeCount` changes. */
+  onTrade: (() => void) | null;
+  /** Builds the card albums now (they wait for their first view, so that the school appears first). */
+  buildAlbums(): void;
+  /** Back from the album or the awards to the school; null while the school does not run. */
+  toSchool: (() => void) | null;
+}
+declare var KFCatalog: KFCatalogAPI | undefined;

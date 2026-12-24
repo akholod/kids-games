@@ -223,7 +223,12 @@ export const playSimonMemory = async (page, tap, { missAt = [], press } = {}) =>
       misses.splice(miss, 1);
       await hitZone(s.wrong);
     } else for (const z of s.seq) await hitZone(z);
-    await page.waitForFunction(() => window.__simon.phase !== 'input' || window.__simon.screen === 'finish', null, { timeout: 15_000 });
+    // or already the next, longer sequence: sped up, its «show» phase can pass between two polls
+    await page.waitForFunction(
+      (n) => window.__simon.phase !== 'input' || window.__simon.screen === 'finish' || window.__simon.seq.length !== n,
+      s.seq.length,
+      { timeout: 15_000 },
+    );
   }
   throw new Error('simon memory round did not finish');
 };

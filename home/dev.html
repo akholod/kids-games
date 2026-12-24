@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="uk">
+<meta charset="utf-8">
+<title>Моя школа: сторінка розробки</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="school.css">
+<style>
+html,body{height:100%;margin:0}body{display:flex;flex-direction:column;background:#1b1830}
+#root{flex:1;min-height:0}#bar{display:flex;flex-wrap:wrap;gap:4px 14px;padding:6px 10px;background:#fcf8ea;font:600 13px/1.6 system-ui}#bar[hidden]{display:none}#bar label{white-space:nowrap}
+</style>
+<!--
+  Not deployed (.assetsignore). Fake data for the school; the state is in the address, words joined with "&":
+  bar          shows the switches above the scene (or press «.»)
+  es winter evening tree guest calm nolast nokit
+  nosound      a site without shared/sfx.js
+  news=N       news of the exchanger;  name=…  the player's name
+  pad nopad    walking buttons, whatever the device says
+  rooms=5…8    rooms besides the hall;  games=N  games in the library (0…12);  kit=k:<pattern>:<c1>:<c2>:<mark>
+  long         long titles;  locked  a room with announced games only;  lost  a game of an unknown place
+  at=<place>   where the pupil starts;  open=<place>  opens it at once
+  In the console: school (the handle), log (events), setState({ … }).
+-->
+<form id="bar" hidden></form>
+<div id="root"></div>
+<script src="../shared/sfx.js"></script>
+<script type="module">
+import { mountSchool } from './school.js';
+
+const words = new URLSearchParams(location.hash.slice(1));
+const state = Object.fromEntries(['es', 'winter', 'evening', 'tree', 'guest', 'calm', 'nolast', 'nokit', 'long', 'locked', 'lost'].map((word) => [word, words.has(word)]));
+Object.assign(state, { rooms: Number(words.get('rooms') || 5), games: Number(words.get('games') ?? 4), kit: words.get('kit') || 'k:stripes:red:white:1', coins: Number(words.get('coins') || 248), news: Number(words.get('news') || 0), sound: !KFSfx.muted, due: true });
+
+const G = (slug, uk, es, best = 0, max = 10, due = null) => ({ slug, uk, es, best, max, due });
+const GAMES = {
+  english: [G('english-animals', 'Animals', 'Animals', 7, 10, 0), G('english-bedroom', 'Bedroom', 'Bedroom', 0, 10, 0), G('word-match', 'Команда слів', 'Equipo de palabras', 4)],
+  math: [G('math-exam', 'Examen de mates', 'Examen de mates', 8, 10, 0), G('column-math', 'Стовпчиком!', '¡En columna!', 3, 12)],
+  lab: [G('naturales-animales', 'Сафарі-експедиція', 'Expedición safari', 6, 10, 3), G('naturales-entorno', 'Conozco mi entorno', 'Conozco mi entorno', 10, 10, 0)],
+  library: [G('lengua-mundo', 'Lenguas por el mundo', 'Lenguas por el mundo', 9, 10, 2), G('lengua-poemas', 'La liga de las palabras', 'La liga de las palabras', 2, 10, 0), G('chytanka', 'Читанка-мандрівка', 'Lectura en ucraniano'), G('dictado', 'Dictado del míster', 'Dictado del míster', 7)],
+  globe: [G('sociales-planeta', 'El planeta donde vivimos', 'El planeta donde vivimos', 9, 10, 0), G('sociales-clima', 'La vuelta al mundo en globo', 'La vuelta al mundo en globo', 0, 10, 0)],
+  stadium: [G('goalkeeper', 'Воротар', 'Portero', 18, 20), G('penalty-multiply', 'Пенальті-множення', 'Penaltis de multiplicar', 7), G('football-quiz', 'Футбольний квіз', 'Quiz de fútbol'), G('coach-simon', 'Тренер-Саймон', 'Simón dice', 5, 12)],
+  horreo: [G('cultura-asturiana', 'Cultura asturiana', 'Cultura asturiana', 8, 10, 0)],
+  ark: [G('religion', 'Ноїв ковчег', 'El arca de Noé', 10, 10, 12)],
+  pier: [],
+};
+const LONG = { uk: 'Дуже довга назва гри про подорож навколо світу на повітряній кулі', es: 'La vuelta al mundo en globo con los animales y las estaciones del año' };
+
+const make = ({ slug, uk, es, best, max, due }) => {
+  const name = state.es ? es : uk;
+  return {
+    slug,
+    title: state.long ? (state.es ? LONG.es : LONG.uk) : name,
+    desc: state.es ? 'Prepárate para el examen: columnas, multiplicar por 10, 100 y 1000 y problemas.' : 'Готуємось до іспиту: стовпчик, множення на 10, 100, 1000 і задачі.',
+    href: `../games/${slug}/`,
+    reviewHref: due === null ? null : `../games/${slug}/?fallos`,
+    due: state.due ? due || 0 : 0,
+    best,
+    max,
+    plays: best ? 3 : 0,
+    playable: true,
+    beta: slug === 'dictado',
+  };
+};
+const places = () => {
+  const out = Object.fromEntries(Object.entries(GAMES).map(([id, games]) => [id, games.map(make)]));
+  const library = out.library;
+  out.library = Array.from({ length: state.games }, (_, i) => (library[i] ? library[i] : { ...make(G(`new-game-${i + 1}`, `Нова гра ${i + 1}`, `Juego nuevo ${i + 1}`, i % 3 ? 4 : 0, 10, 0)), playable: i % 5 !== 0 }));
+  for (const id of ['art', 'music', 'computer'].slice(0, state.rooms - 5)) out[id] = [];
+  if (state.locked) out.math = out.math.map((game) => ({ ...game, playable: false }));
+  if (state.lost) out.kitchen = [make(G('cooking', 'Кухня', 'La cocina'))];
+  return out;
+};
+const data = () => {
+  const all = places();
+  return {
+    lang: state.es ? 'es' : 'uk',
+    places: all,
+    last: state.nolast ? null : all.lab[0],
+    player: state.guest ? null : { name: words.get('name') || (state.es ? 'Leo' : 'Лев'), kit: state.nokit ? null : KIT(state.kit), look: null },
+    coins: state.coins,
+    albumNews: state.news || 0,
+    sound: state.sound,
+    season: state.winter ? 'winter' : 'none',
+    evening: state.evening,
+    tree: state.tree,
+    paused: false,
+  };
+};
+const KIT = (text) => {
+  const [, pattern, c1, c2, mark] = text.split(':');
+  return { pattern, c1, c2, mark };
+};
+
+globalThis.log = [];
+const root = document.getElementById('root');
+const mount = () => {
+  globalThis.school = mountSchool(root, {
+    ...data(),
+    ...(state.calm ? { reducedMotion: true } : {}),
+    ...(words.has('pad') || words.has('nopad') ? { pad: words.has('pad') } : {}),
+    ...(words.get('at') ? { spot: { place: words.get('at'), across: 0.5 } } : {}),
+    onAlbum: () => log.push('album'),
+    onAwards: () => log.push('awards'),
+    onProfile: () => log.push('profile'),
+    onSound: words.has('nosound') ? undefined : (on) => {
+      log.push(`sound ${on}`);
+      KFSfx.setMuted(!on);
+      setState({ sound: on });
+    },
+  });
+};
+globalThis.setState = (next) => {
+  Object.assign(state, next);
+  school.update(data());
+  drawBar();
+};
+
+const bar = document.getElementById('bar');
+const drawBar = () => {
+  bar.replaceChildren();
+  const add = (label, input) => bar.appendChild(document.createElement('label')).append(input, ` ${label}`);
+  for (const key of ['es', 'winter', 'evening', 'tree', 'guest', 'nokit', 'nolast', 'long', 'locked', 'lost', 'due']) {
+    const box = Object.assign(document.createElement('input'), { type: 'checkbox', checked: state[key] });
+    box.onchange = () => setState({ [key]: box.checked });
+    add(key, box);
+  }
+  for (const [key, low, high] of [['rooms', 5, 8], ['games', 0, 12], ['coins', 0, 99999], ['news', 0, 120]]) {
+    const box = Object.assign(document.createElement('input'), { type: 'number', min: low, max: high, value: state[key] });
+    box.onchange = () => setState({ [key]: Number(box.value) });
+    add(key, box);
+  }
+  const calm = Object.assign(document.createElement('input'), { type: 'checkbox', checked: state.calm });
+  calm.onchange = () => {
+    state.calm = calm.checked;
+    school.destroy();
+    mount();
+  };
+  add('calm (reduced motion)', calm);
+  const kit = Object.assign(document.createElement('input'), { value: state.kit, size: 26 });
+  kit.onchange = () => setState({ kit: kit.value });
+  add('kit', kit);
+};
+bar.hidden = !words.has('bar');
+document.addEventListener('keydown', (event) => {
+  if (event.key === '.' && event.target.tagName !== 'INPUT') bar.hidden = !bar.hidden;
+});
+mount();
+drawBar();
+if (words.get('open')) school.openPlace(words.get('open'));
+</script>
+</html>

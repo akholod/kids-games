@@ -475,6 +475,7 @@
     clearTimers();
     phase = 'shot-result';
     const good = selected === target;
+    window.KFSfx?.play(good ? 'ok' : 'wrong'); // a shot is not a KF.answer
     results.push(good ? 'save' : 'miss');
     data.shots++;
     if (good) {
@@ -643,7 +644,7 @@
     $('end-tip').textContent = clean ? 'Тібо: «Оце так стіна! Пишаюся тобою.»' : 'Тібо: «Дивись на ноги суперника. Наступний м’яч твій!»';
     // the settlement row («+N 🪙 тепер твої!») already says it; the text only for a round with no coins
     $('earned').textContent = res.credited ? '' : `Зароблено ${res.credited} 🪙`;
-    KFUI.roundResult($('end-screen'), res, { into: $('earned') });
+    KFUI.roundResult($('end-screen'), res, { into: $('earned'), win: saves >= 3 });
     if (clean) KFUI.confetti();
     renderStats();
   }

@@ -1,0 +1,44 @@
+/* The home page around the school. html[data-home] = the view: school, album, awards (set by home/main.js). Loaded only with the school. */
+html[data-home='school'] { overflow: hidden; background: #1b1830; }
+html[data-home='school'] body { height: 100dvh; overflow: hidden; }
+#school { position: fixed; inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
+html[data-home]:not([data-home='school']) #school { display: none; }
+
+/* Album and awards: the usual page without the hero and the tabs; its header stays on top with the way back */
+.home-back { display: inline-flex; gap: 10px; align-items: center; min-height: 52px; padding: 0 20px 0 16px; border: 0; border-radius: 16px; background: var(--lime); box-shadow: 0 4px 0 #071f15; color: var(--ink); font: inherit; font-size: 1.08rem; font-weight: 950; white-space: nowrap; }
+.home-back:active { scale: 0.96; }
+@media (hover: hover) {
+  .home-back:hover { background: #d6f78c; }
+}
+html:is([data-home='album'], [data-home='awards']) body > .hero,
+html:is([data-home='album'], [data-home='awards']) .main > .tabs,
+html:is([data-home='album'], [data-home='awards']) .brand { display: none; }
+html:is([data-home='album'], [data-home='awards']) body > .site-header { position: sticky; top: 0; z-index: 30; }
+html:is([data-home='album'], [data-home='awards']) .main { margin-top: 26px; }
+@media (max-width: 520px) {
+  .home-back { padding: 0 14px 0 12px; font-size: 1rem; }
+  html:is([data-home='album'], [data-home='awards']) .header-inner { gap: 8px; }
+}
+
+/* Parents' test mode: the ribbon folds into a small striped tag at the top edge, with the preview switches */
+.home-test { position: fixed; top: 0; left: 50%; z-index: 60; translate: -50% 0; width: max-content; max-width: calc(100vw - 16px); border-radius: 0 0 14px 14px; background: repeating-linear-gradient(135deg, var(--gold) 0 14px, #ffd36e 14px 28px); box-shadow: 0 6px 18px #0006; color: var(--ink); font-size: 0.86rem; font-weight: 800; }
+.home-test > summary { display: flex; gap: 6px; justify-content: center; align-items: center; height: 26px; padding: 0 14px; cursor: pointer; font-weight: 900; list-style: none; }
+.home-test > summary::-webkit-details-marker { display: none; }
+.home-test .kf-test-ribbon { padding: 4px 14px; background: none; }
+.home-test form { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; justify-content: center; padding: 6px 14px 12px; }
+.home-test label { display: grid; gap: 2px; }
+.home-test :is(select, button, form a) { min-height: 40px; padding: 0 10px; border: 2px solid var(--ink); border-radius: 10px; background: #fffdf5; color: var(--ink); font: inherit; font-weight: 800; }
+.home-test form a { display: inline-flex; align-items: center; }
+/* between the two groups of buttons at the top; a phone has room for the picture only */
+@media (orientation: portrait) {
+  html:not(:has(.school-room)) .home-test:not([open]) { top: 80px; border-radius: 14px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  html:not(:has(.school-room)) .home-test:not([open]) { top: 0; left: calc(50% - 4px); border-radius: 0 0 14px 14px; }
+  html:not(:has(.school-room)) .home-test:not([open]) > summary { justify-content: flex-start; width: 21px; padding: 0 0 0 3px; overflow: hidden; white-space: nowrap; }
+}
+/* a lying phone: over the stairs, between the signs */
+@media (max-height: 559px) and (orientation: landscape) and (pointer: coarse) {
+  html[data-home='school'] .home-test:not([open]) { left: 43%; }
+}
+html:is([data-home='album'], [data-home='awards']) .home-test { position: static; translate: none; width: auto; max-width: none; border-radius: 0; box-shadow: none; }

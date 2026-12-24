@@ -31,9 +31,6 @@
       start: 'На тренування →',
       'kbd.intro': 'Клавіші: 1–9 — зони воріт · Enter — почати · Esc — назад',
       'kbd.play': '1–9 або натисни вогник · Esc — вийти',
-      'sound.aria': 'Без звуку',
-      'sound.on': '🔊 Звук',
-      'sound.off': '🔇 Тихо',
       'goal.aria': 'Ворота: 9 вогників',
       'dots.aria': 'Результати',
       'dot.ok': 'є',
@@ -98,9 +95,6 @@
       start: '¡A entrenar! →',
       'kbd.intro': 'Teclas: 1–9 zonas · Enter empezar · Esc volver',
       'kbd.play': '1–9 o toca una luz · Esc salir',
-      'sound.aria': 'Sin sonido',
-      'sound.on': '🔊 Sonido',
-      'sound.off': '🔇 Silencio',
       'goal.aria': 'Portería: 9 luces',
       'dots.aria': 'Resultados',
       'dot.ok': 'bien',
@@ -146,7 +140,7 @@
   /** @typedef {'memory' | 'commands'} CSMode */
   /** @typedef {'intro' | 'play' | 'finish'} CSScreen */
   /** @typedef {'idle' | 'show' | 'input' | 'feedback' | 'done'} CSPhase */
-  /** @typedef {{ mode: CSMode, level: SimonLevelId, lang: SimonLang, sound: boolean, perfect: Record<string, boolean>, best: Record<string, number> }} CSData */
+  /** @typedef {{ mode: CSMode, level: SimonLevelId, lang: SimonLang, perfect: Record<string, boolean>, best: Record<string, number> }} CSData */
 
   /** @type {CSMode[]} */
   const MODES = ['memory', 'commands'];
@@ -164,11 +158,12 @@
     mode: MODES.includes(saved.mode) ? saved.mode : 'memory',
     level: LEVEL_IDS.includes(saved.level) ? saved.level : 'rookie',
     lang: LANGS.includes(saved.lang) ? saved.lang : ES ? 'en' : 'mix',
-    sound: saved.sound !== false,
     perfect: { ...saved.perfect },
     best: { ...saved.best },
   };
   const store = () => KF.gameData(slug, data);
+  // The site's mute button (KFSfx, header) silences the whole game: lights, whistle and the coach's voice; the command stays on screen.
+  const silent = () => !!window.KFSfx?.muted;
 
   /** @type {CSScreen} */
   let screen = 'intro';
@@ -229,7 +224,7 @@
   /** @type {AudioContext | null} */
   let ac = null;
   const unlockAudio = () => {
-    if (!data.sound) return;
+    if (silent()) return;
     try {
       if (!ac) {
         const Ctx = window.AudioContext || /** @type {any} */ (window).webkitAudioContext;
@@ -243,7 +238,7 @@
   };
   /** @param {number} freq @param {number} dur seconds @param {{ type?: OscillatorType, vol?: number, at?: number, to?: number, wobble?: number }} [o] */
   const tone = (freq, dur, { type = 'triangle', vol = 0.2, at = 0, to, wobble } = {}) => {
-    if (!data.sound || !ac) return;
+    if (silent() || !ac) return;
     try {
       const t = ac.currentTime + at;
       const osc = ac.createOscillator();
@@ -277,10 +272,14 @@
       tone(2350, 0.16, { type: 'sine', vol: 0.09, wobble: 90 });
       tone(2350, 0.28, { type: 'sine', vol: 0.09, wobble: 90, at: 0.2 });
     },
-    yes: () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.18, { at: i * 0.07, vol: 0.16 })),
-    soft: () => tone(392, 0.36, { type: 'sine', to: 262, vol: 0.14 }),
-    thump: () => tone(140, 0.18, { type: 'sine', to: 60, vol: 0.3 }),
-  };
+  }; // right / wrong: the shared sounds (KF.answer → kf-ui.js)
+  window.KFSfx?.onChange((muted) => {
+    if (!muted) unlockAudio();
+    else {
+      KFG.hush();
+      ac?.suspend().catch(() => {});
+    }
+  });
 
   // ---------- the goal ----------
 
@@ -380,10 +379,6 @@
     $('lang-group').hidden = mode !== 'commands';
     $('level-hint').textContent = T(`hint.${mode}.${level}`);
   }
-  function renderSound() {
-    $('mute').textContent = T(data.sound ? 'sound.on' : 'sound.off');
-    $('mute').setAttribute('aria-pressed', String(!data.sound));
-  }
   /** @param {HTMLElement} b */
   function choose(b) {
     if (b.dataset.mode) mode = /** @type {CSMode} */ (b.dataset.mode);
@@ -398,13 +393,6 @@
   $('intro').addEventListener('click', (e) => {
     const b = hit(e, '[data-mode],[data-level],[data-lang]');
     if (b) choose(b);
-  });
-  $('mute').addEventListener('click', () => {
-    data.sound = !data.sound;
-    store();
-    if (data.sound) unlockAudio();
-    else KFG.hush();
-    renderSound();
   });
 
   // ---------- memory ----------
@@ -454,7 +442,6 @@
       misses = 0;
       KF.answer(slug, true, { coin: LEVELS[level].coin });
       drawBar();
-      later(260, sfx.yes);
       if (seq.length >= ROUND) {
         say(T('mem.won'));
         later(1300, finish);
@@ -471,10 +458,7 @@
     KF.answer(slug, false);
     misses++;
     const right = seq[pos];
-    later(260, () => {
-      sfx.soft();
-      zoneEls[right].classList.add('lit', 'hint');
-    });
+    later(260, () => zoneEls[right].classList.add('lit', 'hint'));
     if (misses >= 2) {
       say(T('mem.missEnd'));
       later(2100, finish);
@@ -505,7 +489,7 @@
     setZones(true);
     const text = SimonEngine.spoken(cmd);
     say(text, { lang: cmd.lang });
-    if (data.sound) KFG.say(text, cmd.lang);
+    if (!silent()) KFG.say(text, cmd.lang);
     const ballMs = ms(LEVELS[level].commands.ballMs);
     runLane(ballMs);
     later(LEVELS[level].commands.ballMs, () => resolveShot(null));
@@ -559,16 +543,11 @@
     if (v === 'save') {
       light(right, 900);
       mark(right, '🧤');
-      sfx.yes();
     } else if (v === 'goal') {
       zoneEls[right].classList.add('hint');
       mark(right, '⚽');
       if (zone !== null) mark(zone, '🧤', true);
-      sfx.thump();
-    } else if (v === 'fooled') {
-      mark(zone, '🧤', true);
-      sfx.soft();
-    } else sfx.yes();
+    } else if (v === 'fooled') mark(zone, '🧤', true);
     const says = SimonEngine.SAYS[cmd.lang];
     const title = v === 'goal' && zone === null ? T('v.late') : T(`v.${v}`);
     const sub = v === 'held' || v === 'fooled' ? T(`v.${v}.sub`, { says }) : '';
@@ -605,9 +584,9 @@
   // A note once a session when the coach can't speak the commands (the text on screen is enough to play).
   function voiceCheck() {
     const need = cmdLangs();
-    const missing = data.sound && mode === 'commands' && need.some((l) => !KFG.canSay(l, SimonEngine.phrases(l)[0]));
+    const missing = !silent() && mode === 'commands' && need.some((l) => !KFG.canSay(l, SimonEngine.phrases(l)[0]));
     // the commands are pre-recorded clips: load them before the first whistle
-    if (data.sound && mode === 'commands') for (const l of need) for (const p of SimonEngine.phrases(l)) KFG.preload(p, l);
+    if (!silent() && mode === 'commands') for (const l of need) for (const p of SimonEngine.phrases(l)) KFG.preload(p, l);
     $('voice-note').hidden = !missing || voiceNoted;
     if (missing) voiceNoted = true;
   }
@@ -803,7 +782,7 @@
         return [...results];
       },
       get sound() {
-        return data.sound;
+        return !silent();
       },
       get timeScale() {
         return timeScale;
@@ -816,5 +795,4 @@
   }
 
   renderIntro();
-  renderSound();
 })();

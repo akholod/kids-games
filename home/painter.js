@@ -1,0 +1,194 @@
+// Puts the school on a canvas. The scene is baked once into an offscreen canvas; after that only small rectangles are repainted:
+// the pupil, a room that lights up, a tag, the patches that move by themselves, snowflakes.
+import { noise, Pixels } from './pixel.js';
+import { drawPupil, playerColors } from './pupil.js';
+import { badgePoint, drawBadge, drawChoice, drawInFront, drawSchool } from './scene.js';
+
+/** Scene pixels around the pupil's feet that belong to him. */
+const PUPIL = { w: 34, h: 46, footX: 17, footY: 43 };
+const SNOW = '#f4f2ff';
+
+/** @typedef {{ x: number, y: number, w: number, h: number }} Box */
+/** What the scene shows right now. @typedef {{ x: number, y: number, dir: 'side' | 'front' | 'back', phase: number, flip: boolean, onPath: boolean, chosen: string | null }} View */
+
+const touches = (/** @type {Box} */ a, /** @type {Box} */ b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+/**
+ * @param {{
+ *   plan: SchoolPlan, titleOf: (id: string) => string, winter: boolean, tree: boolean, evening: boolean,
+ *   kit: KFKit, look: SchoolLook, due: Record<string, number>,
+ * }} options
+ */
+export const createPainter = ({ plan, titleOf, winter, tree, evening, kit, look, due }) => {
+  const scene = drawSchool(plan, { titleOf, winter, tree });
+  const bake = (/** @type {Pixels} */ pixels, colors = null) => pixels.toCanvas({ evening, colors });
+
+  let base = bake(scene.pixels);
+  /** Pictures made on first use; thrown away when the light or the player changes. @type {Map<string, any>} */
+  const cache = new Map();
+  const cached = (/** @type {string} */ key, /** @type {() => any} */ make) => {
+    if (!cache.has(key)) cache.set(key, make());
+    return cache.get(key);
+  };
+  const forget = (/** @type {string} */ prefix) => {
+    for (const key of cache.keys()) if (key.startsWith(prefix)) cache.delete(key);
+  };
+
+  /** Which picture each mover shows. */
+  const shownPicture = scene.movers.map(() => 0);
+  const moverCanvas = (/** @type {number} */ i) =>
+    cached(`mover ${i} ${shownPicture[i]}`, () => bake(scene.movers[i].picture(shownPicture[i])));
+
+  const pupilCanvas = (/** @type {View['dir']} */ dir, /** @type {number} */ phase, /** @type {boolean} */ flip) =>
+    cached(`pupil ${dir} ${phase} ${flip}`, () => {
+      const g = new Pixels(PUPIL.w, PUPIL.h);
+      g.lighting = true;
+      for (let x = -7; x <= 7; x++)
+        for (let y = -1; y <= 1; y++) if (Math.abs(x) + Math.abs(y) * 3 < 8 && (x + y) & 1) g.dot(PUPIL.footX + x, PUPIL.footY + y, 'k0');
+      drawPupil(g, PUPIL.footX, PUPIL.footY, kit, look, dir, phase, flip);
+      return bake(g, playerColors(kit, look));
+    });
+  const choice = (/** @type {string} */ id) =>
+    cached(`choice ${id}`, () => {
+      const { pixels, ...box } = drawChoice(plan, id, titleOf(id));
+      return { box, canvas: bake(pixels) };
+    });
+  const inFront = () =>
+    cached('front', () => drawInFront(plan, titleOf, winter).map(({ pixels, ...box }) => ({ box, canvas: bake(pixels) })));
+
+  const badge = (/** @type {string} */ id) =>
+    cached(`badge ${id} ${due[id]}`, () => {
+      const pixels = drawBadge(due[id]);
+      const [x, y] = badgePoint(plan, plan.places[id], pixels.width);
+      return { box: { x, y, w: pixels.width, h: pixels.height }, canvas: bake(pixels) };
+    });
+  const badges = () =>
+    Object.keys(plan.places)
+      .filter((id) => due[id] > 0)
+      .map(badge);
+
+  // Snow falls outside only.
+  const { building, shape } = plan;
+  const outdoors = (/** @type {number} */ x, /** @type {number} */ y) =>
+    y < plan.height - 4 &&
+    (shape === 'tall' ? y > 40 && (y < building.top - 14 || y > building.ground) : x > building.x + building.width + 16);
+  const flakes = !winter
+    ? []
+    : Array.from({ length: Math.round((plan.width * plan.height) / 1500) }, (_, i) => ({
+        x: Math.floor(noise(i, 31) * plan.width),
+        y: Math.floor(noise(i, 47) * plan.height),
+        w: i % 4 ? 1 : 2,
+        h: i % 4 ? 1 : 2,
+        speed: 1 + (i % 3),
+      })).filter(({ x, y }) => outdoors(x, y));
+  const dropFlake = (/** @type {typeof flakes[number]} */ flake) => {
+    flake.y += flake.speed;
+    if (flake.y & 4) flake.x += 1;
+    if (outdoors(flake.x, flake.y)) return;
+    if (shape === 'tall') {
+      flake.y = flake.y > building.ground ? building.ground + 1 : 41;
+      flake.x %= plan.width;
+    } else {
+      const left = building.x + building.width + 17;
+      flake.y = 0;
+      flake.x = left + ((flake.x * 7 + 13) % (plan.width - left - 2));
+    }
+  };
+
+  const pupilBox = (/** @type {View} */ view) => ({
+    x: Math.round(view.x) - PUPIL.footX,
+    y: Math.round(view.y) - PUPIL.footY,
+    w: PUPIL.w,
+    h: PUPIL.h,
+  });
+
+  return {
+    /** The whole scene. @type {Box} */
+    all: { x: 0, y: 0, w: plan.width, h: plan.height },
+    pupilBox,
+    /** The part of the scene that changes when a place lights up. @returns {Box} */
+    choiceBox: (/** @type {string} */ id) => choice(id).box,
+
+    /** Repaints rectangles of the scene; everything that touches them is drawn again, in order. */
+    paint(/** @type {CanvasRenderingContext2D} */ ctx, /** @type {Box[]} */ boxes, /** @type {View} */ view) {
+      if (!boxes.length) return;
+      const changed = (/** @type {Box} */ box) => boxes.some((other) => touches(box, other));
+      ctx.save();
+      ctx.beginPath();
+      for (const { x, y, w, h } of boxes) ctx.rect(x, y, w, h);
+      ctx.clip();
+      for (const { x, y, w, h } of boxes) ctx.drawImage(base, x, y, w, h, x, y, w, h);
+      scene.movers.forEach((mover, i) => {
+        if (shownPicture[i] && changed(mover)) ctx.drawImage(moverCanvas(i), mover.x, mover.y);
+      });
+      if (view.chosen) {
+        const { box, canvas } = choice(view.chosen);
+        if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+      }
+      for (const { box, canvas } of badges()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+      const pupil = pupilBox(view);
+      if (changed(pupil)) {
+        ctx.drawImage(pupilCanvas(view.dir, view.phase, view.dir === 'side' && view.flip), pupil.x, pupil.y);
+        if (view.onPath) for (const { box, canvas } of inFront()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+      }
+      if (flakes.length) {
+        ctx.fillStyle = SNOW;
+        for (const { x, y, w, h } of flakes) ctx.fillRect(x, y, w, h);
+      }
+      ctx.restore();
+    },
+
+    /** One tick of the small movements; returns the rectangles to repaint. @returns {Box[]} */
+    tick(/** @type {number} */ n) {
+      /** @type {Box[]} */
+      const boxes = [];
+      scene.movers.forEach((mover, i) => {
+        if (n % mover.every) return;
+        shownPicture[i] = (shownPicture[i] + 1) % mover.count;
+        boxes.push(mover);
+      });
+      for (const flake of flakes) {
+        boxes.push({ x: flake.x, y: flake.y, w: flake.w, h: flake.h });
+        dropFlake(flake);
+        boxes.push(flake);
+      }
+      return boxes;
+    },
+
+    /** Day ↔ evening: the same drawing through another colour table. */
+    setEvening(/** @type {boolean} */ on) {
+      evening = on;
+      cache.clear();
+      base = bake(scene.pixels);
+    },
+
+    setPlayer(/** @type {KFKit} */ nextKit, /** @type {SchoolLook} */ nextLook) {
+      kit = nextKit;
+      look = nextLook;
+      forget('pupil');
+    },
+
+    /** New numbers on the red tags; returns the rectangles to repaint. @returns {Box[]} */
+    setDue(/** @type {Record<string, number>} */ next) {
+      const ids = Object.keys(plan.places).filter((id) => (due[id] || 0) !== (next[id] || 0));
+      const before = ids.filter((id) => due[id] > 0).map((id) => badge(id).box);
+      due = next;
+      return [...before, ...ids.filter((id) => due[id] > 0).map((id) => badge(id).box)];
+    },
+
+    /** Pictures a walk will need, to be made one by one while the browser is idle. @returns {(() => void)[]} */
+    preparations() {
+      const steps = [0, 1, 2, 3, 4].flatMap((phase) => [false, true].map((flip) => () => void pupilCanvas('side', phase, flip)));
+      const turns = /** @type {const} */ (['back', 'front']).flatMap((dir) =>
+        [0, 1, 2].map((phase) => () => void pupilCanvas(dir, phase, false)),
+      );
+      return [...steps, ...turns, () => void inFront(), ...Object.keys(plan.places).map((id) => () => void choice(id))];
+    },
+
+    /** Bytes held by the canvases and buffers (for the performance notes). */
+    memory() {
+      const canvases = [base, ...[...cache.values()].flat().map((item) => item.canvas || item)];
+      return canvases.reduce((sum, canvas) => sum + canvas.width * canvas.height * 4, 0) + scene.pixels.ink.length * 2;
+    },
+  };
+};

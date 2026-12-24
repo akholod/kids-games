@@ -19,6 +19,7 @@
     "shared/**/*.js",
     "catalog.js",
     "profile/*.js",
+    "home/**/*.js",
     "games/**/*.js"
   ],
   "exclude": [

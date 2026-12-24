@@ -1,0 +1,264 @@
+/* The home screen «Моя школа». Everything is under .school; --u is one scene pixel (2–6 px), so frames match the picture. */
+.school {
+  --ink: #1b1830;
+  --paper: #fcf8ea;
+  --u: 3px;
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.2;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+.school *,
+.school *::before,
+.school *::after { box-sizing: border-box; }
+.school [hidden] { display: none; }
+:where(.school) button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+:where(.school) a { color: inherit; text-decoration: none; touch-action: manipulation; }
+:where(.school) :is(h2, h3, p, ul, li) { margin: 0; padding: 0; list-style: none; }
+:where(.school) :is(h2, h3) { font-size: inherit; line-height: inherit; letter-spacing: normal; }
+.school-px { display: block; flex: none; image-rendering: pixelated; }
+
+/* A button (and a game's card): a light raised pixel frame, a light upper edge, a thick dark lower one */
+.school-frame {
+  --face: var(--paper);
+  --hi: #fff;
+  --lo: #ccd4e0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: var(--u);
+  border: 0;
+  background: var(--face);
+  box-shadow:
+    0 calc(var(--u) * -1) 0 var(--ink),
+    0 var(--u) 0 var(--ink),
+    calc(var(--u) * -1) 0 0 var(--ink),
+    var(--u) 0 0 var(--ink),
+    inset 0 var(--u) 0 var(--hi),
+    inset 0 calc(var(--u) * -1) 0 var(--lo);
+}
+/* Not a button: flat light words on a dark plate */
+.school-plate {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #1b1830cc;
+  color: #fff6cc;
+}
+.school-frame:is(.is-green) { --face: #9fdc55; --hi: #eaffbf; --lo: #5ab548; }
+.school-frame:is(.is-red) { --face: #d63f45; --hi: #f3907f; --lo: #97283c; color: #fff; }
+.school-frame.is-sand { --face: #f8dfaa; --lo: #eaba78; }
+.school-frame.school-continue { --face: #ffc63e; --hi: #ffeb90; --lo: #f38c36; }
+.school-frame.is-soon { --face: #ccd4e0; --lo: #9ea6bf; }
+
+.school-btn { justify-content: center; height: 54px; min-width: 54px; padding: 0 14px 0 10px; font-size: 17px; font-weight: 850; white-space: nowrap; }
+.school-btn.is-icon { width: 54px; padding: 0; }
+.school :is(a, button).school-frame:active { background-image: linear-gradient(#0000001f 0 0); }
+/* pressed: the thick edge moves to the top */
+.school :is(.school-head, .school-foot, .school-room-head) :is(a, button).school-frame:active {
+  box-shadow:
+    0 calc(var(--u) * -1) 0 var(--ink),
+    0 var(--u) 0 var(--ink),
+    calc(var(--u) * -1) 0 0 var(--ink),
+    var(--u) 0 0 var(--ink),
+    inset 0 calc(var(--u) * 2) 0 var(--lo);
+}
+@media (hover: hover) {
+  .school :is(a, button).school-frame:hover:not(:active) { background-image: linear-gradient(#ffffff40 0 0); }
+}
+.school :focus-visible { outline: 3px solid #fff6cc; outline-offset: calc(var(--u) + 1px); box-shadow: 0 0 0 calc(var(--u) + 7px) var(--ink); }
+.school-frame:focus-visible {
+  outline: 3px solid #fff6cc;
+  box-shadow:
+    0 0 0 var(--u) var(--ink),
+    0 0 0 calc(var(--u) + 7px) var(--ink),
+    inset 0 var(--u) 0 var(--hi),
+    inset 0 calc(var(--u) * -1) 0 var(--lo);
+}
+
+/* ---- The scene and its doors ---- */
+.school-view { position: absolute; inset: 0; overflow: clip; }
+/* Only a small standing phone has a scene higher than the screen */
+.school.is-scrolling .school-view { overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+.school-view::-webkit-scrollbar { display: none; }
+.school-scene { position: relative; min-height: 100%; }
+.school .school-scene:focus { outline: 0; box-shadow: none; }
+.school-door { position: absolute; padding: 0; border: 0; background: none; }
+.school .school-door:focus-visible { outline: 4px solid #fff6cc; outline-offset: -4px; box-shadow: inset 0 0 0 7px var(--ink); }
+.school-door-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.school-prompt { position: absolute; z-index: 1; display: flex; gap: 8px; align-items: center; height: 42px; padding: 0 13px 0 8px; background: #1b1830e6; color: #fff6cc; font-size: 18px; font-weight: 850; white-space: nowrap; pointer-events: none; }
+/* The pupil says it: a bubble with a tail, flat, so nobody takes it for a button */
+.school-prompt.is-speech { justify-content: center; height: auto; min-height: 40px; margin-top: -8px; padding: 7px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); color: var(--ink); font-size: 17px; line-height: 1.15; text-align: center; white-space: normal; }
+.school-prompt.is-speech::after { content: ''; position: absolute; left: var(--tail); top: 100%; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--paper); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); }
+.school kbd { padding: 3px 8px 5px; background: var(--ink); box-shadow: inset 0 -3px 0 #504e78; color: #ffeb90; font: inherit; font-size: 0.94em; font-weight: 900; }
+
+/* No canvas: the doors become plain cards */
+.school.is-plain .school-view { background: #6cc8ee; }
+.school.is-plain .school-scene canvas { display: none; }
+.school.is-plain .school-door { border: 3px solid var(--ink); background: var(--paper); }
+.school.is-plain .school-door-name { position: static; width: auto; height: auto; clip-path: none; font-size: 18px; font-weight: 850; white-space: normal; }
+
+/* ---- Buttons and plates at the edges of the screen (home/hud.js) ----
+   One grid: --edge from the screen to an outline, --row = height of every button, --gap between two outlines. home/places.js knows the
+   height of these rows (HUD) and keeps rooms and signs out of them. */
+.school { --edge: 10px; --line: 3px; --row: 60px; --gap: 8px; --who: 212px; }
+.school.is-compact { --edge: 5px; --line: 2px; --row: 48px; --gap: 4px; --who: 152px; }
+.school-head,
+.school-foot { --u: var(--line); position: absolute; right: calc(var(--edge) + var(--line)); left: calc(var(--edge) + var(--line)); z-index: 2; display: flex; gap: calc(var(--gap) + var(--line) * 2); pointer-events: none; }
+.school-head { top: calc(var(--edge) + var(--line)); justify-content: space-between; align-items: flex-start; }
+.school-foot { bottom: calc(var(--edge) + var(--line)); justify-content: flex-end; align-items: center; }
+.school :is(.school-head, .school-foot) :is(a, button) { pointer-events: auto; }
+.school :is(.school-head, .school-foot) .school-frame { position: relative; height: var(--row); margin: 0; }
+.school :is(.school-head, .school-foot) :is(a, button).school-frame:not(:active, :focus-visible) {
+  box-shadow:
+    0 calc(var(--u) * -1) 0 var(--ink),
+    0 var(--u) 0 var(--ink),
+    calc(var(--u) * -1) 0 0 var(--ink),
+    var(--u) 0 0 var(--ink),
+    inset 0 var(--u) 0 var(--hi),
+    inset 0 calc(var(--u) * -2) 0 var(--lo);
+}
+
+/* who plays: one button, the coins beside it (a phone: under it) */
+.school-who { display: flex; gap: calc(var(--gap) + var(--line)); align-items: center; }
+.school .school-player { gap: 0; width: var(--who); padding: 0 12px 0 0; text-align: left; }
+.school-face,
+.school-thumb { flex: none; align-self: stretch; overflow: hidden; box-shadow: var(--line) 0 0 var(--ink); }
+.school-face { width: var(--row); }
+.school-name { flex: 1; min-width: 0; padding: 0 6px 0 13px; font-size: 18px; font-weight: 850; line-height: 1.12; }
+.school-name > span { display: -webkit-box; overflow: hidden; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.school-name.is-long { font-size: 16px; }
+.school-name.is-wide { font-size: 14px; }
+.school-coins { height: 36px; padding: 0 12px 0 9px; color: #ffeb90; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* where to go: equal columns, however long the words are */
+.school-places { display: grid; grid-auto-columns: var(--row); grid-auto-flow: column; gap: calc(var(--gap) + var(--line) * 2); }
+.school-places.has-words { grid-template-columns: 1fr 1fr; }
+.school-places .school-btn { gap: 9px; min-width: 0; padding: 0 14px 0 10px; }
+.school-places .school-btn.is-icon { width: auto; padding: 0; }
+/* The exchanger's news on the album button */
+.school-news { position: absolute; top: -8px; right: -8px; z-index: 1; min-width: 26px; height: 26px; padding: 0 7px; background: #d63f45; box-shadow: 0 0 0 var(--line) var(--ink); color: #fff; font-size: 16px; font-weight: 900; line-height: 26px; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* what to do: «continue» is the main one */
+.school .school-continue { gap: 0; width: 356px; padding: 0 14px 0 0; }
+.school-thumb { width: 76px; }
+.school-words { flex: 1; min-width: 0; padding: 0 8px var(--line) 13px; }
+.school-words b { display: block; font-size: 20px; font-weight: 950; line-height: 1.05; white-space: nowrap; }
+.school-words span { display: -webkit-box; overflow: hidden; font-size: 14.5px; font-weight: 750; line-height: 1.05; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.school-hint { gap: 10px; height: var(--row); margin-right: auto; padding: 0 16px 0 12px; font-size: 17px; font-weight: 800; white-space: nowrap; }
+.school-keys { display: flex; gap: 4px; }
+.school-keys kbd { padding: 3px 7px 5px; background: #504e78; box-shadow: none; }
+
+.school-status { position: absolute; left: 0; right: 0; bottom: 22%; z-index: 9; display: flex; justify-content: center; pointer-events: none; }
+.school-toast { max-width: calc(100% - 40px); padding: 14px 22px; background: #1b1830e6; font-size: 19px; font-weight: 850; text-align: center; }
+
+/* ---- Walking buttons (shared/pad.js); --pad-w, --pad-h, --pad-m, --pad-deck come from the plan ---- */
+.school.has-pad { --pad-ink: var(--ink); --pad-face: var(--paper); --pad-sign: var(--ink); }
+.school > .kf-pad { position: absolute; left: var(--pad-m); bottom: var(--pad-m); z-index: 2; }
+.school .kf-pad-action { flex: none; gap: 12px; width: 170px; height: var(--row); padding: 0; font-size: 23px; }
+
+/* Phones */
+.school.is-compact .school-player { padding-right: 8px; }
+.school.is-compact .school-name { padding: 0 3px 0 8px; font-size: 15px; }
+.school.is-compact .school-name.is-long { font-size: 13px; }
+.school.is-compact .school-name.is-wide { font-size: 11.5px; }
+.school.is-compact .school-coins { height: 24px; padding: 0 9px 0 6px; font-size: 16px; }
+.school.is-compact .school-news { top: -5px; right: -5px; min-width: 21px; height: 21px; padding: 0 5px; font-size: 14px; line-height: 21px; }
+.school.is-compact .school-continue { width: 230px; padding-right: 3px; }
+.school.is-compact .school-thumb { width: 48px; }
+.school.is-compact .school-words { padding: 0 0 var(--line) 8px; }
+.school.is-compact .school-words b { font-size: 15px; }
+.school.is-compact .school-words span { font-size: 12.5px; line-height: 1.04; }
+.school.is-compact .kf-pad-action { gap: 8px; width: 116px; font-size: 18px; }
+.school.is-compact.is-tall .school-who,
+.school.is-compact.has-pad .school-who { flex-direction: column; gap: calc(var(--line) + 3px); align-items: flex-start; }
+.school.is-compact.is-tall .school-coins,
+.school.is-compact.has-pad .school-coins { margin-left: calc(var(--line) * -1); }
+/* standing: everything below the scene, both buttons as wide as the rest of the screen and as high as the arrows beside them; a scene
+   that scrolls ends above them */
+.school.is-compact.is-tall.has-pad .school-foot { left: calc(var(--pad-m) * 2 + var(--pad-w) + var(--line) + 2px); display: grid; grid-template: var(--row) var(--row) / minmax(0, 1fr); gap: 6px; height: calc(var(--pad-h) - var(--line) * 2); }
+.school.is-compact.is-tall.has-pad :is(.school-continue, .kf-pad-action) { width: 100%; }
+.school.has-pad.is-scrolling { background: #28508f; box-shadow: none; }
+.school.has-pad.is-scrolling .school-scene { overflow: hidden; }
+.school.has-pad.is-scrolling .school-view { bottom: var(--pad-deck); box-shadow: 0 var(--u) 0 var(--ink); }
+
+/* ---- An opened room ---- */
+.school-room { position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: var(--ink); }
+.school-backdrop { position: absolute; left: 0; top: 0; }
+.school-room-head { position: relative; display: flex; gap: 9px; align-items: center; padding: 6px 9px 0; }
+.school-gap { flex: 1; }
+.school-title { display: block; min-width: 0; height: 54px; padding: 0 18px; overflow: hidden; font-size: 23px; font-weight: 950; line-height: 54px; text-overflow: ellipsis; white-space: nowrap; }
+.school-title small { color: #ccd4e0; font-size: 16px; font-weight: 750; }
+.school-room-head .school-coins { height: 54px; padding: 0 14px 0 10px; }
+.school-games { position: relative; flex: 1; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 290px)); gap: 22px; align-content: safe center; justify-content: center; min-height: 0; padding: 12px 24px; overflow: hidden auto; scrollbar-width: none; }
+.school-room[data-count='1'] { --n: 1; }
+.school-room[data-count='2'] { --n: 2; }
+.school-room[data-count='3'] { --n: 3; }
+.school-room:is([data-count='1'], [data-count='2']) .school-games { gap: 60px; }
+.school-game { position: relative; display: grid; grid-template-rows: auto 1fr; justify-items: center; align-content: start; min-width: 0; }
+.school-game > .school-px { position: relative; z-index: 1; margin: var(--u) var(--u) calc(var(--u) * 2); box-shadow: 0 0 0 var(--u) var(--ink), 0 calc(var(--u) * 3) 0 var(--ink); pointer-events: none; }
+.school-card { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; gap: 3px; align-content: start; align-items: start; width: calc(100% - var(--u) * 2); margin-block: 0 var(--u); padding: 10px 14px 13px; }
+.school .school-card h3 { font-size: 20px; font-weight: 900; line-height: 1.15; overflow-wrap: anywhere; text-wrap: balance; }
+.school-card p { display: -webkit-box; overflow: hidden; color: #504e78; font-size: 15.5px; font-weight: 650; line-height: 1.25; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.school-card strong { font-size: 16px; font-weight: 850; }
+.school-card.is-soon { grid-template-rows: auto; padding: 14px; }
+.school-beta { padding: 1px 7px; background: #48296e; color: #fff; font-size: 13px; font-weight: 800; vertical-align: 3px; }
+.school-record { display: flex; gap: 3px; align-items: center; min-height: 27px; font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.school-record .school-px:last-of-type { margin-right: 6px; }
+.school-links { display: flex; gap: 9px; align-self: end; margin-top: 6px; }
+.school-links .school-btn { position: relative; height: 48px; margin: var(--u) var(--u) 0; }
+.school-play { flex: 1; min-width: 0; }
+/* The whole card and its picture lead into the game; 🔁 lies above. The link must not become a containing block (no filter, no
+   transform on hover or press), or its area would shrink to the button. */
+.school-play::after { content: ''; position: absolute; inset: 0; z-index: 1; }
+.school-links .school-play { position: static; }
+.school-links .school-review { z-index: 2; }
+.school-pager { position: relative; display: flex; gap: 12px; align-items: center; justify-content: center; padding: 0 12px 14px; }
+.school-page { height: 48px; padding: 0 16px; font-size: 18px; font-weight: 900; white-space: nowrap; }
+.school-me { position: absolute; left: 10px; bottom: 10px; pointer-events: none; }
+.school-room:not(.is-paged) .school-games { margin-bottom: 0; }
+
+.school.is-mid:not(.is-compact) .school-games { gap: 16px; padding-inline: 18px; }
+.school.is-mid:not(.is-compact) .school-room[data-count='4'] h3 { font-size: 18.5px; }
+.school.is-tall:not(.is-compact) .school-games { grid-template-columns: repeat(2, minmax(0, 310px)); gap: 34px 40px; padding-bottom: 170px; }
+.school.is-tall:not(.is-compact) .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 330px); }
+
+.school.is-compact .school-room-head { gap: 6px; padding: 4px 5px 0; }
+.school.is-compact .school-title { height: 48px; padding: 0 12px; font-size: 19px; line-height: 48px; }
+.school.is-compact .school-title small { display: none; }
+.school.is-compact .school-room-head .school-coins { height: 48px; }
+.school.is-compact .school-room .school-btn { height: 48px; min-width: 48px; font-size: 16px; }
+.school.is-compact .school-card { padding: 7px 10px 9px; }
+.school.is-compact .school-card h3 { font-size: 18px; }
+.school.is-compact .school-card p { font-size: 15px; }
+.school.is-compact .school-record { min-height: 18px; }
+.school.is-compact .school-btn { gap: 7px; padding: 0 9px 0 7px; }
+.school.is-compact .school-links { gap: 6px; }
+.school.is-compact .school-page { height: 48px; font-size: 15px; }
+.school.is-compact .school-pager .school-btn { height: 48px; font-size: 15px; }
+/* standing phone: the picture beside the card */
+.school.is-compact.is-tall .school-games { grid-template-columns: minmax(0, 1fr); gap: 10px; align-content: start; padding: 6px 8px 8px; }
+.school.is-compact.is-tall .school-game { grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto; gap: 10px; align-items: center; }
+.school.is-compact.is-tall .school-game > .school-px { margin: 2px 0 6px 2px; }
+.school.is-compact.is-tall .school-pager { padding-bottom: 8px; }
+.school.is-compact.is-tall .school-room:is(.is-paged, [data-count='4']) .school-me { display: none; }
+/* lying phone: four narrow cards, page buttons in the header's row */
+.school.is-compact:not(.is-tall) .school-games { grid-template-columns: repeat(var(--n, 4), minmax(0, 200px)); gap: 8px; align-content: start; padding: 6px 8px; }
+.school.is-compact:not(.is-tall) .school-card p { display: none; }
+.school.is-compact:not(.is-tall) .school-card { padding: 6px 9px 8px; }
+.school.is-compact:not(.is-tall) .school-card h3 { font-size: 16px; }
+.school.is-compact:not(.is-tall) .school-links { margin-top: 3px; }
+.school.is-compact:not(.is-tall) .school-pager { position: absolute; top: 4px; right: 104px; gap: 6px; padding: 0; }
+.school.is-compact:not(.is-tall) .school-room:is([data-count='3'], [data-count='4']) .school-me { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .school *,
+  .school *::before,
+  .school *::after { transition: none; animation: none; }
+}

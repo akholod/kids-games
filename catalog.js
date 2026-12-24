@@ -157,6 +157,7 @@ const T = KF.i18n({
     'hit.flip': 'Перевернути картку',
     'hit.all': 'Показати всі картки',
     'tip.open': 'Торкнись пакунка або натисни <kbd>Enter</kbd>',
+    'tip.tear': 'Проведи вздовж краю й розірви пакунок! <span class="tip-key">Або <kbd>Enter</kbd></span>',
     'tip.flip': 'Торкнись, щоб перевернути',
     'tip.all': 'Торкнись, щоб побачити всі три',
     'tip.next': 'Торкнись — наступна картка',
@@ -215,6 +216,7 @@ const T = KF.i18n({
     'who.now': 'Зараз грає',
     'who.logout': '👋 Вийти',
     'who.profile': '👕 Мій профіль',
+    'who.other': 'Інший гравець',
     'who.saving': 'Зберігаю…',
     'unsaved.title': 'Ще не все збережено',
     'unsaved.text':
@@ -604,6 +606,7 @@ const T = KF.i18n({
     'hit.flip': 'Dar la vuelta a la carta',
     'hit.all': 'Ver todas las cartas',
     'tip.open': 'Toca el sobre o pulsa <kbd>Enter</kbd>',
+    'tip.tear': '¡Desliza por el borde y rasga el sobre! <span class="tip-key">O pulsa <kbd>Enter</kbd></span>',
     'tip.flip': 'Toca para darle la vuelta',
     'tip.all': 'Toca para ver las tres',
     'tip.next': 'Toca para ver la siguiente',
@@ -663,6 +666,7 @@ const T = KF.i18n({
     'who.now': 'Está jugando',
     'who.logout': '👋 Salir',
     'who.profile': '👕 Mi perfil',
+    'who.other': 'Otro jugador',
     'who.saving': 'Guardando…',
     'unsaved.title': 'Aún no está todo guardado',
     'unsaved.text':
@@ -899,6 +903,9 @@ const T = KF.i18n({
     'iv.gone': 'Esta invitación ya no vale.',
   },
 });
+// The school (home/main.js) is the first view when KF.HOME_ON: what it needs from this page. Without it nothing here changes.
+if (KF.HOME_ON) window.KFCatalog = { player: () => {}, tradeCount: 0, onTrade: null, buildAlbums: () => {}, toSchool: null };
+else delete document.documentElement.dataset.home; // the gate in index.html guessed wrong
 // Load-time dialogs come one at a time: the exchanger's invitations and notices first (they hold «what's new» while
 // they are being decided), then the news. The exchanger sets `hold`; the news section sets `release` (its own check).
 const Intro = { hold: false, release: () => {} };
@@ -1081,7 +1088,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     return el;
   };
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const wait = (ms) => new Promise((r) => setTimeout(r, reduced() ? Math.min(ms, 60) : ms));
+  const fx = KFCardFx;
   const CATS = KF.CARD_CATS;
   const GROUP = { common: T('group.common'), futsal: T('group.futsal'), rare: T('group.rare'), legend: T('group.legend') };
   const BY_ID = new Map(KF.CARDS.map((c) => [c.id, c]));
@@ -1499,7 +1506,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       }
     });
     $(`${pre}-pack-price`).textContent = KF.PACK_PRICE;
-    $(`${pre}-open-pack`).addEventListener('click', () => buyPack(x));
+    bindOpenButton(x);
     $(`${pre}-sell-all`).addEventListener('click', () => sellAll(x, $(`${pre}-sell-all`)));
 
     function updateTile(t) {
@@ -1757,14 +1764,15 @@ function askDialog({ icon, title, text, primary, secondary }) {
     viewCol = COLS.football,
     viewList = null, // ids to step through instead of the album grid (cards of the pack summary)
     viewReturn = null, // where focus goes back when the view was opened from the pack summary
-    side = 'front';
+    side = 'front',
+    untilt = () => {}; // stops the tilt of the shown card
   const viewIds = () => viewList || shownOwned(viewCol.root).map((b) => b.dataset.id);
   const zoomOpen = () => !$('zoom-view').hidden;
 
   function crFlipCard(x, c) {
-    const front = h('span', { className: 'cr-side cr-front' }, crFace(x, c));
-    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(x, c, { back: true })); // loads now: the flip is instant
-    return h('button', { type: 'button', className: 'cr-flip' }, h('span', { className: 'cr-flip-inner' }, front, back));
+    const front = h('span', { className: 'cr-side cr-front' }, fx.foil(crFace(x, c), c.cat));
+    const back = h('span', { className: 'cr-side cr-back-side' }, fx.foil(crFace(x, c, { back: true }), c.cat, { back: true })); // loads now: the flip is instant
+    return h('button', { type: 'button', className: 'cr-flip' }, ...fx.layers(h('span', { className: 'cr-flip-inner' }, front, back)));
   }
   function setSide(s) {
     const b = $('detail-card').querySelector('.cr-flip'),
@@ -1778,7 +1786,10 @@ function askDialog({ icon, title, text, primary, secondary }) {
     b.setAttribute('aria-label', viewCol.tx(s === 'back' ? 'cardBack' : 'cardFront', { name: viewCol.name(c) }));
     $('detail-flip').setAttribute('aria-pressed', String(s === 'back'));
   }
-  const flipDetail = () => setSide(side === 'back' ? 'front' : 'back');
+  const flipDetail = () => {
+    window.KFSfx?.play('flip');
+    setSide(side === 'back' ? 'front' : 'back');
+  };
 
   function drawDetail(dir) {
     const c = viewCol,
@@ -1793,9 +1804,11 @@ function askDialog({ icon, title, text, primary, secondary }) {
       dd.dataset.glow = card.cat;
       dd.dataset.col = c.key;
       dd.toggleAttribute('data-two', cr);
-      const f = cr ? crFlipCard(c, card) : face(card, { full: true });
+      const f = cr ? crFlipCard(c, card) : h('span', { className: 'fx-card' }, ...fx.layers(fx.foil(face(card, { full: true }), card.cat)));
       if (dir) f.classList.add(dir > 0 ? 'from-right' : 'from-left');
+      untilt();
       $('detail-card').replaceChildren(f);
+      untilt = fx.tilt(f, { rarity: card.cat, calm: () => cr && side === 'back' });
       if (cr) {
         $('detail-card').removeAttribute('aria-label');
         setSide('front');
@@ -1894,6 +1907,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   });
   dd.addEventListener('close', () => {
     if (dd.open) return;
+    untilt();
     $('zoom-view').hidden = true;
     if (viewReturn) {
       viewReturn.focus();
@@ -1910,18 +1924,62 @@ function askDialog({ icon, title, text, primary, secondary }) {
   });
 
   // ---- Pack opening ----
-  // pack -> (special cards wait face down and glow) -> flip -> next ... -> summary
+  // sealed pack -> torn by a drag, a tap or a key, light of the best rarity comes out -> (special cards wait face down and glow)
+  // -> flip -> next ... -> summary. A press while something plays jumps to its end (hurry).
   const pd = $('pack-dialog');
-  const CHARGE = { futsal: 350, rare: 700, legend: 1400 }; // build-up before the flip, ms
+  const HINT = { common: 260, futsal: 480, rare: 620, legend: 1050 }; // light out of the torn pack before the cards, ms
+  const CHARGE = { futsal: 350, rare: 700, legend: 1500 }; // build-up before the flip, ms
+  const DOUBLE = 350; // the second press of a double click is not a skip, ms
   const special = (card) => card.cat !== 'common';
   let P = null,
-    lastCol = COLS.football;
+    lastCol = COLS.football,
+    packUntilt = () => {},
+    stopBurst = () => {},
+    closedAt = -DOUBLE, // when the stage was closed last
+    press = null; // where the last pointer press on the stage was; null after a key
   const live = (p) => P === p && p.phase !== 'summary' && pd.open;
+
+  // One sequence (tear, reveal, flip) = play() … hold() … rest(). hurry() cuts the current hold and every later one of it.
+  function play(p) {
+    p.busy = true;
+    p.hurry = false;
+    p.t0 = performance.now();
+  }
+  /** @param {any} p @param {number} ms @returns {Promise<void>} */
+  const hold = (p, ms) =>
+    new Promise((done) => {
+      if (p.hurry) return done();
+      const end = () => {
+        clearTimeout(timer);
+        p.cut = null;
+        done();
+      };
+      const timer = setTimeout(end, reduced() ? Math.min(ms, 60) : ms);
+      p.cut = end;
+    });
+  function rest(p) {
+    if (p.hurry) toEnd();
+    p.busy = p.hurry = false;
+  }
+  function hurry(p = P) {
+    if (!p?.busy || p.hurry || performance.now() - p.t0 < DOUBLE) return;
+    p.hurry = true;
+    p.cut?.();
+  }
+  // Every running animation / transition of the stage at its last frame (the endless ones keep going).
+  function toEnd() {
+    stopBurst();
+    for (const a of pd.getAnimations({ subtree: true })) if (Number.isFinite(a.effect?.getComputedTiming().endTime)) a.finish();
+  }
+  const bestOf = (c, got) => {
+    const order = Object.keys(c.cats);
+    return got.reduce((a, x) => (order.indexOf(x.cat) > order.indexOf(a) ? x.cat : a), 'common');
+  };
 
   // Two-sided pack: once revealed, the card turns front <-> back (tap / F / Space), «Далі» (Enter / →) goes on.
   function crPackFlip(x, card) {
-    const front = h('span', { className: 'cr-side cr-front is-shown' }, crFace(x, card));
-    const back = h('span', { className: 'cr-side cr-back-side' }, crFace(x, card, { back: true })); // loads now: the flip is instant
+    const front = h('span', { className: 'cr-side cr-front is-shown' }, fx.foil(crFace(x, card), card.cat));
+    const back = h('span', { className: 'cr-side cr-back-side' }, fx.foil(crFace(x, card, { back: true }), card.cat, { back: true })); // loads now: the flip is instant
     return h('span', { className: 'cr-flip pk-flip' }, h('span', { className: 'cr-flip-inner' }, front, back));
   }
   const turnable = (p = P) => !!p && !!p.col.two && p.phase === 'front';
@@ -1941,10 +1999,13 @@ function askDialog({ icon, title, text, primary, secondary }) {
   function packTurn() {
     if (!turnable() || P.busy) return;
     if (document.activeElement === $('pack-zoom-btn')) $('pack-hit').focus(); // the button hides on the front
+    window.KFSfx?.play('flip');
     setPackSide(P.side === 'back' ? 'front' : 'back');
   }
   // Leaves the shown card: the controls hide, so keep the focus (and the keys) on the stage.
   function packLeave() {
+    packUntilt();
+    stopBurst();
     if ($('pack-actions').contains(document.activeElement) || document.activeElement === $('pack-zoom-btn')) $('pack-hit').focus();
     $('pack-actions').classList.remove('on');
     $('pack-zoom-btn').hidden = true;
@@ -1978,15 +2039,29 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('pack-hit').setAttribute('aria-label', label);
   }
 
+  // A held Enter / Space must not run through the cards, the summary and the next purchase.
+  function noRepeat(e) {
+    if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ')) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  // «Open» button of an album. The focus comes back to it when the stage closes: a second press of «done» must not buy.
+  function bindOpenButton(c) {
+    c.openBtn.addEventListener('keydown', noRepeat);
+    c.openBtn.addEventListener('click', () => {
+      if (performance.now() - closedAt > DOUBLE) buyPack(c);
+    });
+  }
   function buyPack(c = lastCol) {
-    if (P?.busy) return;
+    if (P && P.phase !== 'summary') return; // a pack is open: never charge for another one
     const got = c.api ? KF.openPack(c.api) : KF.openPack();
     if (!got) return;
     lastCol = c;
     // count shown on each card = final count minus copies that come later in this same pack
     const counts = got.map((x, i) => c.have(x.id) - got.slice(i + 1).filter((y) => y.id === x.id).length);
     got.forEach(c.preload);
-    P = { col: c, got, counts, i: -1, phase: 'pack', busy: false };
+    const best = bestOf(c, got);
+    P = { col: c, got, counts, best, i: -1, phase: 'pack', busy: false, hurry: false, t0: 0, cut: null, tear: null };
     pd.dataset.col = c.key;
     pd.toggleAttribute('data-two', !!c.two);
     $('pack-actions').hidden = !c.two;
@@ -2000,24 +2075,45 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('pack-info').classList.remove('show');
     $('pack-info').replaceChildren();
     $('pack-tray').replaceChildren(...got.map(() => h('i')));
-    $('pack-hit').replaceChildren(packArt(c.key));
+    const art = packArt(c.key);
+    art.classList.add(c.cls(best)); // the colour of the light inside
+    art.dataset.hint = best;
+    $('pack-hit').replaceChildren(art);
+    P.tear = fx.tear($('pack-hit'), art, { onStart: () => fx.emit('tear-start', { col: c.key }), onTorn: openTorn });
     hit(T('hit.open'));
-    tip(T('tip.open'));
+    tip(T(reduced() ? 'tip.open' : 'tip.tear'));
     if (!pd.open) pd.showModal();
     $('pack-hit').focus();
   }
 
+  // Tears what is still closed, lets the light out (its colour and strength = the best card inside), then the first card.
+  async function openTorn() {
+    const p = P;
+    if (!p || p.busy || p.phase !== 'pack') return;
+    const art = $('pack-hit').querySelector('.pack');
+    play(p);
+    if (!reduced()) window.KFSfx?.play('tear');
+    await hold(p, p.tear.run());
+    p.tear.end();
+    if (!live(p)) return;
+    fx.emit('tear-done', { rarity: p.best, col: p.col.key });
+    if (!p.hurry && !reduced()) {
+      art.classList.add('torn');
+      setGlow(p.best === 'common' ? null : p.best);
+      await hold(p, HINT[p.best]);
+      if (!live(p)) return;
+      art.classList.add('opening');
+      await hold(p, 300);
+      if (!live(p)) return;
+    }
+    return show(0);
+  }
+
   async function advance() {
     const p = P;
-    if (!p || p.busy) return;
-    if (p.phase === 'pack') {
-      p.busy = true;
-      $('pack-hit').querySelector('.pack').classList.add('tearing');
-      await wait(620);
-      if (!live(p)) return;
-      p.busy = false;
-      return show(0);
-    }
+    if (!p) return;
+    if (p.busy) return hurry(p);
+    if (p.phase === 'pack') return openTorn();
     if (p.phase === 'back') return flip();
     if (p.phase === 'front') return turnable(p) ? packTurn() : next();
   }
@@ -2032,15 +2128,18 @@ function askDialog({ icon, title, text, primary, secondary }) {
       c = p.col,
       card = p.got[i];
     p.i = i;
-    p.busy = true;
+    if (!p.busy) play(p); // the first card belongs to the tear: one press skips both
+    const flat = c.two ? null : fx.foil(c.face(card, { full: true }), card.cat);
     const el = h(
       'div',
       { className: `flip ${c.cls(card.cat)}${special(card) ? ' special' : ''}${c.two ? ' cr' : ''}` },
-      h(
-        'div',
-        { className: 'flip-inner' },
-        h('div', { className: 'face face-back' }, c.back()),
-        h('div', { className: 'face face-front' }, c.two ? crPackFlip(c, card) : c.face(card, { full: true })),
+      ...fx.layers(
+        h(
+          'div',
+          { className: 'flip-inner' },
+          h('div', { className: 'face face-back' }, c.back()),
+          h('div', { className: 'face face-front' }, flat || crPackFlip(c, card)),
+        ),
       ),
     );
     packLeave();
@@ -2056,44 +2155,58 @@ function askDialog({ icon, title, text, primary, secondary }) {
       el.classList.add('waiting');
       hit(T('hit.flip'));
       tip(T('tip.flip'));
-      await wait(300);
-      if (live(p)) p.busy = false;
+      await hold(p, 300);
+      if (live(p)) rest(p);
       return;
     }
-    await wait(260);
+    await hold(p, 260);
     if (!live(p)) return;
-    p.busy = false;
     return flip();
+  }
+
+  // The special card is turning to its face: sparks in its colours; a legend also gets a flash and confetti.
+  function moment(p, cat) {
+    const stop = fx.burst(pd.querySelector('.stage-center'), { rarity: cat });
+    stopBurst = stop;
+    if (cat !== 'legend') return;
+    fx.emit('legend-burst', { rarity: cat, col: p.col.key });
+    pd.classList.add('flash');
+    const rain = setTimeout(() => live(p) && KFUI.confetti(), 650);
+    stopBurst = () => {
+      stop();
+      clearTimeout(rain);
+    };
   }
 
   async function flip() {
     const p = P,
       card = p.got[p.i],
       el = $('pack-hit').querySelector('.flip');
-    p.busy = true;
+    if (!p.busy) play(p); // a common card turns by itself: still the same sequence
     el.classList.remove('waiting');
-    if (CHARGE[card.cat]) {
+    if (CHARGE[card.cat] && !p.hurry) {
+      // a legend first puts the lights out, then the card starts to shake
       pd.classList.add('charging');
-      await wait(CHARGE[card.cat]);
+      await hold(p, CHARGE[card.cat]);
       pd.classList.remove('charging');
       if (!live(p)) return;
     }
     el.classList.add('is-flipped');
-    await wait(220); // card is edge-on: switch the scene
+    if (!p.hurry) window.KFSfx?.play('flip');
+    await hold(p, 220); // card is edge-on: switch the scene
     if (!live(p)) return;
-    setGlow(card.cat === 'common' ? null : card.cat);
+    setGlow(special(card) ? card.cat : null);
     pd.classList.add('revealed');
-    if (card.cat === 'legend') {
-      pd.classList.add('flash');
-      KFUI.confetti();
-      setTimeout(() => P === p && KFUI.confetti(), 500);
-    } else if (card.cat === 'rare') KFUI.confetti();
-    await wait(380);
+    fx.emit('reveal', { rarity: card.cat, col: p.col.key });
+    if (special(card) && !p.hurry) moment(p, card.cat);
+    await hold(p, card.cat === 'legend' ? 620 : 380);
     pd.classList.remove('flash');
     if (!live(p)) return;
     showInfo(p);
     p.phase = 'front';
-    p.busy = false;
+    const intro = !p.hurry;
+    rest(p);
+    packUntilt = fx.tilt(el, { rarity: card.cat, hit: $('pack-hit'), calm: () => p.side === 'back', intro });
     const last = p.i === p.got.length - 1;
     if (turnable(p)) {
       $('pack-next').textContent = T(last ? 'pk.all' : 'pk.next');
@@ -2130,12 +2243,13 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (!p) return;
     const c = p.col;
     p.phase = 'summary';
+    p.t0 = performance.now();
     p.busy = false;
+    p.cut?.();
+    p.tear.destroy();
     packLeave();
     pd.classList.remove('charging', 'flash', 'revealed');
-    const order = Object.keys(c.cats);
-    const best = p.got.reduce((a, x) => (order.indexOf(x.cat) > order.indexOf(a) ? x.cat : a), 'common');
-    setGlow(best === 'common' ? null : best);
+    setGlow(p.best === 'common' ? null : p.best);
     $('pack-play').hidden = true;
     $('pack-skip').hidden = true;
     $('pack-summary').hidden = false;
@@ -2180,12 +2294,56 @@ function askDialog({ icon, title, text, primary, secondary }) {
     $('again-hint').textContent = T('pack.againNeed', { n: need });
   }
 
+  // Sounds of the stage. A skipped or motionless pack has no light, so no hint either; a legend that bursts has one sound, the burst.
+  document.addEventListener('kf-card-fx', (e) => {
+    const { type, rarity } = /** @type {CustomEvent} */ (e).detail;
+    const sfx = window.KFSfx;
+    const skipped = !!P?.hurry;
+    if (type === 'tear-start') sfx?.play('tearStart');
+    else if (type === 'tear-done') skipped || reduced() || sfx?.play('hint', { rarity });
+    else if (type === 'legend-burst') sfx?.play('legendBurst');
+    else if (type === 'reveal' && (rarity !== 'legend' || skipped)) sfx?.play('reveal', { rarity });
+  });
+
   $('pack-price').textContent = KF.PACK_PRICE;
-  $('open-pack').addEventListener('click', () => buyPack(COLS.football));
+  bindOpenButton(COLS.football);
   $('pack-again').addEventListener('click', () => buyPack(lastCol));
   $('pack-hit').addEventListener('click', advance);
+  // while something plays, a press anywhere on the stage skips it too
+  $('pack-play').addEventListener('click', (e) => {
+    if (!e.target.closest('button')) hurry();
+  });
+  pd.addEventListener('keydown', noRepeat, true);
+  pd.addEventListener(
+    'keydown',
+    () => {
+      press = null; // a key goes on from here: an old press says nothing about the next one
+    },
+    true,
+  );
+  // The second press of a double press that opened the summary must not reach what has just appeared under it. «One more»
+  // costs coins: right after the summary opens it takes no press at all.
+  pd.addEventListener(
+    'click',
+    (e) => {
+      const at = e.detail ? { x: e.clientX, y: e.clientY } : null;
+      if (P?.phase === 'summary' && performance.now() - P.t0 < DOUBLE && e.target.closest('#pack-summary')) {
+        const again = !at || (press && Math.hypot(at.x - press.x, at.y - press.y) < 48);
+        if (again || e.target.closest('#pack-again')) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+      }
+      press = at;
+    },
+    true,
+  );
   $('pack-skip').addEventListener('click', summary);
-  $('pack-done').addEventListener('click', () => pd.close());
+  $('pack-done').addEventListener('click', () => {
+    closedAt = performance.now();
+    pd.close();
+  });
   $('pack-flip').addEventListener('click', packTurn);
   $('pack-next').addEventListener('click', next);
   $('pack-zoom-btn').addEventListener('click', openPackZoom);
@@ -2216,7 +2374,10 @@ function askDialog({ icon, title, text, primary, secondary }) {
     }
   });
   pd.addEventListener('close', () => {
+    closedAt = performance.now();
     if (pd.open) return; // reopened (Esc, then Enter quickly) before this queued event arrived
+    packUntilt();
+    stopBurst();
     P = null;
     pd.className = 'stage';
     (KF.canBuyPack() ? lastCol.openBtn : shownOwned(lastCol.root)[0] || $('tab-album')).focus();
@@ -2395,6 +2556,10 @@ function askDialog({ icon, title, text, primary, secondary }) {
     }
     $('tr-friends-n').hidden = !inv;
     $('tr-friends-n').textContent = String(inv);
+    if (window.KFCatalog && KFCatalog.tradeCount !== n) {
+      KFCatalog.tradeCount = n;
+      KFCatalog.onTrade?.();
+    }
   }
 
   // Deposit (card view and the dups view): what to tell the player.
@@ -2697,6 +2862,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
         T('tr.toGames'),
         () => {
           td.close();
+          if (window.KFCatalog?.toSchool) return KFCatalog.toSchool();
           $('tab-games').click();
           $('tab-games').focus();
         },
@@ -3509,13 +3675,24 @@ function askDialog({ icon, title, text, primary, secondary }) {
     startIntro();
   }
 
-  KF.on('change', () => {
+  // Hundreds of tiles: behind the school they wait for the first look at the album or for an idle moment.
+  let albumsBuilt = false;
+  const renderAlbums = () => {
+    albumsBuilt = true;
     for (const k of COL_ORDER) COLS[k].render();
+  };
+  KF.on('change', () => {
+    if (albumsBuilt) renderAlbums();
     if (P?.phase === 'summary') drawAgain();
     if (dd.open) drawDetail();
     if (td.open && S.view === 'dups') paint();
   });
-  for (const k of COL_ORDER) COLS[k].render();
+  if (window.KFCatalog) {
+    KFCatalog.buildAlbums = () => {
+      if (!albumsBuilt) renderAlbums();
+    };
+    $('tab-album').addEventListener('click', KFCatalog.buildAlbums);
+  } else renderAlbums();
   fromHash();
   if (KF.TEST_MODE)
     window.__album = {
@@ -3534,6 +3711,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
             i: P.i,
             busy: P.busy,
             side: P.side,
+            best: P.best,
+            tear: P.tear.progress,
             ids: P.got.map((c) => c.id),
             cats: P.got.map((c) => c.cat),
           }
@@ -3661,7 +3840,9 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (menuOpen() && !who.contains(e.target)) toggleMenu(false, false);
   });
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && menuOpen()) toggleMenu(false);
+    if (e.key !== 'Escape' || !menuOpen()) return;
+    e.preventDefault(); // this Esc is spent: the album stays open
+    toggleMenu(false);
   });
   who.addEventListener('focusout', (e) => {
     if (menuOpen() && e.relatedTarget && !who.contains(e.relatedTarget)) toggleMenu(false, false);
@@ -4254,6 +4435,23 @@ function askDialog({ icon, title, text, primary, secondary }) {
 
   KF.on('auth', renderWho);
   renderWho();
+  // The player button of the school: the same choices as the chip in the header, in one small dialog.
+  if (window.KFCatalog)
+    KFCatalog.player = async () => {
+      if (!auth.user) return openLogin();
+      if (auth.status === 'expired') return openLogin(auth.user);
+      const choice = await ask({
+        icon: '👕',
+        title: auth.user.name,
+        text: T('who.now'),
+        primary: T('who.profile').replace(/^\S+ /, ''),
+        secondary: T('who.other'),
+      });
+      if (choice === 'primary') location.href = 'profile/';
+      if (choice !== 'secondary') return;
+      await doLogout();
+      if (!auth.user) openLogin();
+    };
   // ../#login (the profile page's «sign in» button): open the login dialog once.
   if (location.hash === '#login') {
     history.replaceState(null, '', location.pathname + location.search);
@@ -4393,3 +4591,25 @@ function askDialog({ icon, title, text, primary, secondary }) {
   });
   check();
 })();
+
+// The school takes over as the first view. Any trouble on the way (a module that does not load, an error, 6 s of silence): the list.
+if (KF.HOME_ON) {
+  const page = document.documentElement;
+  page.dataset.home ||= 'wait';
+  let decided = false;
+  const showList = (/** @type {unknown} */ reason) => {
+    if (decided) return;
+    decided = true;
+    console.warn('The school did not open, here is the list:', reason);
+    document.getElementById('school')?.remove();
+    delete page.dataset.home;
+    KFCatalog.buildAlbums();
+  };
+  const slow = setTimeout(() => showList('too slow'), 6000);
+  import('./home/main.js')
+    .then((home) => home.start(() => !decided))
+    .then(() => {
+      decided = true;
+    }, showList)
+    .finally(() => clearTimeout(slow));
+}

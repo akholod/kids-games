@@ -158,8 +158,94 @@
     }
   }
 
+  // ---- Sounds (shared/sfx.js; every call is optional: without the file the page is just silent) ----
+  // An answer is heard at once. Everything else that happens in the same task (finish, achievements, coins, a card) is
+  // collected and played as one short row: win, then the coins when they land in the header, then the reward.
+  /** @type {KFSfxAPI['play']} */
+  const play = (name, opts) => !!window.KFSfx?.play(name, opts);
+  /** Answers of the current round: a finish with fewer than half right is not a win. */
+  const tally = { round: 0, right: 0, all: 0 };
+  /** @type {{ answer?: boolean, win?: boolean, paid?: boolean, coins?: number, unlock?: boolean, card?: string } | null} */
+  let cue = null;
+  // The reward that waits for its turn; whatever is heard next takes it to the end of its own row.
+  /** @type {{ timer: ReturnType<typeof setTimeout>, unlock?: boolean, card?: string } | null} */
+  let encore = null;
+  const playCue = () => {
+    const c = cue || {};
+    cue = null;
+    if (encore) {
+      clearTimeout(encore.timer);
+      c.unlock ||= encore.unlock;
+      c.card ||= encore.card;
+      encore = null;
+    }
+    let at = c.answer ? 350 : 0; // ms until the reward may sound
+    if (c.win) {
+      play('win');
+      at = 1050;
+    } else if (c.coins) {
+      play('coins', { count: c.coins });
+      at = 650;
+    }
+    if (c.paid) at = 1950; // the coins of the round land in between
+    if (!c.unlock && !c.card) return;
+    const timer = setTimeout(() => {
+      encore = null;
+      if (c.unlock) play('unlock');
+      else play('reveal', { rarity: c.card });
+    }, at);
+    encore = { timer, unlock: c.unlock, card: c.card };
+  };
+  /** @param {NonNullable<typeof cue>} what */
+  const addCue = (what) => {
+    if (!cue) queueMicrotask(playCue);
+    cue = { ...cue, ...what };
+  };
+  KF.on('answer', ({ correct }) => {
+    tally.all++;
+    if (correct) tally.right++;
+    play(correct ? 'ok' : 'wrong');
+    addCue({ answer: true });
+  });
+  // In the language of the page, not of the site: the school units are Spanish on the Ukrainian site too (exam.js sets html.lang).
+  const SOUND_NAMES = { uk: ['Вимкнути звук', 'Увімкнути звук'], es: ['Quitar el sonido', 'Activar el sonido'] };
+  /** The mute button (one state for the whole device): in the page header and in the full-screen card stages of the album. */
+  function soundButtons() {
+    const sfx = window.KFSfx;
+    if (!sfx) return;
+    /** @type {HTMLButtonElement[]} */
+    const buttons = [];
+    const draw = () => {
+      const name = SOUND_NAMES[document.documentElement.lang === 'es' ? 'es' : 'uk'][sfx.muted ? 1 : 0];
+      for (const b of buttons) {
+        b.textContent = sfx.muted ? '🔇' : '🔊';
+        b.title = name;
+        b.setAttribute('aria-label', b.title);
+      }
+    };
+    for (const pill of document.querySelectorAll('.site-header .coin-pill, .stage-top .coin-pill')) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'kf-sound';
+      b.addEventListener('click', () => {
+        if (!sfx.toggle()) play('tap');
+      });
+      // A press leaves the focus where it was: the next Enter still belongs to the game. With Tab the button takes only its own keys.
+      b.addEventListener('mousedown', (e) => e.preventDefault());
+      b.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') e.stopPropagation();
+      });
+      pill.before(b);
+      buttons.push(b);
+    }
+    draw();
+    sfx.onChange(draw);
+    new MutationObserver(draw).observe(document.documentElement, { attributeFilter: ['lang'] });
+  }
+
   KF.on('change', updateCoins);
   KF.on('purse', (snapshot) => {
+    if (snapshot && snapshot.id !== tally.round) Object.assign(tally, { round: snapshot.id, right: 0, all: 0 });
     // A new round makes an old settlement count stale.
     if (run && snapshot && snapshot.id !== run.roundId) stopRun();
     updatePurse(snapshot ?? round());
@@ -178,6 +264,7 @@
   KF.on('coins', (delta) => {
     if (!(delta > 0)) return;
     if (settledNow?.credited === delta) return;
+    addCue({ coins: delta });
     queueMicrotask(() => {
       if (settledNow?.credited !== delta) toast(`+${delta} 🪙`, 'coin');
     });
@@ -186,11 +273,13 @@
   KF.on('achievement', (a) => {
     toast(T('achievement', { title: a.title }));
     confetti();
+    addCue({ unlock: true });
   });
   KF.on('card', (x) => {
     if (x.isNew) {
       toast(T('card', { name: x.name }));
       confetti();
+      addCue({ card: x.cat });
     }
   });
   // Sync state of the logged-in player. Any element with data-kf-sync gets data-state;
@@ -240,6 +329,7 @@
   const countUp = (from, to) => {
     if (!run) return;
     const r = run;
+    play('coins', { count: to - from });
     const ms = Math.min(900, 320 + (to - from) * 45);
     const t0 = performance.now();
     const step = (/** @type {number} */ now) => {
@@ -260,10 +350,11 @@
    * the first button, else at the end. Nothing for credited 0; one animation per receipt; no focus change.
    * @param {Element} finishRoot
    * @param {KFRoundReceipt | null | undefined} receipt
-   * @param {{ into?: HTMLElement | null }} [opts]
+   * `opts.win` = the win sound yes/no when the game knows better than «at least half of the KF.answer were right».
+   * @param {{ into?: HTMLElement | null, win?: boolean }} [opts]
    * @returns {HTMLElement | null} the row
    */
-  function roundResult(finishRoot, receipt, { into } = {}) {
+  function roundResult(finishRoot, receipt, { into, win = tally.right * 2 >= Math.max(1, tally.all) } = {}) {
     if (!finishRoot) return null;
     const credited = Math.floor(Number(receipt?.credited) || 0);
     const id = receipt?.roundId;
@@ -272,7 +363,10 @@
     );
     if (same && credited > 0) return same;
     for (const row of finishRoot.querySelectorAll('.kf-settle')) row.remove();
-    if (!receipt || credited <= 0) return null;
+    if (!receipt) return null;
+    const fresh = !animated.has(id);
+    if (fresh && (receipt.perfect || win)) addCue({ win: true });
+    if (credited <= 0) return null;
 
     const row = document.createElement('div');
     row.className = 'kf-settle';
@@ -297,14 +391,15 @@
       else finishRoot.append(row);
     }
 
-    const fresh = !animated.has(id);
     animated.add(id);
+    if (fresh) addCue({ paid: true });
     stopRun();
     const after = Number(receipt.coins);
     const before = Number(receipt.walletBefore);
     // Static row only: replay of the same receipt, reduced motion, a hidden tab, or the wallet already moved on.
     if (!fresh || reduced() || document.hidden || KF.get().coins !== after || !(before < after)) {
       row.classList.add('is-static');
+      if (fresh) setTimeout(() => row.getClientRects().length && play('coins', { count: credited }), 1100);
       return row;
     }
     run = { roundId: id, target: after, raf: 0, timer: 0, fly: null };
@@ -431,6 +526,7 @@
   });
 
   updateCoins();
+  soundButtons();
   testRibbon();
   const api = { toast, confetti, updateCoins, updateSync, SYNC, updatePurse, roundResult, confirmLeave };
   window.KFUI = api;

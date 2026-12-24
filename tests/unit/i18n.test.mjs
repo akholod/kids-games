@@ -204,6 +204,7 @@ const loadUi = (lang) => {
     document: doc,
     matchMedia: () => ({ matches: true }),
     setTimeout: () => 0,
+    clearTimeout() {},
     queueMicrotask,
     location: { pathname: '/' },
     window: {},

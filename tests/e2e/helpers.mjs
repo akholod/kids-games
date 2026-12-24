@@ -17,8 +17,21 @@ const seedScript = (seed) => {
   };
 };
 
+const keepList = () => {
+  try {
+    sessionStorage.setItem('kf-home-list', '1');
+  } catch {} // about:blank and other pages without a storage
+};
+
 export const test = base.extend({
   seed: [20260101, { option: true }],
+
+  // Test mode (?parent) opens the school «Моя школа» (KF.HOME_ON), but the kids still see the list of games: every spec gets the list
+  // through the page's own switch (`?home=list` keeps the same key). `test.use({ home: 'school' })` leaves the page alone (school.spec).
+  home: ['list', { option: true }],
+
+  // A RegExp of the console errors a test causes on purpose (a file that does not load); every other error still fails it.
+  expectedErrors: [null, { option: true }],
 
   // Touch projects tap, the laptop clicks.
   tap: async ({ hasTouch }, use) => {
@@ -26,13 +39,14 @@ export const test = base.extend({
   },
 
   // Every test fails on any uncaught page error or console error, and starts from a seeded Math.random.
-  page: async ({ page, seed }, use) => {
+  page: async ({ page, seed, home, expectedErrors }, use) => {
     const errors = [];
     page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
     page.on('console', (m) => {
       if (m.type() === 'error') errors.push(`console: ${m.text()} (${m.location().url})`);
     });
     await page.addInitScript(seedScript, seed);
+    if (home === 'list') await page.addInitScript(keepList);
     // Proving a test red: KF_E2E_SWAP='shared/kf.js=/tmp/kf-broken.js,games/x/game.js=/tmp/y.js' serves scratch copies instead.
     for (const pair of (process.env.KF_E2E_SWAP || '').split(',').filter(Boolean)) {
       const [file, path] = pair.split('=');
@@ -41,7 +55,10 @@ export const test = base.extend({
     // No «what's new» dialog in the other specs (its dates move with the calendar); news.spec.mjs routes its own entries.
     await page.route('**/shared/news.js', (r) => r.fulfill({ contentType: 'application/javascript', body: 'window.KF_NEWS = [];' }));
     await use(page);
-    expect(errors, 'page errors / console errors').toEqual([]);
+    expect(
+      errors.filter((error) => !expectedErrors?.test(error)),
+      'page errors / console errors',
+    ).toEqual([]);
   },
 });
 

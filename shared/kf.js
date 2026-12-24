@@ -37,6 +37,16 @@
 
   const TEST_MODE = detectTestMode();
 
+  // Test mode only: ?home=list keeps the old list of games in this tab instead of the school (?home=school drops it).
+  // For the tests of the list, which the kids still see while HOME_STATUS is 'beta'.
+  const HOME_LIST = (() => {
+    if (!TEST_MODE) return false;
+    const param = new URLSearchParams(location.search).get('home');
+    if (param === 'list') sessionStorage.setItem('kf-home-list', '1');
+    else if (param !== null) sessionStorage.removeItem('kf-home-list');
+    return sessionStorage.getItem('kf-home-list') === '1';
+  })();
+
   // Site language: 'uk' (main site) or 'es' (Spanish site), from shared/site.js.
   // ?lang=es / ?lang=uk overrides it for this tab (for testing), ?lang=off drops the override.
   const LANGS = ['uk', 'es'];
@@ -238,6 +248,7 @@
   });
 
   // Catalog registry. status: 'ready' | 'beta' (visible only in test mode) | 'soon'
+  // place: its room on the home screen «Моя школа» (home/places.js).
   // sites: where the game is shown ('uk' = main site, 'es' = Spanish site). title/desc are the Ukrainian texts
   // (kept for compatibility); es: { title, desc } are the Spanish ones. KF.siteGames() resolves both.
   /** @type {KFGame[]} */
@@ -247,6 +258,7 @@
       title: 'Воротар',
       emoji: '🧤',
       category: 'fun',
+      place: 'stadium',
       desc: 'Відбивай удари і віддавай точний пас. Футзал 5×5!',
       status: 'ready',
       sites: ['uk'],
@@ -255,9 +267,11 @@
     {
       slug: 'math-exam',
       reviewRound: true,
+      mixedRounds: true,
       title: 'Examen de mates',
       emoji: '📝',
       category: 'math',
+      place: 'math',
       desc: 'Готуємось до іспиту: llevadas, redondeo, valor.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -268,6 +282,7 @@
       title: 'Пенальті-множення',
       emoji: '⚽',
       category: 'math',
+      place: 'stadium',
       desc: 'Розв’яжи приклад і забий гол!',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -275,9 +290,11 @@
     },
     {
       slug: 'column-math',
+      mixedRounds: true,
       title: 'Стовпчиком!',
       emoji: '🧮',
       category: 'math',
+      place: 'math',
       desc: 'Стовпчик, ×10, 100, 1000 і задачі — готуємось до іспиту!',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -288,6 +305,7 @@
       title: 'Команда слів',
       emoji: '🗣️',
       category: 'english',
+      place: 'english',
       desc: 'Англійські слова: футбол, школа, планета. Кожне вивчене слово — новий гравець у команді!',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -298,6 +316,7 @@
       title: 'Футбольний квіз',
       emoji: '🏆',
       category: 'fun',
+      place: 'stadium',
       desc: 'Чемпіонати, клуби, зірки й правила. Українською, español, English.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -309,6 +328,7 @@
       title: 'El planeta donde vivimos',
       emoji: '🌍',
       category: 'sociales',
+      place: 'globe',
       desc: 'Готуємось до іспиту з Ciencias Sociales: Unidad 1 — шари Землі, карти, сторони світу.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -320,6 +340,7 @@
       title: 'Conozco mi entorno',
       emoji: '🌿',
       category: 'sociales',
+      place: 'lab',
       desc: 'Готуємось до іспиту з Ciencias de la Naturaleza: Unidad 1 — екосистеми, рельєф і скелі, п’ять царств, бережемо довкілля.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -334,6 +355,7 @@
       title: 'Lenguas por el mundo',
       emoji: '✈️',
       category: 'lengua',
+      place: 'library',
       desc: 'Готуємось до іспиту з Lengua Castellana: Unidad 1 — легенди, синоніми й антоніми, крапка і велика літера, іменник, розмова, записка й оголошення.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -348,6 +370,7 @@
       title: 'La liga de las palabras',
       emoji: '📝',
       category: 'lengua',
+      place: 'library',
       desc: 'Готуємось до іспиту з Lengua Castellana: Tema 3 — похідні слова й суфікси, b чи v, займенники, проза і вірш, скоромовки, c/z/s, крапка і велика літера.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -362,6 +385,7 @@
       title: 'Animals',
       emoji: '🦜',
       category: 'english',
+      place: 'english',
       desc: 'Готуємось до іспиту з англійської: Unit 1 «Animals» — тварини, прикметники, It’s / They’re, Is it…? / Are they…?, It’s got…, історія й аудіювання.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -376,6 +400,7 @@
       title: 'Bedroom',
       emoji: '🛏️',
       category: 'english',
+      place: 'english',
       desc: 'Готуємось до іспиту з англійської: Unit 2 «Bedroom» — речі в кімнаті, This is / These are, my / our, above · behind · between, Is there…?, де ми спимо, історія про інопланетянина і speaking (відгадай кімнату, вибач).',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -390,6 +415,7 @@
       title: 'Cultura asturiana',
       emoji: '🐄',
       category: 'sociales',
+      place: 'horreo',
       desc: 'Готуємось до іспиту з Cultura Asturiana за 1-й триместр: казка про вакейру й принцесу, касерія і прислів’я, корови, гочу й ковбаси, Самартін, Сан-Хуан, волинка і Данса Прима, класики-каскаю.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -404,6 +430,7 @@
       title: 'Ноїв ковчег',
       emoji: '🕊️',
       category: 'sociales',
+      place: 'ark',
       desc: 'Готуємось до контрольної з релігії (Religión, 3 клас), теми 1–3: Ной, покликання, обов’язок і довіра, Мойсей і завіт, Адвент, Різдво.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -418,6 +445,7 @@
       title: 'La vuelta al mundo en globo',
       emoji: '🎈',
       category: 'sociales',
+      place: 'globe',
       desc: 'Готуємось до іспиту з Ciencias Sociales: Tema 2 — погода і клімат, прогноз на карті Іспанії, кліматичні зони й ландшафти, кліматограма, рельєф, клімати Іспанії.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -432,6 +460,7 @@
       title: 'Сафарі-експедиція',
       emoji: '🦁',
       category: 'sociales',
+      place: 'lab',
       desc: 'Готуємось до іспиту з Ciencias de la Naturaleza: Unidad 2 — що їдять тварини, зуби, як рухаються й народжуються, хребетні й безхребетні.',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -445,6 +474,7 @@
       title: 'Тренер-Саймон',
       emoji: '🚦',
       category: 'fun',
+      place: 'stadium',
       desc: 'Запам’ятай вогники у воротах і лови команди тренера: ¡Arriba! Top left!',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -455,6 +485,7 @@
       title: 'Читанка-мандрівка',
       emoji: '🧭',
       category: 'ukrainian',
+      place: 'library',
       desc: 'Мандруй Україною і читай по складах: за кожне місто — печатка в паспорті!',
       status: 'ready',
       sites: ['uk'],
@@ -465,6 +496,7 @@
       title: 'Dictado del míster',
       emoji: '📝',
       category: 'lengua',
+      place: 'library',
       desc: 'Іспанський диктант від тренера: b чи v, h, ll чи y, тильда, ¿? і ¡!',
       status: 'ready',
       sites: ['uk', 'es'],
@@ -506,6 +538,10 @@
   // What's new dialog (shared/news.js): 'beta' = only in test mode.
   const NEWS_STATUS = /** @type {'beta' | 'ready'} */ ('ready');
   const NEWS_ON = NEWS_STATUS === 'ready' || TEST_MODE;
+  // Home screen «Моя школа» (home/): 'beta' = only in test mode, the kids keep the list; 'ready' = for everyone.
+  // The gate in the head of index.html hides the list before this file runs: change it together with this flag.
+  const HOME_STATUS = /** @type {'beta' | 'ready'} */ ('beta');
+  const HOME_ON = (HOME_STATUS === 'ready' || TEST_MODE) && !HOME_LIST;
   const NEWS_DAYS = 21;
   const NEWS_MAX = 4;
 
@@ -2541,6 +2577,7 @@
     PACK_PRICE,
     PACK_SIZE,
     TEST_MODE,
+    HOME_ON,
     // false without Web Locks: tabs are not coordinated, so trade actions must stay disabled (the ?parent sandbox is always safe)
     syncSafe: TEST_MODE || !!LOCKS,
     AVATARS,
@@ -2624,6 +2661,7 @@
         st.streak = 0;
       }
       commit();
+      emit('answer', { slug, correct: !!correct });
     },
 
     // Round purse: coins earned between roundStart and finishGame wait in memory and reach the wallet at the paying finish.
