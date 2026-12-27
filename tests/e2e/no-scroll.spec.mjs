@@ -364,6 +364,13 @@ test('english-animals: hub, readings, listening + pictures, art + listen, labels
       ),
     ],
     ['the longest fill', longest(by('fill'), (t) => t.answer.length * 100 + t.text.length)],
+    [
+      'the longest fill with a picture',
+      longest(
+        by('fill').filter((t) => t.art),
+        (t) => t.answer.length * 100 + t.text.length,
+      ),
+    ],
     ['a passage choice', tasks.find((t) => t.passage)],
     ['the longest question', longest(tasks, (t) => t.q.length + (t.passage?.length ?? 0))],
     [

@@ -355,6 +355,15 @@ kbd{font:800 .72rem/1 system-ui;color:var(--muted);background:#ffffffc0;border:1
   .fill-actions .btn{flex:1 1 0;min-width:0;padding-inline:12px}
 }
 
+/* With a picture: it takes the left half, the sentence, letters and buttons stand in one column beside it */
+.side-col .fill-task{grid-template-columns:minmax(0,1fr);gap:8px}
+@media(min-width:1000px) and (max-height:700px){.side-col .is-long{gap:4px}.side-col .is-long .fill-slot{width:33px;border-radius:11px;font-size:1.4rem}}
+.side-col .fill-actions .btn{min-width:130px}
+@media(max-width:600px){
+  .with-art:has(.fill-task){gap:10px}
+  .with-art:has(.fill-task) .art svg{width:auto;max-width:100%;max-height:clamp(96px,calc(100vh - 720px),190px)}
+}
+
 /* Finish */
 .finish{padding:clamp(24px,6vw,48px);text-align:center;background:radial-gradient(circle at 50% 0,#dcefff,transparent 60%)}
 .finish .eyebrow{color:var(--sea-d);margin:0 0 8px}

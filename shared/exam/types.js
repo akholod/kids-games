@@ -784,7 +784,7 @@
 
   /** @type {ExamRenderer<ExamFillTask>} */
   const fill = (task, work, ctx) => {
-    const { h, T, shuffle, kbdHint } = ctx;
+    const { h, T, shuffle, withArt, kbdHint } = ctx;
     const target = [...task.answer];
     const extra = task.extra ? [...task.extra] : trapLetters(target, shuffle);
     const pool = shuffle([...target, ...extra]);
@@ -823,7 +823,7 @@
       h('div', { class: 'fill-main' }, sentence, b.slotsEl, b.hint),
       h('div', { class: 'fill-side' }, b.tilesEl, h('div', { class: 'fill-actions' }, b.eraseBtn, b.checkBtn)),
     );
-    work.append(box, kbdHint(T('kFill')));
+    work.append(...withArt(task, box, kbdHint(T('kFill'))));
     b.setKeys();
   };
 
