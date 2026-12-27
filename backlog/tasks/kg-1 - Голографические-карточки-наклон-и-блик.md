@@ -1,13 +1,14 @@
 ---
 id: KG-1
 title: 'Голографические карточки: наклон и блик'
-status: In Progress
+status: Ready
 assignee:
   - '@agent'
 created_date: '2026-12-24T15:12:40Z'
-updated_date: '2026-12-27T11:38:38Z'
+updated_date: '2026-12-27T12:55:03Z'
 field_updated_at:
   content: '2026-12-27T11:38:38.903Z'
+  status: '2026-12-27T12:55:03.340Z'
 labels:
   - cards
   - wow
@@ -19,6 +20,9 @@ ordinal: 1000
 workflow_history:
   - at: '2026-12-27T11:38:38Z'
     checked: {ac: [1, 2, 3, 4]}
+  - at: '2026-12-27T12:55:03Z'
+    from: In Progress
+    status: Ready
 ---
 
 ## Description

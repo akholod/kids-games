@@ -1,13 +1,14 @@
 ---
 id: KG-2
 title: Открытие пакунка как событие
-status: In Progress
+status: Ready
 assignee:
   - '@agent'
 created_date: '2026-12-24T15:12:40Z'
-updated_date: '2026-12-27T11:38:39Z'
+updated_date: '2026-12-27T12:55:03Z'
 field_updated_at:
   content: '2026-12-27T11:38:39.281Z'
+  status: '2026-12-27T12:55:03.475Z'
 labels:
   - cards
   - wow
@@ -19,6 +20,9 @@ ordinal: 2000
 workflow_history:
   - at: '2026-12-27T11:38:39Z'
     checked: {ac: [1, 2, 3, 4, 5]}
+  - at: '2026-12-27T12:55:03Z'
+    from: In Progress
+    status: Ready
 ---
 
 ## Description

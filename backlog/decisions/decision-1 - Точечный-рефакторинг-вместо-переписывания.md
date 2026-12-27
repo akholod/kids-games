@@ -1,8 +1,9 @@
 ---
+updated_date: '2026-12-27T13:08:06Z'
 id: decision-1
 title: Точечный рефакторинг вместо переписывания
 date: '2026-12-24T15:18:56Z'
-status: proposed
+status: accepted
 ---
 ## Context
 
