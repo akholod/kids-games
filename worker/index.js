@@ -1,4 +1,5 @@
 import '../shared/kit.js';
+import { manifest, siteScript } from './site.js';
 import { handleTrade, stateEligible } from './trade.js';
 
 const ITER = 100000;
@@ -417,13 +418,16 @@ async function handle(request, env, url, now) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === '/shared/site.js') {
-      // One codebase, two sites: the Worker's SITE_LANG var tells the pages which language they are in.
-      const lang = env.SITE_LANG === 'es' ? 'es' : 'uk';
-      return new Response(`window.KF_SITE = { lang: '${lang}' };\ndocument.documentElement.dataset.site = '${lang}';\n`, {
+    // One codebase, two sites: the Worker's SITE_LANG var tells the pages which language they are in.
+    const lang = env.SITE_LANG === 'es' ? 'es' : 'uk';
+    if (url.pathname === '/shared/site.js')
+      return new Response(siteScript(lang, env.CF_VERSION_METADATA?.id), {
         headers: { 'Content-Type': 'application/javascript; charset=utf-8', 'Cache-Control': 'no-cache' },
       });
-    }
+    if (url.pathname === '/manifest.webmanifest')
+      return new Response(JSON.stringify(manifest(lang)), {
+        headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'no-cache' },
+      });
     if (!url.pathname.startsWith('/api/')) return err('not_found', 404);
     try {
       return await handle(request, env, url, Date.now());

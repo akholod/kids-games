@@ -710,7 +710,7 @@ interface MathExamAPI {
 declare var KF: KFAPI;
 declare var KFUI: KFUIAPI;
 declare var KFCardFx: KFCardFxAPI;
-declare var KF_SITE: { lang: KFLang };
+declare var KF_SITE: { lang: KFLang; version?: string };
 declare var KF_CARDS: KFCard[];
 declare var KF_CREATURES: KFCreature[];
 declare var KF_STARWARS: KFStarWars[];
@@ -727,7 +727,7 @@ interface Window {
   KF: KFAPI;
   KFUI: KFUIAPI;
   KFCardFx: KFCardFxAPI;
-  KF_SITE: { lang: KFLang };
+  KF_SITE: { lang: KFLang; version?: string };
   KF_CARDS: KFCard[];
   KF_CREATURES: KFCreature[];
   KF_STARWARS: KFStarWars[];

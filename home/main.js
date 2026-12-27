@@ -160,6 +160,13 @@ export const start = async (wanted = () => true) => {
     });
   };
 
+  /** The bar over the page (Android, the app without an address bar) takes the colour of the sky; the other pages keep their green. */
+  const bar = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="theme-color"]'));
+  const green = bar.content;
+  const paintBar = () => {
+    bar.content = view !== 'school' ? green : ambienceNow().evening ? '#1b1830' : '#6cc8ee';
+  };
+
   const showSchool = () => {
     page.dataset.home = 'school';
     if (!school) mount();
@@ -188,6 +195,7 @@ export const start = async (wanted = () => true) => {
     back.remove();
     root.remove();
     delete page.dataset.home;
+    bar.content = green;
     document.getElementById('tab-games').click();
   };
   let broken = false;
@@ -216,6 +224,7 @@ export const start = async (wanted = () => true) => {
         }
       }
       view = next;
+      paintBar();
     }
     if (view === 'school') {
       const room = history.state?.home === 'room' ? history.state.room : null;
@@ -276,6 +285,7 @@ export const start = async (wanted = () => true) => {
     queued = window.setTimeout(() => {
       queued = 0;
       if (view === 'school') school.update(dataNow());
+      paintBar();
     });
   };
   KF.on('change', refresh);

@@ -183,6 +183,14 @@ const T = KF.i18n({
       'Зараз увімкнено: статистика, код і скидання нижче стосуються тільки тестового прогресу. Вхід у профіль і синхронізація в тест-режимі вимкнені.',
     'test.off': 'Вимкнути тест-режим',
     'test.pinHint': '🧪 Тест: PIN демо-гравця — 1234',
+    'app.title': 'Іконка на екрані',
+    'app.ios':
+      'Відкрийте сайт у Safari, торкніть «Поширити», потім «На Початковий екран». Гра відкриватиметься як програма, без адресного рядка.',
+    'app.android':
+      'Відкрийте меню браузера ⋮ і виберіть «Встановити додаток» або «Додати на головний екран». Гра відкриватиметься без адресного рядка.',
+    'app.other': 'У Chrome або Edge відкрийте меню браузера ⋮ і виберіть встановлення сторінки як додатка.',
+    'app.login':
+      'Спершу увійдіть у профіль: на iPad та iPhone гра з іконки не бачить прогресу гостя із Safari. У програмі увійдіть ще раз тим самим PIN.',
     'sync.local': 'Прогрес зберігається лише в цьому браузері. Щоб перенести його на інший пристрій, скопіюйте код.',
     'sync.user': 'Профіль «{name}»: прогрес зберігається на сервері й сам переходить на інші пристрої. Код нижче — запасний варіант.',
     'sync.guest':
@@ -632,6 +640,14 @@ const T = KF.i18n({
       'Está activado: las estadísticas, el código y el borrado de abajo solo afectan al progreso de prueba. En el modo de prueba no se puede entrar en un perfil ni sincronizar.',
     'test.off': 'Desactivar el modo de prueba',
     'test.pinHint': '🧪 Prueba: el PIN del jugador de prueba es 1234',
+    'app.title': 'Icono en la pantalla',
+    'app.ios':
+      'Abre la web en Safari, toca «Compartir» y después «Añadir a pantalla de inicio». El juego se abrirá como una app, sin la barra de direcciones.',
+    'app.android':
+      'Abre el menú del navegador ⋮ y elige «Instalar aplicación» o «Añadir a pantalla de inicio». El juego se abrirá sin la barra de direcciones.',
+    'app.other': 'En Chrome o Edge abre el menú del navegador ⋮ y elige instalar la página como aplicación.',
+    'app.login':
+      'Antes entra en tu perfil: en el iPad y el iPhone, el juego abierto desde el icono no ve el progreso de invitado de Safari. En la app entra otra vez con el mismo PIN.',
     'sync.local': 'El progreso se guarda solo en este navegador. Para pasarlo a otro dispositivo, copia el código.',
     'sync.user':
       'Perfil «{name}»: el progreso se guarda en el servidor y pasa solo a otros dispositivos. El código de abajo es una copia de reserva.',
@@ -910,6 +926,13 @@ else delete document.documentElement.dataset.home; // the gate in index.html gue
 // they are being decided), then the news. The exchanger sets `hold`; the news section sets `release` (its own check).
 const Intro = { hold: false, release: () => {} };
 // Static markup and the pack template, before anything is drawn; CSS labels come in as custom properties.
+// How to put the icon on the screen (for the parents): the words of this device
+{
+  const { userAgent, maxTouchPoints } = navigator;
+  const ios = /iPad|iPhone/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1); // an iPad says it is a Mac
+  document.getElementById('app-text').dataset.i18n = ios ? 'app.ios' : /Android/.test(userAgent) ? 'app.android' : 'app.other';
+  document.getElementById('app-help').hidden = matchMedia('(display-mode: standalone)').matches;
+}
 T.apply();
 for (const id of ['pack-tpl', 'pack-tpl-creatures', 'pack-tpl-starwars'])
   T.apply(/** @type {HTMLTemplateElement} */ (document.getElementById(id)).content);
@@ -4590,6 +4613,25 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (want) check();
   });
   check();
+})();
+
+// No old version in an app or a tab that stays open for days: back after a while, the page asks the Worker for the version (shared/site.js) and starts again when a newer one is out. Only this page: never in a game.
+(() => {
+  const AWAY = 10 * 60 * 1000;
+  const version = window.KF_SITE?.version;
+  let left = 0;
+  document.addEventListener('visibilitychange', async () => {
+    if (document.hidden) {
+      left = Date.now();
+      return;
+    }
+    if (!version || !left || Date.now() - left < AWAY) return;
+    try {
+      const site = await (await fetch('shared/site.js', { cache: 'no-store' })).text();
+      const newer = site.match(/version: '([\w-]+)'/)?.[1];
+      if (newer && newer !== version && !document.hidden && !document.querySelector('dialog[open]')) location.reload();
+    } catch {} // offline: the next time
+  });
 })();
 
 // The school takes over as the first view. Any trouble on the way (a module that does not load, an error, 6 s of silence): the list.
