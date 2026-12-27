@@ -19,6 +19,7 @@ the Worker code handles `/api/*` and `/shared/site.js` (answers `window.KF_SITE 
 - `migrations/0003_disabled.sql` — `users.disabled` (deactivated account).
 - `migrations/0004_trade.sql` — card exchanger (`users.trade_eligible` + backfill, `trade_*` tables) and `progress.write_ack`.
 - `migrations/0005_starwars.sql` — widens `trade_entries.collection` CHECK to `cards | creatures | starwars` (table rebuild; never edit 0004).
+- `worker/wardrobe.js` — club shirts: `POST /api/me/club-shirt`, ownership check, protected fields of a progress PUT.
 - `worker/trade.js` — the exchanger (`/api/trade*`); imports `shared/cards.js` / `shared/creatures.js` / `shared/starwars.js` (they assign `globalThis.KF_CARDS` / `KF_CREATURES` / `KF_STARWARS`) for card ids and rarities; the collection → manifest map is an explicit 3-key allowlist.
 - `scripts/user-status.mjs` — `list`, `disable <name>`, `enable <name>` [`--local`]: a disabled user is hidden from
   `GET /api/users`, gets `404 no_user` on login, and its sessions get `401` (the script also deletes them); progress stays, the name stays taken.
@@ -54,7 +55,8 @@ Errors: `{ "error": "<code>" }`.
 | `POST /api/logout` | `{}` | `204`, session deleted, cookie cleared |
 | `GET /api/me` | — | `200 { user }` · `401 { error: 'auth' }` |
 | `GET /api/progress` | — (optional `?writer=<writerId>`) | `200 { rev, state /* object or null */, updatedAt, user: { id, name, avatar } /* fresh from the DB */, writeAck /* only with ?writer */ }` · `400 bad_request` (bad `writer`) |
-| `POST /api/me/avatar` | `{ avatar }` | `200 { user }` · `400 { error: 'bad_avatar' }` |
+| `POST /api/me/avatar` | `{ avatar }` | `200 { user }` · `400 { error: 'bad_avatar' }` · `403 { error: 'locked' }` (club shirt not owned) |
+| `POST /api/me/club-shirt` | `{ id, mode: 'free'\|'buy', expectedPrice, baseRev }` | see «Club shirts» |
 | `POST /api/me/name` | `{ name, pin }` | `200 { user }` · `401 { error: 'bad_pin', attemptsLeft }` · `429 { error: 'locked', retryAfter }` · `400 { error: 'bad_name' }` · `409 { error: 'name_taken' }` |
 | `POST /api/me/pin` | `{ pin, newPin }` | `200 { ok: true }` · `400 { error: 'bad_pin_format' }` · `401 bad_pin` · `429 locked` |
 | `PUT /api/progress` | `{ baseRev, state, results: [{ id, slug, score, max, at }], writerId?, writeSeq? }` | `200 { rev }` · `200 { rev, state, duplicate: true }` (already accepted, not applied) · `409 { error: 'conflict', rev, state }` · `400 bad_request` |
@@ -64,12 +66,16 @@ Errors: `{ "error": "<code>" }`.
 - Avatar: stored in `users.avatar` as `k:<pattern>:<c1>:<c2>:<mark>` (a shirt) or, for old users, a bare picture from the first 12
   `MARKS`; format, choices and the only server-side check (`KFKit.valid`) are in `shared/kit.js`. Register accepts any valid avatar
   (missing → `⚽`); `/api/me/avatar` needs a valid one (no default). Special patterns are unlocked on the client only.
+  Club shirts `k:club:<id>::<mark>` are checked on the server: `/api/me/avatar` wants the shirt owned (see «Club shirts»),
+  registration refuses them (`bad_avatar`).
 - `/api/me/*` (session required, else `401 { error: 'auth' }`; JSON content-type guard → 415 before the session check):
   - `name` — same normalisation/rule as register; unique case-insensitively excluding the user himself (changing only the case of
     one's own name is fine); the PIN is checked first, so a wrong PIN counts toward the lockout even if the name is bad.
   - `/api/me/pin` — `newPin` must be exactly 4 digits (`400 bad_pin_format`, checked **before** the PIN, so a typo costs no attempt).
     Stores a fresh pbkdf2 hash; other sessions stay valid (no logout of other devices).
 - `PUT /api/progress`: accepted only if `baseRev` equals the stored rev (0 when there is no row); then `rev + 1`.
+  `clubShirts` and `freeClub` of the accepted state are always the stored ones (absent if not stored), whatever the body says;
+  `look` is the body's when it is `null` or valid (`KFKit.validLook`), else the stored one.
   `results` are inserted with `INSERT OR IGNORE` (idempotent by client id), also on 409 — they are history, not state.
   Limits: body ≤ 256 KB, ≤ 100 results per request.
 - **Write watermark (`progress.write_ack`)** — protects against a lost PUT response. `progress.write_ack` = JSON `{ <writerId>: <last accepted writeSeq> }`
@@ -91,6 +97,34 @@ Errors: `{ "error": "<code>" }`.
   → `403 full`. The session cookie is set exactly as in login. Migration `0002_signup.sql` must be applied before deploy
   (`deploy.sh` does it).
 - `/api/progress*` without a valid session → `401 { error: 'auth' }`.
+- `X-KF-User: <id>` = whose progress the page holds (sent by `shared/kf.js` with every request). It must match the session, else
+  `401 { error: 'auth' }`: a tab whose cookie was replaced by another player's sign-in reads and writes nothing. Optional (old pages).
+
+## Club shirts and the pupil's look
+
+Catalogue and prices: `KFKit.CLUBS` (`shared/kit.js`): `std` 30 and `rare` 60 coins are bought (one of them free), `prize`
+shirts come with an achievement. No migration: `progress.state` holds `clubShirts: string[]`, `freeClub: string | null`
+(both written by the server only) and `look: string | null` (`l:<hair>:<colour>:<skin>:<0|1>`, an ordinary synced field).
+
+`POST /api/me/club-shirt { id, mode: 'free' | 'buy', expectedPrice, baseRev }` (session, JSON):
+
+- `200 { ok: true, id, charged, alreadyOwned, rev, state }`. An owned shirt: `charged: 0, alreadyOwned: true`, nothing written
+  (also for `mode: 'free'`: the free choice stays). So a repeated request is safe: no operation id, no ledger.
+- Errors: `400 bad_request` (unknown id, bad fields) · `401 auth` · `403 locked` (prize shirt, both modes) ·
+  `409 free_used | price_changed | insufficient_coins | conflict`. `403` and `409` carry `{ rev, state }`.
+- Checked in this order: prize, owned, `baseRev` = current `progress.rev` (0 without a row) else `conflict`, then `free`:
+  `freeClub` unused / `buy`: `expectedPrice` = catalogue price, coins enough. `expectedPrice` must be an integer in both modes
+  and is compared for `buy` only.
+- One conditional write on `progress.rev` (`rev + 1`, `write_ack` untouched); no row yet → inserted at rev 1. A write that
+  got in between → `conflict`. So coins are only taken from progress the client has seen (merge, then ask again); an owned
+  shirt is a success with any `baseRev`, so a lost answer is safe to repeat.
+- Equipping is a separate `/api/me/avatar`: std/rare need the id in `clubShirts`, a prize needs the achievement in the stored state.
+
+Client (`shared/kf.js`): `KF.clubStatus(id)`, `KF.acquireClub(id, { mode, expectedPrice })` (the exchanger's preflight under
+the Web Lock: pending PUT, pull, flush; never a local debit; extra errors `guest | offline | unsafe`), `KF.look`,
+`KF.setLook(look)`. `KF.auth.setAvatar` with a club shirt flushes the progress first. Guests preview only. `?parent`: the same
+rules on the sandbox progress (`kf-test-unlock` = `1` also opens the prize shirts). `merge3` takes `clubShirts` / `freeClub`
+from the server side; adopting guest progress keeps the account's `look`.
 
 ## Client sync (`shared/kf.js`)
 

@@ -25,6 +25,8 @@ export const DEFAULT_KIT = /** @type {KFKit} */ ({ pattern: 'stripes', c1: 'blue
 /** Any kit → one that can be drawn. @returns {KFKit} */
 export const usableKit = (/** @type {Partial<KFKit> | null | undefined} */ kit) => {
   if (!kit || typeof kit !== 'object') return DEFAULT_KIT;
+  if (kit.pattern === 'club' && Object.hasOwn(CLUB_SHIRTS, kit.club ?? ''))
+    return { pattern: 'club', club: kit.club, c1: kit.c1, c2: kit.c2, mark: String(kit.mark ?? '') };
   const known = (/** @type {string} */ color, /** @type {KFKitColor} */ instead) =>
     /** @type {KFKitColor} */ (Object.hasOwn(KIT_COLORS, color) ? color : instead);
   const c1 = known(kit.c1, DEFAULT_KIT.c1);
@@ -34,6 +36,80 @@ export const usableKit = (/** @type {Partial<KFKit> | null | undefined} */ kit) 
     c2: known(kit.c2, c1),
     mark: String(kit.mark ?? ''),
   };
+};
+
+/** Exact colours of the club shirts: a copy of `colors` in KFKit.CLUB_ART (shared/kit.js), for the same reason; a test compares them. */
+export const CLUB_COLORS = {
+  'madrid-white': { a: '#ffffff', b: '#c9a24b' },
+  barcelona: { a: '#004d98', b: '#a50044', t: '#edbb00' },
+  'madrid-stripes': { a: '#d0202e', b: '#ffffff', t: '#1d2c63' },
+  bilbao: { a: '#e2231a', b: '#ffffff', t: '#15161a' },
+  'sevilla-green': { a: '#00954c', b: '#ffffff' },
+  'san-sebastian': { a: '#0a56a8', b: '#ffffff' },
+  villarreal: { a: '#ffe11a', b: '#17305f' },
+  'sevilla-white': { a: '#ffffff', b: '#d0121f' },
+  vigo: { a: '#8fc9ef', b: '#ffffff', t: '#d5202c' },
+  oviedo: { a: '#1a4fc0', b: '#ffffff' },
+  gijon: { a: '#dc1f2b', b: '#ffffff', t: '#1f4aa8' },
+  mallorca: { a: '#d8141c', b: '#17171b', t: '#e8b93c' },
+  granada: { a: '#d3202b', b: '#ffffff', t: '#1d46a0' },
+  castellon: { a: '#17171b', b: '#ffffff' },
+  cadiz: { a: '#ffd90f', b: '#0a4fb0' },
+  valladolid: { a: '#6b2a8f', b: '#ffffff' },
+  eibar: { a: '#8e1537', b: '#16285c', t: '#ffffff' },
+  'london-red': { a: '#e30613', b: '#ffffff' },
+  'liverpool-red': { a: '#c00d22', b: '#ffffff', t: '#e3b23c' },
+  'london-blue': { a: '#0b3fa0', b: '#ffffff', t: '#d9b04a' },
+  'manchester-sky': { a: '#6cabdd', b: '#ffffff', t: '#1c2c5b' },
+  'manchester-red': { a: '#da291c', b: '#141416', t: '#ffffff' },
+  'london-white': { a: '#ffffff', b: '#132257' },
+  newcastle: { a: '#17171b', b: '#ffffff' },
+  birmingham: { a: '#6d0f38', b: '#95c8ea', t: '#ffffff' },
+  'liverpool-blue': { a: '#0a3fae', b: '#ffffff' },
+};
+/** One entry of CLUB_SHIRTS. */
+const club = (
+  /** @type {string} */ small,
+  /** @type {string} */ big,
+  /** @type {string} */ sleeves,
+  /** @type {string} */ collar,
+  /** @type {string} */ cuffs,
+  /** @type {string} */ shorts,
+  /** @type {string} */ socks,
+) => ({ small, big, sleeves, collar, cuffs, shorts, socks });
+/**
+ * The same shirts in pixels. a, b, t = CLUB_COLORS; w, k = white, black.
+ * small, big: the columns of the body (rows with `hoops`) on the walking pupil and on the portrait; sleeves: a letter, or two of them for
+ * stripes; collar, cuffs, shorts, socks: letters.
+ * @type {Record<string, { small: string, big: string, hoops?: boolean, sleeves: string, collar: string, cuffs: string, shorts: string, socks: string }>}
+ */
+const CLUB_SHIRTS = {
+  'madrid-white': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 'b', 'w', 'w'),
+  barcelona: club('bbaabbaabb', 'aabbbaaabbbbaaabbbaa', 'a', 'a', 't', 'a', 'a'),
+  'madrid-stripes': club('ababaababa', 'aabbaabbaaaabbaabbaa', 'ab', 't', 't', 't', 'a'),
+  bilbao: club('aabbaabbaa', 'aabbbaaabbbbaaabbbaa', 'ab', 't', 't', 't', 't'),
+  'sevilla-green': club('ababababab', 'aabbaabbaaaabbaabbaa', 'a', 'b', 'b', 'w', 'a'),
+  'san-sebastian': club('baabaabaab', 'bbaaabbbaaaabbbaaabb', 'b', 'a', 'a', 'w', 'a'),
+  villarreal: club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'a', 'b', 'a', 'a'),
+  'sevilla-white': club('baaaaaaaab', 'baaaaaaaaaaaaaaaaaab', 'a', 'b', 'b', 'w', 'w'),
+  vigo: club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 't', 'w', 'a'),
+  oviedo: club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 'b', 'w', 'a'),
+  gijon: club('aabbaabbaa', 'aaaabbbbaaaabbbbaaaa', 'a', 't', 't', 't', 'a'),
+  mallorca: club('baaaaaaaab', 'bbaaaaaaaaaaaaaaaabb', 'b', 'b', 'a', 'k', 'k'),
+  granada: { ...club('aabbaabb', 'aaaabbbbaaaabbbbaa', 'a', 't', 't', 't', 'a'), hoops: true },
+  castellon: club('abbabbabba', 'aabbaabbbbbbbbaabbaa', 'b', 'a', 'a', 'k', 'k'),
+  cadiz: club('baaaaaaaab', 'bbaaaaaaaaaaaaaaaabb', 'a', 'b', 'b', 'b', 'a'),
+  valladolid: club('aabbaabbaa', 'aaaabbbbaaaabbbbaaaa', 'a', 'b', 'b', 'w', 'a'),
+  eibar: club('ababaababa', 'aabbaabbaaaabbaabbaa', 'a', 'b', 'b', 'b', 'b'),
+  'london-red': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'b', 'a', 'a', 'w', 'a'),
+  'liverpool-red': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 't', 'a', 'a'),
+  'london-blue': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 't', 'a', 'w'),
+  'manchester-sky': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 't', 'w', 'a'),
+  'manchester-red': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 'b', 'w', 'k'),
+  'london-white': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 'b', 'b', 'w'),
+  newcastle: club('aabbaabbaa', 'aaaabbbbaaaabbbbaaaa', 'a', 'a', 'b', 'k', 'k'),
+  birmingham: club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'b', 'b', 'a', 'w', 'b'),
+  'liverpool-blue': club('aaaaaaaaaa', 'aaaaaaaaaaaaaaaaaaaa', 'a', 'b', 'b', 'w', 'w'),
 };
 
 // ---- The look ----
@@ -74,9 +150,19 @@ export const usableLook = (/** @type {Partial<SchoolLook> | null | undefined} */
 export const playerColors = (/** @type {KFKit} */ kit, /** @type {SchoolLook} */ look) => {
   const [ha, hb, hd] = HAIR_COLORS[look.color];
   const [fa, fb, fc, fm] = SKIN_TONES[look.skin];
-  const c1 = KIT_COLORS[kit.c1];
-  const c2 = KIT_COLORS[kit.c2];
-  return { ha, hb, hd, fa, fb, fc, fm, c1, c1d: darkerHex(c1), c2, c2d: darkerHex(c2, 0.8) };
+  return { ha, hb, hd, fa, fb, fc, fm, ...shirtColors(kit) };
+};
+/** The shirt's colours by palette names. The trim of a club shirt borrows t2 and t1: nothing else on the pupil has them. */
+const shirtColors = (/** @type {KFKit} */ kit) => {
+  if (kit.pattern !== 'club') {
+    const [c1, c2] = [KIT_COLORS[kit.c1], KIT_COLORS[kit.c2]];
+    return { c1, c1d: darkerHex(c1), c2, c2d: darkerHex(c2, 0.8) };
+  }
+  const { a, b, t = b } = CLUB_COLORS[kit.club];
+  // nearly black cloth gets no darker: its folds are a little lighter
+  const fold = (/** @type {string} */ hex, k = 0.74) =>
+    brightness(hex) < 30 ? '#34353f' : darkerHex(hex, brightness(hex) > 190 ? 0.82 : k);
+  return { c1: a, c1d: fold(a), c2: b, c2d: fold(b, 0.8), t2: t, t1: fold(t) };
 };
 
 // ---- Sprites. K outline, H/h/j hair, F/f/q/R face, 1 shirt, c collar and cuffs, P/p shorts, G socks, B boots, N/M gloves ----
@@ -294,8 +380,9 @@ const isBig = (/** @type {Pixels} */ cloth) => cloth.width > 10;
 
 /**
  * draw: what lies on the first colour; base: the cloth's own colour (default c1); trim: collar and cuffs (default c2);
- * sleeve: colour of the sleeves (default: the base); long: sleeves down to the gloves; lined: stripes down the sleeves.
- * @type {Record<string, { draw?: (cloth: Pixels, kit: KFKit) => void, base?: string, trim?: string | ((kit: KFKit) => string), sleeve?: string, long?: boolean, lined?: boolean }>}
+ * sleeve: colour of the sleeves (default: the base); long: sleeves down to the gloves; lined: stripes down the sleeves;
+ * cuffs (default: like the collar), shorts (and their shade), socks: club shirts only.
+ * @type {Record<string, { draw?: (cloth: Pixels, kit: KFKit) => void, base?: string, trim?: string | ((kit: KFKit) => string), sleeve?: string, long?: boolean, lined?: boolean, cuffs?: string, shorts?: [string, string], socks?: string }>}
  */
 const SHIRTS = {
   plain: {},
@@ -700,20 +787,45 @@ const paintMark = (/** @type {Pixels} */ cloth, /** @type {string[]} */ rows, /*
   cloth.sprite(rows, x, y, PAINT);
 };
 
+/** Letters of CLUB_SHIRTS → palette names, and the darker one of each for shorts. @type {Record<string, [string, string]>} */
+const CLUB_INK = { a: ['c1', 'c1d'], b: ['c2', 'c2d'], t: ['t2', 't1'], w: ['w', 's3'], k: ['k1', 'k0'] };
+/** @type {Map<string, (typeof SHIRTS)[string]>} */
+const clubShirts = new Map();
+/** The shirt of a kit: one of SHIRTS or a club's. */
+const shirtOf = (/** @type {KFKit} */ kit) => {
+  if (kit.pattern !== 'club') return SHIRTS[kit.pattern];
+  const ready = clubShirts.get(kit.club);
+  if (ready) return ready;
+  const { small, big, hoops, sleeves, collar, cuffs, shorts, socks } = CLUB_SHIRTS[kit.club];
+  const ink = (/** @type {string} */ letter) => CLUB_INK[letter][0];
+  /** @type {(typeof SHIRTS)[string]} */
+  const shirt = {
+    draw(cloth) {
+      [...(isBig(cloth) ? big : small)].forEach((letter, i) => {
+        if (hoops) cloth.row(0, i, cloth.width, ink(letter));
+        else cloth.col(i, 0, cloth.height, ink(letter));
+      });
+    },
+    sleeve: ink(sleeves[0]),
+    lined: sleeves.length > 1,
+    trim: ink(collar),
+    cuffs: ink(cuffs),
+    shorts: CLUB_INK[shorts],
+    socks: ink(socks),
+  };
+  clubShirts.set(kit.club, shirt);
+  return shirt;
+};
+
 /** The shirt's cloth: pattern, picture, the shaded right side. @param {KFKit} kit @param {number} w @param {number} h */
 const makeCloth = (kit, w, h) => {
-  const shirt = SHIRTS[kit.pattern];
+  const shirt = shirtOf(kit);
   const cloth = new Pixels(w, h);
   cloth.rect(0, 0, w, h, shirt.base || 'c1');
   shirt.draw?.(cloth, kit);
   cloth.darken(w - w / 5, 0, w / 5, h);
   const mark = Object.hasOwn(MARKS, kit.mark) ? MARKS[kit.mark] : null;
-  const colors = {
-    c1: KIT_COLORS[kit.c1],
-    c1d: darkerHex(KIT_COLORS[kit.c1]),
-    c2: KIT_COLORS[kit.c2],
-    c2d: darkerHex(KIT_COLORS[kit.c2], 0.8),
-  };
+  const colors = shirtColors(kit);
   if (mark && isBig(cloth)) paintMark(cloth, mark[1], 6, 6, colors);
   else if (mark) paintMark(cloth, mark[0], 3, 2, colors);
   return cloth;
@@ -721,7 +833,7 @@ const makeCloth = (kit, w, h) => {
 
 /** Collar and cuffs. */
 const trimOf = (/** @type {KFKit} */ kit) => {
-  const { trim } = SHIRTS[kit.pattern];
+  const { trim } = shirtOf(kit);
   return typeof trim === 'function' ? trim(kit) : trim || (kit.c1 === kit.c2 ? contrastOf(kit) : 'c2');
 };
 /** A one-colour shirt gets a white or a dark collar. */
@@ -904,11 +1016,12 @@ const STEPS = {
 export const drawPupil = (g, x, y, kit, look, dir, phase, flip = false) => {
   const left = x - SPRITE_W / 2;
   const top = y - SPRITE_H;
-  const shirt = SHIRTS[kit.pattern];
+  const shirt = shirtOf(kit);
   const cloth = makeCloth(kit, 10, 8);
   const sleeve = shirt.sleeve || shirt.base || 'c1';
   const shadow = { c1: 'c1d', c2: 'c2d' };
   const trim = trimOf(kit);
+  const legend = shirt.shorts ? { ...LEGEND, P: shirt.shorts[0], p: shirt.shorts[1], G: shirt.socks } : LEGEND;
   const [legs, arm, bob] = dir === 'side' ? STEPS[phase ? `step${phase}` : 'stand'] : [phase, '', 0];
 
   /** Colour of a sleeve pixel: the pattern goes on where it runs around the body. */
@@ -925,10 +1038,10 @@ export const drawPupil = (g, x, y, kit, look, dir, phase, flip = false) => {
         const ch = row[i];
         const u = i - 5;
         const onBody = isTorso && u >= 0 && u < 10;
-        let color = LEGEND[ch];
+        let color = legend[ch];
         if (ch === '1' && onBody && j < 8) color = '';
         else if (ch === '1') color = sleeveColor(i, j, isTorso && i > 10);
-        else if (ch === 'c') color = trim;
+        else if (ch === 'c') color = isTorso && j < 3 ? trim : shirt.cuffs || trim;
         else if (shirt.long && (ch === 'F' || ch === 'f') && !(onBody && j < 3)) color = ch === 'f' ? shadow[sleeve] || sleeve : sleeve;
         const px = left + (flip ? SPRITE_W - 1 - (ox + i) : ox + i);
         if (color === '') copyDot(g, px, top + oy + j, cloth, flip ? 9 - u : u, j);
@@ -961,7 +1074,7 @@ const copyDot = (/** @type {Pixels} */ g, /** @type {number} */ x, /** @type {nu
  * @param {Pixels} g @param {number} x @param {number} y @param {KFKit} kit @param {SchoolLook} look
  */
 export const drawPortrait = (g, x, y, kit, look) => {
-  const shirt = SHIRTS[kit.pattern];
+  const shirt = shirtOf(kit);
   const cloth = makeCloth(kit, 20, 18);
   const sleeve = shirt.sleeve || shirt.base || 'c1';
   const trim = trimOf(kit);
@@ -997,8 +1110,9 @@ export const drawPortrait = (g, x, y, kit, look) => {
 
 /** The number on the chest: light on dark shirts, dark on light ones, with a rim of the other tone. */
 const drawNumber = (/** @type {Pixels} */ g, /** @type {number} */ cx, /** @type {number} */ y, /** @type {KFKit} */ kit) => {
-  const base = SHIRTS[kit.pattern].base || KIT_COLORS[kit.c1];
-  const dark = brightness(base) > 190 && kit.pattern !== 'stripes';
+  const isClub = kit.pattern === 'club';
+  const base = isClub ? CLUB_COLORS[kit.club].a : shirtOf(kit).base || KIT_COLORS[kit.c1];
+  const dark = brightness(base) > (isClub ? 170 : 190) && kit.pattern !== 'stripes';
   for (const [dx, dy] of [
     [-1, 0],
     [1, 0],

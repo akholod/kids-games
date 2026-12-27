@@ -82,6 +82,12 @@ interface KFState {
   mistakes: Record<string, { days: Record<string, Record<string, KFMistakeCounts>>; ex: Record<string, string> }>;
   /** ids of the window.KF_NEWS entries this player has seen (KF.seeNews) */
   newsSeen: string[];
+  /** Club shirts bought or taken free (KFKit.CLUBS ids). Server-authoritative; prize shirts are not stored. */
+  clubShirts: string[];
+  /** The one club shirt taken free. Server-authoritative, set once. */
+  freeClub: string | null;
+  /** The pupil's look `l:<hair>:<colour>:<skin>:<0|1>` (KFKit.parseLook); null = the default. */
+  look: string | null;
   stats: KFStats;
 }
 
@@ -437,6 +443,27 @@ interface KFTradeAPI {
   _sandboxReset?(): void;
 }
 
+// ---- club shirts (BACKEND.md «Club shirts») ----
+
+interface KFClubStatus {
+  owned: boolean;
+  /** A logged-in player may take this shirt free (std or rare, not owned, the free choice not used). */
+  canFree: boolean;
+  /** Coins; 0 for prizes. */
+  price: number;
+  /** Achievement id of a prize shirt. */
+  need: string | null;
+  /** Progress towards a prize (both 0 for shirts on sale). */
+  current: number;
+  target: number;
+}
+
+/** `error`: `guest`, `auth`, `offline`, `unsafe` (no Web Locks), `conflict`, `bad_request`, `locked` (a prize), `free_used`,
+ * `price_changed`, `insufficient_coins`. `coins` = the wallet afterwards; `charged` = 0 for a free or an owned shirt. */
+type KFClubResult =
+  | { ok: true; id: string; charged: number; alreadyOwned: boolean; coins: number }
+  | { ok: false; error: string };
+
 // ---- events ----
 
 interface KFEvents {
@@ -511,6 +538,14 @@ interface KFAPI {
   auth: KFAuth;
   /** Card exchanger. */
   trade: KFTradeAPI;
+  /** null = no such shirt (or a page without shared/kit.js). */
+  clubStatus(id: string): KFClubStatus | null;
+  /** Buys a club shirt or takes it free. Online only (except `?parent`); safe to repeat. Equipping is `auth.setAvatar`. */
+  acquireClub(id: string, opts: { mode: 'free' | 'buy'; expectedPrice: number }): Promise<KFClubResult>;
+  /** The stored look of the pupil (`l:…`), null = the default. */
+  readonly look: string | null;
+  /** false = not logged in or not a valid look. Works offline. */
+  setLook(look: string): boolean;
   /** Three-way state merge (exposed for unit tests). */
   _merge3(base: any, local: any, server: any): KFState;
 

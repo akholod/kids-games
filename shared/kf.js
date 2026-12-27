@@ -766,6 +766,9 @@
     earned: {}, // day -> slug -> coin units a game gave that day, before the cap (only today is kept)
     mistakes: {}, // slug -> { days: { utcDay: { key: { r, s, w } } }, ex: { key: json } } (KF.mistake, last 30 days)
     newsSeen: [], // ids of the shared/news.js entries this player has seen
+    clubShirts: [], // club shirts bought or taken free (KFKit.CLUBS ids); written by the server only
+    freeClub: null, // the one shirt taken free; written by the server only
+    look: null, // the pupil's hair, skin and glasses (`l:…`, KFKit.formatLook); null = the default
     stats: { correct: 0, wrong: 0, games: 0, perfect: 0, streak: 0, bestStreak: 0, packs: 0, dayStreak: 0, lastDay: '' },
   });
 
@@ -773,6 +776,9 @@
     const s = { ...base, ...data };
     s.stats = { ...base.stats, ...(data.stats || {}) };
     if (!plain(s.starwars)) s.starwars = {};
+    s.clubShirts = Array.isArray(s.clubShirts) ? [...new Set(s.clubShirts.filter((id) => typeof id === 'string'))] : [];
+    if (typeof s.freeClub !== 'string') s.freeClub = null;
+    if (typeof s.look !== 'string') s.look = null;
     return migrateStickers(s);
   };
 
@@ -1161,6 +1167,9 @@
     const pick = ld > sd || (ld === sd && l.stats.streak >= s.stats.streak) ? l.stats : s.stats;
     for (const k of ['streak', 'dayStreak', 'lastDay']) out.stats[k] = pick[k];
     out.coins = Math.max(0, out.coins);
+    // bought shirts and the free choice are the server's: a local copy never adds or drops one
+    out.clubShirts = s.clubShirts;
+    out.freeClub = s.freeClub;
     // a card, creature or Star Wars card owned on any side is never lost (two devices may sell the same duplicate)
     for (const key of INVENTORY_KEYS) {
       for (const id of new Set([...Object.keys(b[key]), ...Object.keys(l[key]), ...Object.keys(s[key])])) {
@@ -1245,7 +1254,8 @@
       const res = await fetch(`/api${path}`, {
         method,
         credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
+        // whose progress this tab holds: with the cookie of another player (signed in in another tab) the Worker answers 401
+        headers: { 'Content-Type': 'application/json', ...(user ? { 'X-KF-User': String(user.id) } : {}) },
         body: body === undefined ? undefined : JSON.stringify(body),
         keepalive: keepalive || undefined,
         signal: ctl && !keepalive ? ctl.signal : undefined,
@@ -1469,6 +1479,28 @@
     return run;
   };
 
+  // Why a server action (exchanger, shirt shop) must not even try (no network used): not logged in / session lost,
+  // no Web Locks, offline.
+  const onlineGate = () => {
+    if (!user || authStatus === 'expired') return 'auth';
+    if (!LOCKS) return 'unsafe';
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
+    return '';
+  };
+
+  // Before a server action on the progress (account lock held): resolve any pending PUT, pull + flush until nothing is
+  // dirty or pending. Returns null when clean, else the failure.
+  const preflight = async (g) => {
+    for (let i = 0; i < 3; i++) {
+      await pull();
+      if (needsPush() && user && sync && authStatus !== 'expired' && authStatus !== 'offline') await doPush(false);
+      if (gen !== g || !user || !sync || authStatus === 'expired') return { ok: false, error: 'auth' };
+      if (authStatus === 'offline') return { ok: false, error: 'offline' };
+      if (!needsPush()) return null;
+    }
+    return { ok: false, error: 'conflict' }; // the player keeps changing the progress: try again
+  };
+
   const guestState = () => {
     const data = TEST_MODE ? null : readJSON(REAL_KEY);
     return data ? merge(fresh(), data) : fresh();
@@ -1546,6 +1578,13 @@
 
     // Account changes of the logged-in user (profile page). Online only; a wrong PIN (401 bad_pin) is not a lost session.
     async setAvatar(avatar) {
+      // the Worker checks a club shirt against the stored progress (a new achievement may not be there yet): send it first
+      if (user && avatarClub(avatar)) {
+        const uid = user.id;
+        const g = gen;
+        await locked(() => preflight(g));
+        if (user?.id !== uid) return { ok: false, error: 'auth' };
+      }
       return account('/me/avatar', { avatar });
     },
 
@@ -1563,7 +1602,9 @@
     // Add the guest progress to the logged-in user and clear the guest copy.
     adoptGuest() {
       if (!user) return false;
+      const { look } = state;
       state = merge3(fresh(), guestState(), state);
+      state.look = look; // the account's own, never a guest's
       try {
         store.removeItem(REAL_KEY);
       } catch {
@@ -1700,7 +1741,7 @@
         if (!n) return fail('bad_name');
         if (!pinOk(pin)) return fail('bad_pin_format');
         const av = avatar == null || avatar === '' ? '⚽' : avatar;
-        if (!validAvatar(av)) return fail('bad_avatar');
+        if (!validAvatar(av) || avatarClub(av)) return fail('bad_avatar');
         if (taken(n, 0)) return fail('name_taken');
         const u = { id: Math.max(0, ...box.users.map((x) => x.id)) + 1, name: n, avatar: av, pin, failed: 0, lockedUntil: 0 };
         box.users.push(u);
@@ -1713,6 +1754,8 @@
         const u = me();
         if (!u) return { ok: false, error: 'auth' };
         if (!validAvatar(avatar)) return { ok: false, error: 'bad_avatar' };
+        const shirt = avatarClub(avatar);
+        if (shirt && !clubStatus(shirt.id)?.owned) return { ok: false, error: 'locked' };
         u.avatar = avatar;
         changed();
         return { ok: true, user: pub(u) };
@@ -1762,14 +1805,6 @@
       .slice(0, 64);
   let tradeSig = { uid: 0, sig: '' };
 
-  // Why a trade request must not even try (no network used): not logged in / session lost, no Web Locks, offline.
-  const tradeGate = () => {
-    if (!user || authStatus === 'expired') return 'auth';
-    if (!LOCKS) return 'unsafe';
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return 'offline';
-    return '';
-  };
-
   // A definite server refusal → { ok: false, error, retryAfter?, limit?, who?, exchangerId? }.
   const tradeRefusal = (data) => {
     const out = { ok: false, error: typeof data.error === 'string' ? data.error : 'offline' };
@@ -1785,6 +1820,7 @@
   // A trade answer carried a progress snapshot: normal reconciliation (merges local changes made meanwhile, runs achievements).
   const installProgress = (progress, sg) => {
     if (!sync || !progress || !Number.isInteger(progress.rev) || !progress.state) return;
+    reread(); // another tab may have earned coins while the answer was on its way
     if (progress.rev !== sync.baseRev && installable(progress.rev, sg)) absorb(progress.state, progress.rev);
     if (needsPush()) {
       if (authStatus !== 'expired') setStatus('pending');
@@ -1793,7 +1829,7 @@
   };
 
   const tradeRead = async (path) => {
-    const bad = tradeGate();
+    const bad = onlineGate();
     if (bad) return { ok: false, error: bad };
     const uid = user.id;
     const g = gen;
@@ -1809,24 +1845,12 @@
     return { ok: true, ...r.data };
   };
 
-  // Before deposit/redeem (account lock held): resolve any pending PUT, pull + flush until nothing is dirty or pending.
-  const tradePreflight = async (g) => {
-    for (let i = 0; i < 3; i++) {
-      await pull();
-      if (needsPush() && user && sync && authStatus !== 'expired' && authStatus !== 'offline') await doPush(false);
-      if (gen !== g || !user || !sync || authStatus === 'expired') return { ok: false, error: 'auth' };
-      if (authStatus === 'offline') return { ok: false, error: 'offline' };
-      if (!needsPush()) return null;
-    }
-    return { ok: false, error: 'conflict' }; // the player keeps changing the progress: try again
-  };
-
   // Send one stored operation (account lock held).
   const runTradeOp = async (op) => {
     const uid = user.id;
     const g = gen;
     if (op.inventory) {
-      const stop = await tradePreflight(g);
+      const stop = await preflight(g);
       if (stop) return stop;
     }
     const sg = slotGen;
@@ -1867,7 +1891,7 @@
   };
 
   const tradeMutate = async (path, payload, inventory) => {
-    const bad = tradeGate();
+    const bad = onlineGate();
     if (bad) return { ok: false, error: bad };
     const uid = user.id;
     const g = gen;
@@ -1896,7 +1920,7 @@
 
   const tradeApi = {
     async load() {
-      if (!tradeGate() && sync?.tradeOp) {
+      if (!onlineGate() && sync?.tradeOp) {
         const op = sync.tradeOp;
         const done = await locked(() => (sync?.tradeOp?.operationId === op.operationId ? runTradeOp(op) : null));
         if (done?.ok) tradeEmit(done.trade);
@@ -2561,6 +2585,99 @@
   /** @type {KFTradeAPI} */
   const tradeImpl = TEST_MODE ? makeSandboxTrade() : tradeApi;
 
+  // ---- Club shirts (POST /api/me/club-shirt, BACKEND.md): the server takes the coins and records the shirt ----
+
+  // shared/kit.js is on the catalog and the profile only
+  const clubOf = (id) => globalThis.KFKit?.club?.(id) ?? null;
+  const avatarClub = (avatar) => (globalThis.KFKit?.valid?.(avatar) ? clubOf(globalThis.KFKit.parse(avatar).club) : null);
+
+  // A broken run of days starts again with the next game, so it shows as 0.
+  const dayRun = (s) =>
+    s.stats.lastDay && s.stats.lastDay < new Date(Date.now() - 864e5).toISOString().slice(0, 10) ? 0 : s.stats.dayStreak;
+  // Progress towards a prize shirt, by achievement id: [target, the number its check looks at].
+  const PRIZE_GOALS = {
+    'days-3': [3, dayRun],
+    'goals-50': [50, totalCorrect],
+    'goals-200': [200, totalCorrect],
+    'games-10': [10, playedGames],
+    'streak-15': [15, (s) => s.stats.bestStreak],
+    'album-50': [50, uniqueCards],
+  };
+
+  // The profile's test switch «open every special shirt».
+  const testUnlock = () => {
+    try {
+      return TEST_MODE && store.getItem('kf-test-unlock') === '1';
+    } catch {
+      return false;
+    }
+  };
+
+  const clubStatus = (id) => {
+    const club = clubOf(id);
+    if (!club) return null;
+    const player = !!authApi.user;
+    const owned = club.tier === 'prize' ? !!state.achievements[club.need] || testUnlock() : player && state.clubShirts.includes(club.id);
+    const [target, count] = (club.need && PRIZE_GOALS[club.need]) || [0, () => 0];
+    return {
+      owned,
+      canFree: player && club.tier !== 'prize' && !owned && !state.freeClub,
+      price: club.price,
+      need: club.need,
+      current: owned ? target : Math.min(target, count(state)),
+      target,
+    };
+  };
+
+  // ?parent: the Worker's rules (worker/wardrobe.js) on the sandbox progress.
+  const sandboxAcquire = (club, mode, expectedPrice) => {
+    const no = (error) => ({ ok: false, error });
+    const yes = (charged, alreadyOwned) => ({ ok: true, id: club.id, charged, alreadyOwned, coins: state.coins });
+    if (club.tier === 'prize') return no('locked');
+    if (state.clubShirts.includes(club.id)) return yes(0, true);
+    if (mode === 'free') {
+      if (state.freeClub) return no('free_used');
+    } else if (expectedPrice !== club.price) return no('price_changed');
+    else if (state.coins < club.price) return no('insufficient_coins');
+    const charged = mode === 'free' ? 0 : club.price;
+    state.clubShirts = [...state.clubShirts, club.id];
+    if (!charged) state.freeClub = club.id;
+    addCoins(-charged);
+    commit();
+    return yes(charged, false);
+  };
+
+  const acquireClub = async (id, { mode, expectedPrice }) => {
+    if (!authApi.user) return { ok: false, error: 'guest' };
+    const club = clubOf(id);
+    if (!club || (mode !== 'free' && mode !== 'buy') || !Number.isInteger(expectedPrice)) return { ok: false, error: 'bad_request' };
+    if (TEST_MODE) return sandboxAcquire(club, mode, expectedPrice);
+    const bad = onlineGate();
+    if (bad) return { ok: false, error: bad };
+    const uid = user.id;
+    const g = gen;
+    const res = await locked(async () => {
+      if (gen !== g || user?.id !== uid || !sync) return { ok: false, error: 'auth' };
+      const stop = await preflight(g);
+      if (stop) return stop;
+      const sg = slotGen;
+      // no stored operation: a lost answer is safe to repeat, an owned shirt costs nothing
+      const r = await api('POST', '/me/club-shirt', { id, mode, expectedPrice, baseRev: sync.baseRev });
+      if (gen !== g || user?.id !== uid || !sync) return { ok: false, error: 'auth' };
+      if (r.status === 0 || r.status === 401 || r.status >= 500) {
+        fail(r.status);
+        return { ok: false, error: r.status === 401 ? 'auth' : 'offline' };
+      }
+      failures = 0;
+      if (r.data.state) installProgress(r.data, sg);
+      if (r.status !== 200) return { ok: false, error: r.data.error || 'offline' };
+      const { charged, alreadyOwned } = r.data;
+      if (charged) emit('coins', -charged);
+      return { ok: true, id, charged, alreadyOwned, coins: state.coins };
+    });
+    return res || { ok: false, error: 'auth' };
+  };
+
   /** @type {KFAPI} */
   const KF = {
     lang: LANG,
@@ -2583,6 +2700,20 @@
     AVATARS,
     auth: authApi,
     trade: tradeImpl,
+    clubStatus,
+    acquireClub,
+    get look() {
+      return state.look;
+    },
+    // The pupil's look of a logged-in player; works offline, synced with the rest of the progress.
+    setLook(look) {
+      if (!authApi.user || !globalThis.KFKit?.validLook?.(look)) return false;
+      if (state.look !== look) {
+        state.look = look;
+        save();
+      }
+      return true;
+    },
     _merge3: merge3,
 
     get: () => state,

@@ -1,6 +1,7 @@
 import '../shared/kit.js';
 import { manifest, siteScript } from './site.js';
 import { handleTrade, stateEligible } from './trade.js';
+import { handleClubShirt, keepWardrobe, ownsClubShirt } from './wardrobe.js';
 
 const ITER = 100000;
 const COOKIE = 'kf_session';
@@ -14,6 +15,8 @@ const MAX_USERS = 40;
 const MAX_SIGNUPS = 3;
 const DEFAULT_AVATAR = '⚽';
 const validAvatar = (a) => globalThis.KFKit.valid(a);
+/** The club shirt an avatar wears (KFKit.CLUBS entry) or null. */
+const clubOf = (avatar) => globalThis.KFKit.club(globalThis.KFKit.parse(avatar).club);
 
 const enc = new TextEncoder();
 
@@ -173,7 +176,7 @@ async function register(request, env, now) {
   if (!name) return err('bad_name', 400);
   if (typeof body.pin !== 'string' || !/^\d{4}$/.test(body.pin)) return err('bad_pin_format', 400);
   const avatar = body.avatar == null || body.avatar === '' ? DEFAULT_AVATAR : body.avatar;
-  if (!validAvatar(avatar)) return err('bad_avatar', 400);
+  if (!validAvatar(avatar) || clubOf(avatar)) return err('bad_avatar', 400);
 
   const total = await env.DB.prepare('SELECT count(*) AS n FROM users').first();
   if (total.n >= MAX_USERS) return err('full', 403);
@@ -211,6 +214,11 @@ const publicUser = (u) => ({ id: u.id, name: u.name, avatar: u.avatar });
 async function setAvatar(request, env, session) {
   const body = await readJson(request);
   if (!isObj(body) || !validAvatar(body.avatar)) return err('bad_avatar', 400);
+  const club = clubOf(body.avatar);
+  if (club) {
+    const row = await env.DB.prepare('SELECT state FROM progress WHERE user_id = ?').bind(session.user.id).first();
+    if (!ownsClubShirt(row && JSON.parse(row.state), club)) return err('locked', 403);
+  }
   await env.DB.prepare('UPDATE users SET avatar = ? WHERE id = ?').bind(body.avatar, session.user.id).run();
   return json({ user: { ...session.user, avatar: body.avatar } });
 }
@@ -285,9 +293,9 @@ async function putProgress(request, env, session, now) {
     return err('bad_request', 400);
 
   const uid = session.user.id;
+  const cur = await env.DB.prepare('SELECT state, rev, write_ack FROM progress WHERE user_id = ?').bind(uid).first();
   let ackJson = null;
   if (hasWriter) {
-    const cur = await env.DB.prepare('SELECT state, rev, write_ack FROM progress WHERE user_id = ?').bind(uid).first();
     const ack = parseAck(cur?.write_ack);
     // Already accepted (the response was lost): success with the current progress, the snapshot is NOT applied again.
     if (cur && ack[body.writerId] >= body.writeSeq) return json({ rev: cur.rev, state: JSON.parse(cur.state), duplicate: true });
@@ -296,7 +304,10 @@ async function putProgress(request, env, session, now) {
     for (const k of Object.keys(ack).slice(0, Math.max(0, Object.keys(ack).length - MAX_WRITERS))) delete ack[k];
     ackJson = JSON.stringify(ack);
   }
+  keepWardrobe(body.state, cur ? JSON.parse(cur.state) : null);
   const stateJson = JSON.stringify(body.state);
+  // The kept fields are those of the revision just read: nothing else may be replaced (a purchase can come in between).
+  const rev = (cur?.rev ?? 0) === body.baseRev ? body.baseRev : -1;
   const resultStmts = results.map((r) =>
     env.DB.prepare('INSERT OR IGNORE INTO results (id, user_id, slug, score, max, at) VALUES (?, ?, ?, ?, ?, ?)').bind(
       r.id,
@@ -322,14 +333,14 @@ async function putProgress(request, env, session, now) {
       now,
       ackJson,
       uid,
-      body.baseRev,
+      rev,
     );
   else
     save = env.DB.prepare('UPDATE progress SET state = ?, rev = rev + 1, updated_at = ? WHERE user_id = ? AND rev = ?').bind(
       stateJson,
       now,
       uid,
-      body.baseRev,
+      rev,
     );
 
   // Results are history: stored regardless of the outcome. Single batch = one transaction.
@@ -341,8 +352,8 @@ async function putProgress(request, env, session, now) {
     return json({ rev: body.baseRev + 1 });
   }
 
-  const cur = await env.DB.prepare('SELECT state, rev FROM progress WHERE user_id = ?').bind(uid).first();
-  return err('conflict', 409, { rev: cur ? cur.rev : 0, state: cur ? JSON.parse(cur.state) : null });
+  const latest = await env.DB.prepare('SELECT state, rev FROM progress WHERE user_id = ?').bind(uid).first();
+  return err('conflict', 409, { rev: latest ? latest.rev : 0, state: latest ? JSON.parse(latest.state) : null });
 }
 
 async function handle(request, env, url, now) {
@@ -359,7 +370,7 @@ async function handle(request, env, url, now) {
   if (pathname === '/api/register' && method === 'POST') return register(request, env, now);
 
   const isTrade = pathname === '/api/trade' || pathname.startsWith('/api/trade/');
-  const known = ['/api/logout', '/api/me', '/api/progress', '/api/me/avatar', '/api/me/name', '/api/me/pin'];
+  const known = ['/api/logout', '/api/me', '/api/progress', '/api/me/avatar', '/api/me/name', '/api/me/pin', '/api/me/club-shirt'];
   if (!isTrade && !known.includes(pathname)) return err('not_found', 404);
 
   if (pathname === '/api/logout' && method === 'POST') {
@@ -383,6 +394,9 @@ async function handle(request, env, url, now) {
 
   const session = await auth(request, env, now);
   if (!session) return err('auth', 401);
+  // The page holds the progress of another player than the cookie (a second tab signed in): nothing read, nothing written.
+  const holder = request.headers.get('X-KF-User');
+  if (holder !== null && holder !== String(session.user.id)) return err('auth', 401);
 
   let res;
   if (isTrade) {
@@ -391,6 +405,8 @@ async function handle(request, env, url, now) {
     res = json({ user: session.user });
   } else if (pathname === '/api/me/avatar') {
     res = await setAvatar(request, env, session);
+  } else if (pathname === '/api/me/club-shirt') {
+    res = await handleClubShirt({ request, env, session, now, readJson, json, err });
   } else if (pathname === '/api/me/name') {
     res = await rename(request, env, session, now);
   } else if (pathname === '/api/me/pin') {

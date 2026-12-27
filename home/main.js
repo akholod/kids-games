@@ -55,7 +55,7 @@ const gamesNow = () => {
 
 const playerNow = () => {
   const { user } = KF.auth;
-  return user ? { name: user.name, kit: KFKit.parse(user.avatar, user), look: null } : null;
+  return user ? { name: user.name, kit: KFKit.parse(user.avatar, user), look: KFKit.parseLook(KF.look) } : null;
 };
 
 /** Set by the preview switches of the test mode. @type {Partial<ReturnType<typeof ambience>>} */

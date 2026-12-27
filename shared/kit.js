@@ -5,6 +5,8 @@
 // Stored in users.avatar as `k:<pattern>:<color1>:<color2>:<mark>`, e.g. `k:stripes:red:white:10`, `k:plain:blue:blue:⚽`.
 // mark = a number 1–99 or a picture from MARKS. Old avatars (a bare picture from the first 12 MARKS) stay valid:
 // a plain shirt in the colour the catalog always gave that player (LEGACY by user id).
+// A shirt in the colours of a real club (CLUBS): `k:club:<id>::<mark>`, e.g. `k:club:oviedo::7`; its colours are fixed.
+// The look of the pupil (hair, skin, glasses; saved in the progress as `look`): `l:<hair>:<color>:<skin>:<0|1>`.
 (() => {
   /** @type {Record<KFKitColor, string>} */
   const COLORS = {
@@ -38,6 +40,216 @@
     { id: 'galaxy', need: 'legend' },
     { id: 'champion', need: 'goals-200' },
   ];
+  /**
+   * Shirts in the colours of football clubs (backlog KG-14): `std` and `rare` are bought (one is free), `prize` ones come with the
+   * achievement `need`. No crests, sponsors or makers' logos. An id stays forever: somebody has the shirt.
+   * c1, c2 = the nearest of COLORS, for whoever draws two colours only.
+   * @type {KFKitClub[]}
+   */
+  const CLUBS = [
+    {
+      id: 'madrid-white',
+      league: 'laliga',
+      uk: 'Реал Мадрид',
+      es: 'Real Madrid',
+      tier: 'rare',
+      price: 60,
+      need: null,
+      c1: 'white',
+      c2: 'yellow',
+    },
+    { id: 'barcelona', league: 'laliga', uk: 'Барселона', es: 'Barcelona', tier: 'rare', price: 60, need: null, c1: 'blue', c2: 'red' },
+    {
+      id: 'madrid-stripes',
+      league: 'laliga',
+      uk: 'Атлетіко Мадрид',
+      es: 'Atlético de Madrid',
+      tier: 'prize',
+      price: 0,
+      need: 'days-3',
+      c1: 'red',
+      c2: 'white',
+    },
+    {
+      id: 'bilbao',
+      league: 'laliga',
+      uk: 'Атлетік Більбао',
+      es: 'Athletic Club',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'red',
+      c2: 'white',
+    },
+    {
+      id: 'sevilla-green',
+      league: 'laliga',
+      uk: 'Бетіс',
+      es: 'Betis',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'green',
+      c2: 'white',
+    },
+    {
+      id: 'san-sebastian',
+      league: 'laliga',
+      uk: 'Реал Сосьєдад',
+      es: 'Real Sociedad',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'blue',
+      c2: 'white',
+    },
+    {
+      id: 'villarreal',
+      league: 'laliga',
+      uk: 'Вільярреал',
+      es: 'Villarreal',
+      tier: 'prize',
+      price: 0,
+      need: 'goals-50',
+      c1: 'yellow',
+      c2: 'navy',
+    },
+    {
+      id: 'sevilla-white',
+      league: 'laliga',
+      uk: 'Севілья',
+      es: 'Sevilla',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'white',
+      c2: 'red',
+    },
+    { id: 'vigo', league: 'laliga', uk: 'Сельта', es: 'Celta', tier: 'std', price: 30, need: null, c1: 'sky', c2: 'white' },
+    { id: 'oviedo', league: 'segunda', uk: 'Реал Ов’єдо', es: 'Real Oviedo', tier: 'std', price: 30, need: null, c1: 'blue', c2: 'white' },
+    {
+      id: 'gijon',
+      league: 'segunda',
+      uk: 'Спортінг Хіхон',
+      es: 'Sporting de Gijón',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'red',
+      c2: 'white',
+    },
+    { id: 'mallorca', league: 'segunda', uk: 'Мальорка', es: 'Mallorca', tier: 'rare', price: 60, need: null, c1: 'red', c2: 'black' },
+    { id: 'granada', league: 'segunda', uk: 'Гранада', es: 'Granada', tier: 'std', price: 30, need: null, c1: 'red', c2: 'white' },
+    { id: 'castellon', league: 'segunda', uk: 'Кастельйон', es: 'Castellón', tier: 'std', price: 30, need: null, c1: 'black', c2: 'white' },
+    { id: 'cadiz', league: 'segunda', uk: 'Кадіс', es: 'Cádiz', tier: 'std', price: 30, need: null, c1: 'yellow', c2: 'blue' },
+    {
+      id: 'valladolid',
+      league: 'segunda',
+      uk: 'Вальядолід',
+      es: 'Valladolid',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'purple',
+      c2: 'white',
+    },
+    { id: 'eibar', league: 'segunda', uk: 'Ейбар', es: 'Eibar', tier: 'std', price: 30, need: null, c1: 'red', c2: 'navy' },
+    {
+      id: 'london-red',
+      league: 'premier',
+      uk: 'Арсенал',
+      es: 'Arsenal',
+      tier: 'prize',
+      price: 0,
+      need: 'games-10',
+      c1: 'red',
+      c2: 'white',
+    },
+    {
+      id: 'liverpool-red',
+      league: 'premier',
+      uk: 'Ліверпуль',
+      es: 'Liverpool',
+      tier: 'prize',
+      price: 0,
+      need: 'streak-15',
+      c1: 'red',
+      c2: 'yellow',
+    },
+    {
+      id: 'london-blue',
+      league: 'premier',
+      uk: 'Челсі',
+      es: 'Chelsea',
+      tier: 'rare',
+      price: 60,
+      need: null,
+      c1: 'blue',
+      c2: 'white',
+    },
+    {
+      id: 'manchester-sky',
+      league: 'premier',
+      uk: 'Манчестер Сіті',
+      es: 'Manchester City',
+      tier: 'prize',
+      price: 0,
+      need: 'goals-200',
+      c1: 'sky',
+      c2: 'navy',
+    },
+    {
+      id: 'manchester-red',
+      league: 'premier',
+      uk: 'Манчестер Юнайтед',
+      es: 'Manchester United',
+      tier: 'rare',
+      price: 60,
+      need: null,
+      c1: 'red',
+      c2: 'black',
+    },
+    {
+      id: 'london-white',
+      league: 'premier',
+      uk: 'Тоттенгем',
+      es: 'Tottenham',
+      tier: 'rare',
+      price: 60,
+      need: null,
+      c1: 'white',
+      c2: 'navy',
+    },
+    {
+      id: 'newcastle',
+      league: 'premier',
+      uk: 'Ньюкасл',
+      es: 'Newcastle',
+      tier: 'prize',
+      price: 0,
+      need: 'album-50',
+      c1: 'black',
+      c2: 'white',
+    },
+    { id: 'birmingham', league: 'premier', uk: 'Астон Вілла', es: 'Aston Villa', tier: 'std', price: 30, need: null, c1: 'red', c2: 'sky' },
+    {
+      id: 'liverpool-blue',
+      league: 'premier',
+      uk: 'Евертон',
+      es: 'Everton',
+      tier: 'std',
+      price: 30,
+      need: null,
+      c1: 'blue',
+      c2: 'white',
+    },
+  ];
+  /** The choices of the pupil's look, drawn by home/pupil.js (the same ids there). */
+  const LOOK = {
+    hair: ['short', 'spiky', 'curly', 'buzz', 'bob', 'long', 'tail', 'braids'],
+    color: ['black', 'brown', 'chestnut', 'blond', 'ginger', 'fair', 'blue', 'pink'],
+    skin: ['s1', 's2', 's3', 's4', 's5', 's6'],
+  };
   /** Pictures for the chest; the first 12 are the old avatars. */
   const MARKS = ['⚽', '🧤', '🥅', '🏆', '⭐', '🔥', '🦁', '🐯', '🦊', '🐼', '🚀', '⚡', '🦅', '🐺', '🦈', '🐉', '👑', '💎'];
 
@@ -45,11 +257,15 @@
   const isPattern = (/** @type {string} */ p) => PATTERNS.some((x) => x === p) || SPECIALS.some((s) => s.id === p);
   const isMark = (/** @type {string} */ m) => MARKS.includes(m) || /^[1-9][0-9]?$/.test(m);
 
+  /** The club shirt with this id. */
+  const club = (/** @type {unknown} */ id) => CLUBS.find((c) => c.id === id) ?? null;
+
   /** Is `avatar` a storable avatar (the new format or an old picture)? The Worker's only check. */
   const valid = (/** @type {unknown} */ avatar) => {
     if (typeof avatar !== 'string' || avatar.length > 40) return false;
     if (MARKS.slice(0, 12).includes(avatar)) return true;
     const p = avatar.split(':');
+    if (p[1] === 'club') return p.length === 5 && p[0] === 'k' && !!club(p[2]) && !p[3] && isMark(p[4]);
     return p.length === 5 && p[0] === 'k' && isPattern(p[1]) && isColor(p[2]) && isColor(p[3]) && isMark(p[4]);
   };
 
@@ -65,6 +281,8 @@
     const a = typeof avatar === 'string' ? avatar.trim() : '';
     if (valid(a) && a.startsWith('k:')) {
       const [, pattern, c1, c2, mark] = a.split(':');
+      const shirt = pattern === 'club' && club(c1);
+      if (shirt) return /** @type {KFKit} */ ({ pattern, club: shirt.id, c1: shirt.c1, c2: shirt.c2, mark });
       return /** @type {KFKit} */ ({ pattern, c1, c2, mark });
     }
     const c = legacyColor(user);
@@ -73,7 +291,7 @@
 
   /** A kit → the stored string (validated: throws on a bad kit, so a bug never reaches the server). */
   const format = (/** @type {KFKit} */ kit) => {
-    const s = `k:${kit.pattern}:${kit.c1}:${kit.c2}:${kit.mark}`;
+    const s = kit.pattern === 'club' ? `k:club:${kit.club}::${kit.mark}` : `k:${kit.pattern}:${kit.c1}:${kit.c2}:${kit.mark}`;
     if (!valid(s)) throw new Error(`bad kit ${s}`);
     return s;
   };
@@ -87,8 +305,41 @@
     return !n || !!achievements?.[n];
   };
 
+  /** A stored look → its parts; null = none or broken (the default look). */
+  const parseLook = (/** @type {unknown} */ look) => {
+    const p = typeof look === 'string' ? look.split(':') : [];
+    const [l, hair, color, skin, glasses] = p;
+    if (p.length !== 5 || l !== 'l' || !LOOK.hair.includes(hair) || !LOOK.color.includes(color) || !LOOK.skin.includes(skin)) return null;
+    return glasses === '0' || glasses === '1' ? { hair, color, skin, glasses: glasses === '1' } : null;
+  };
+  const validLook = (/** @type {unknown} */ look) => !!parseLook(look);
+  /** A look → the stored string (throws on a bad one). */
+  const formatLook = (/** @type {SchoolLook} */ look) => {
+    const s = `l:${look.hair}:${look.color}:${look.skin}:${look.glasses ? 1 : 0}`;
+    if (!validLook(s)) throw new Error(`bad look ${s}`);
+    return s;
+  };
+
   /** @type {KFKitData} */
-  const api = { COLORS, LEGACY, PATTERNS, SPECIALS, MARKS, valid, parse, format, need, unlocked, legacyColor };
+  const api = {
+    COLORS,
+    LEGACY,
+    PATTERNS,
+    SPECIALS,
+    CLUBS,
+    LOOK,
+    MARKS,
+    club,
+    validLook,
+    parseLook,
+    formatLook,
+    valid,
+    parse,
+    format,
+    need,
+    unlocked,
+    legacyColor,
+  };
 
   // ---- Renderer: KFKit.svg(kit) → an <svg> shirt (pages only; touches `document` only when called) ----
   // viewBox 0 0 100 100. Layers: base colour → pattern / special art (clipped to the shirt) → shading → collar, cuffs → outline → mark.
@@ -660,6 +911,328 @@
       },
     },
   };
+  /**
+   * Club shirts: the traditional home look, by the ids of CLUBS. No crests, names, sponsors or makers' marks.
+   * colors: a = the shirt, b = the second colour, t = the trim; every other field names one of these letters. home/pupil.js draws the
+   * same shirts in pixels and keeps a copy of `colors` (it is an ES module; a test compares the two).
+   * @type {Record<string, KFKitClubArt>}
+   */
+  const CLUB_ART = {
+    'madrid-white': {
+      colors: { a: '#ffffff', b: '#c9a24b' },
+      collar: ['crew', 'b'],
+      cuffs: [['b', 0, 2.4]],
+      ink: '#23233c',
+      edge: '#ffffff',
+    },
+    barcelona: {
+      colors: { a: '#004d98', b: '#a50044', t: '#edbb00' },
+      stripes: 'abababa',
+      collar: ['crew', 'a', 't'],
+      cuffs: [['t', 0, 2]],
+      ink: '#ffd23f',
+      edge: '#00274f',
+    },
+    'madrid-stripes': {
+      colors: { a: '#d0202e', b: '#ffffff', t: '#1d2c63' },
+      stripes: 'ababababa',
+      sleeves: 'stripes',
+      collar: ['v', 't'],
+      cuffs: [['t', 0, 4]],
+      ink: '#1d2c63',
+      edge: '#ffffff',
+    },
+    bilbao: {
+      colors: { a: '#e2231a', b: '#ffffff', t: '#15161a' },
+      stripes: 'abababa',
+      sleeves: 'stripes',
+      collar: ['crew', 't'],
+      cuffs: [['t', 0, 4]],
+      ink: '#15161a',
+      edge: '#ffffff',
+    },
+    'sevilla-green': {
+      colors: { a: '#00954c', b: '#ffffff' },
+      stripes: 'abababababa',
+      sleeves: 'a',
+      collar: ['v', 'b'],
+      cuffs: [['b', 0, 3]],
+      ink: '#063f24',
+      edge: '#ffffff',
+    },
+    'san-sebastian': {
+      colors: { a: '#0a56a8', b: '#ffffff' },
+      stripes: 'bababab',
+      sleeves: 'b',
+      collar: ['crew', 'a'],
+      cuffs: [['a', 0, 4]],
+      ink: '#072c5c',
+      edge: '#ffffff',
+    },
+    villarreal: {
+      colors: { a: '#ffe11a', b: '#17305f' },
+      collar: ['crew', 'a', 'b'],
+      cuffs: [['b', 1.2, 1.3]],
+      ink: '#17305f',
+      edge: '#fff6b0',
+    },
+    'sevilla-white': {
+      colors: { a: '#ffffff', b: '#d0121f' },
+      sides: ['b', 2.6],
+      collar: ['v', 'b'],
+      cuffs: [['b', 0, 4]],
+      ink: '#c10f1c',
+      edge: '#ffffff',
+    },
+    vigo: {
+      colors: { a: '#8fc9ef', b: '#ffffff', t: '#d5202c' },
+      collar: ['v', 'b', 't'],
+      cuffs: [
+        ['b', 0, 3],
+        ['t', 3, 1.4],
+      ],
+      ink: '#c41a26',
+      edge: '#ffffff',
+    },
+    oviedo: {
+      colors: { a: '#1a4fc0', b: '#ffffff' },
+      collar: ['v', 'b'],
+      cuffs: [['b', 0, 3.4]],
+      ink: '#ffffff',
+      edge: '#0c2a6c',
+    },
+    gijon: {
+      colors: { a: '#dc1f2b', b: '#ffffff', t: '#1f4aa8' },
+      stripes: 'ababa',
+      sleeves: 'a',
+      collar: ['v', 't'],
+      cuffs: [['t', 0, 4]],
+      ink: '#1f4aa8',
+      edge: '#ffffff',
+    },
+    mallorca: {
+      colors: { a: '#d8141c', b: '#17171b', t: '#e8b93c' },
+      sleeves: 'b',
+      sides: ['b', 4],
+      collar: ['v', 'b'],
+      cuffs: [['a', 0, 2.4]],
+      ink: '#ffffff',
+      edge: '#17171b',
+    },
+    granada: {
+      colors: { a: '#d3202b', b: '#ffffff', t: '#1d46a0' },
+      hoops: 'ababababa',
+      sleeves: 'a',
+      collar: ['crew', 't'],
+      cuffs: [['t', 0, 4]],
+      ink: '#1d46a0',
+      edge: '#ffffff',
+    },
+    castellon: {
+      colors: { a: '#17171b', b: '#ffffff' },
+      stripes: 'abababa',
+      widths: [5, 6, 6, 16, 6, 6, 5],
+      sleeves: 'b',
+      collar: ['v', 'a'],
+      cuffs: [['a', 0, 4]],
+      ink: '#17171b',
+      edge: '#ffffff',
+    },
+    cadiz: {
+      colors: { a: '#ffd90f', b: '#0a4fb0' },
+      sides: ['b', 4.5],
+      collar: ['polo', 'b'],
+      cuffs: [['b', 0, 6]],
+      ink: '#0a3f91',
+      edge: '#fff3b0',
+    },
+    valladolid: {
+      colors: { a: '#6b2a8f', b: '#ffffff' },
+      stripes: 'ababa',
+      sleeves: 'a',
+      collar: ['crew', 'b'],
+      cuffs: [['b', 0, 3]],
+      ink: '#ffffff',
+      edge: '#431560',
+    },
+    eibar: {
+      colors: { a: '#8e1537', b: '#16285c', t: '#ffffff' },
+      stripes: 'ababababa',
+      sleeves: 'a',
+      collar: ['crew', 'b'],
+      cuffs: [['b', 0, 4]],
+      ink: '#ffffff',
+      edge: '#101a3c',
+    },
+    'london-red': {
+      colors: { a: '#e30613', b: '#ffffff' },
+      sleeves: 'b',
+      collar: ['crew', 'a', 'b'],
+      cuffs: [['a', 0, 3]],
+      ink: '#ffffff',
+      edge: '#8c0010',
+    },
+    'liverpool-red': {
+      colors: { a: '#c00d22', b: '#ffffff', t: '#e3b23c' },
+      collar: ['v', 'a', 'b'],
+      cuffs: [
+        ['b', 0.8, 1.3],
+        ['t', 2.9, 1.3],
+      ],
+      ink: '#ffffff',
+      edge: '#6d0012',
+    },
+    'london-blue': {
+      colors: { a: '#0b3fa0', b: '#ffffff', t: '#d9b04a' },
+      collar: ['crew', 'a', 'b'],
+      cuffs: [
+        ['b', 0.8, 1.3],
+        ['t', 2.9, 1.1],
+      ],
+      ink: '#ffffff',
+      edge: '#061f55',
+    },
+    'manchester-sky': {
+      colors: { a: '#6cabdd', b: '#ffffff', t: '#1c2c5b' },
+      collar: ['crew', 'b', 't'],
+      cuffs: [
+        ['b', 0, 3],
+        ['t', 3, 1.4],
+      ],
+      ink: '#1c2c5b',
+      edge: '#ffffff',
+    },
+    'manchester-red': {
+      colors: { a: '#da291c', b: '#141416', t: '#ffffff' },
+      collar: ['polo', 'b', 't'],
+      cuffs: [
+        ['b', 0, 3.6],
+        ['t', 3.6, 1.2],
+      ],
+      ink: '#ffffff',
+      edge: '#141416',
+    },
+    'london-white': {
+      colors: { a: '#ffffff', b: '#132257' },
+      collar: ['crew', 'b'],
+      cuffs: [['b', 0, 5]],
+      ink: '#132257',
+      edge: '#ffffff',
+    },
+    newcastle: {
+      colors: { a: '#17171b', b: '#ffffff' },
+      stripes: 'ababa',
+      sleeves: 'a',
+      collar: ['crew', 'a', 'b'],
+      cuffs: [['b', 0.8, 1.6]],
+      ink: '#ffffff',
+      edge: '#17171b',
+    },
+    birmingham: {
+      colors: { a: '#6d0f38', b: '#95c8ea', t: '#ffffff' },
+      sleeves: 'b',
+      collar: ['v', 'b'],
+      cuffs: [['a', 0, 3]],
+      ink: '#ffffff',
+      edge: '#3d0520',
+    },
+    'liverpool-blue': {
+      colors: { a: '#0a3fae', b: '#ffffff' },
+      collar: ['polo', 'b'],
+      cuffs: [['b', 0, 6.5]],
+      ink: '#ffffff',
+      edge: '#05236a',
+    },
+  };
+
+  /** Both cuffs as strips along the edge of the sleeve: `from` and `width` in units of the drawing. */
+  const cuffStrip = (/** @type {string} */ fill, /** @type {number} */ from, /** @type {number} */ width) => {
+    const at = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ d) => [x + d * 0.79, y - d * 0.61];
+    const points = [at(3.4, 29.2, from), at(15.6, 46.8, from), at(15.6, 46.8, from + width), at(3.4, 29.2, from + width)];
+    return [points, points.map(([x, y]) => [100 - x, y])].map((corners) =>
+      s('polygon', { points: corners.map((p) => p.map((v) => v.toFixed(2)).join()).join(' '), fill }),
+    );
+  };
+  /** Collars, over the inside of the neck: a band, a V, or a folded one with a button strip. @type {Record<string, (color: string, line: string | undefined, inside: string) => SVGElement[]>} */
+  const COLLARS = {
+    crew: (color, line, inside) => [
+      s('path', { d: `${NECK}Q50 12 38 8Z`, fill: inside }),
+      s('path', { d: 'M38 8Q50 12 62 8', fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+      s('path', { d: NECK, fill: 'none', stroke: color, 'stroke-width': 4.6, 'stroke-linecap': 'round' }),
+      ...(line ? [s('path', { d: 'M35.6 9.4Q50 23.8 64.4 9.4', fill: 'none', stroke: line, 'stroke-width': 1.7 })] : []),
+    ],
+    v: (color, line, inside) => [
+      s('path', { d: 'M38 8L50 23L62 8Q50 12 38 8Z', fill: inside }),
+      s('path', { d: 'M38 8Q50 12 62 8', fill: 'none', stroke: color, 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+      s('path', { d: 'M38 8L50 23L62 8', fill: 'none', stroke: color, 'stroke-width': 4.4, 'stroke-linecap': 'round' }),
+      ...(line ? [s('path', { d: 'M35.5 9L50 27.2L64.5 9', fill: 'none', stroke: line, 'stroke-width': 1.7 })] : []),
+    ],
+    polo: (color, line, inside) => [
+      s('path', { d: 'M40 8L50 20L60 8Q50 11 40 8Z', fill: inside }),
+      s('path', { d: 'M47.6 18H52.4V32H47.6Z', fill: color }),
+      ...['M37.5 6.6L50 20L42 27L29.5 13Z', 'M62.5 6.6L50 20L58 27L70.5 13Z'].map((d) =>
+        s('path', {
+          d,
+          fill: color,
+          stroke: line || shade(color, lum(color) > 0.4 ? -0.3 : 0.25),
+          'stroke-width': line ? 1.3 : 0.7,
+          'stroke-linejoin': 'round',
+        }),
+      ),
+    ],
+  };
+  /** A club shirt as an `art` for svg(). @param {KFKitClubArt} club @returns {KFKitArt} */
+  const clubArt = ({ colors, stripes, widths, hoops, sleeves, sides, collar: [shape, color, line], cuffs, ink, edge }) => ({
+    uses: { c1: false, c2: false },
+    bg: colors.a,
+    ink,
+    edge,
+    busy: !!(stripes || hoops),
+    draw(ctx) {
+      const put = (/** @type {string} */ d, /** @type {string} */ fill) => ctx.art.append(s('path', { d, fill }));
+      ctx.art.append(s('rect', { width: 100, height: 100, fill: colors.a }));
+      const total = widths?.reduce((sum, w) => sum + w, 0) ?? stripes?.length;
+      let x = 25;
+      [...(stripes || '')].forEach((c, i) => {
+        const w = (50 * (widths?.[i] ?? 1)) / total;
+        ctx.art.append(s('rect', { x: x.toFixed(2), y: 0, width: (w + 0.05).toFixed(2), height: 100, fill: colors[c] }));
+        x += w;
+      });
+      // the shoulders stay in one colour, the hoops begin at the chest
+      const band = 74 / (hoops?.length || 1);
+      [...(hoops || '')].forEach((c, i) =>
+        ctx.art.append(s('rect', { x: 0, y: (20 + i * band).toFixed(2), width: 100, height: (band + 0.05).toFixed(2), fill: colors[c] })),
+      );
+      if (sleeves === 'stripes')
+        SHAPES.short.sleeves.forEach((d, i) => {
+          const id = `${ctx.id}-sl${i}`;
+          const side = i ? -1 : 1;
+          ctx.defs.append(
+            s(
+              'pattern',
+              {
+                id,
+                patternUnits: 'userSpaceOnUse',
+                width: 8.4,
+                height: 10,
+                patternTransform: `translate(${50 - side * 40.5} 38) rotate(${side * 54})`,
+              },
+              s('rect', { width: 8.4, height: 10, fill: colors.b }),
+              s('rect', { x: 2.1, width: 4.2, height: 10, fill: colors.a }),
+            ),
+          );
+          put(d, `url(#${id})`);
+        });
+      else if (stripes || hoops || sleeves) for (const d of SHAPES.short.sleeves) put(d, colors[sleeves || 'a']);
+      if (sides) {
+        const [c, w] = sides;
+        for (const left of [25, 75 - w]) ctx.art.append(s('rect', { x: left, y: 38, width: w, height: 60, fill: colors[c] }));
+      }
+      for (const [c, from, width] of cuffs) ctx.art.append(...cuffStrip(colors[c], from, width));
+    },
+    neck: () => COLLARS[shape](colors[color], line && colors[line], shade(colors[color === 'a' ? 'a' : color], -0.5)),
+  });
+
   /** A special without its own art yet: a plain shirt in the player's colour with a gold star. @type {KFKitArt} */
   const FALLBACK = {
     uses: { c1: true, c2: true },
@@ -667,11 +1240,18 @@
       ctx.art.append(s('path', { d: star(50, 29, 5), fill: '#ffd54a', stroke: '#8a6200', 'stroke-width': 0.8 }));
     },
   };
-  const artOf = (/** @type {string} */ pattern) =>
-    Object.hasOwn(BASIC, pattern) ? null : Object.hasOwn(ART, pattern) ? ART[pattern] : FALLBACK;
+  const artOf = (/** @type {string} */ pattern, /** @type {string} */ id = '') =>
+    pattern === 'club' && Object.hasOwn(CLUB_ART, id)
+      ? clubArt(CLUB_ART[id])
+      : Object.hasOwn(BASIC, pattern)
+        ? null
+        : Object.hasOwn(ART, pattern)
+          ? ART[pattern]
+          : FALLBACK;
 
   /** Which of the player's colours a pattern shows (the editor hides the unused colour rows). */
-  const uses = (/** @type {string} */ pattern) => artOf(pattern)?.uses ?? { c1: true, c2: true };
+  const uses = (/** @type {string} */ pattern) =>
+    pattern === 'club' ? { c1: false, c2: false } : (artOf(pattern)?.uses ?? { c1: true, c2: true });
 
   /**
    * The shirt as an <svg>. Mark and title are text nodes (avatars come from the server: never markup).
@@ -683,7 +1263,7 @@
     const hex = (/** @type {string} */ c, /** @type {string} */ dflt) => (Object.hasOwn(COLORS, c) ? COLORS[c] : dflt);
     const c1 = hex(k.c1, COLORS.blue);
     const c2 = hex(k.c2, c1);
-    const art = artOf(k.pattern);
+    const art = artOf(k.pattern, k.club);
     const shape = SHAPES[art?.shape || 'short'];
     const id = `kfk${++seq}`;
     const defs = s('defs');
@@ -693,6 +1273,7 @@
       focusable: 'false',
       'data-kit-pattern': k.pattern,
     });
+    if (k.club) root.setAttribute('data-kit-club', k.club);
     if (size) {
       root.setAttribute('width', String(size));
       root.setAttribute('height', String(size));
@@ -711,10 +1292,11 @@
 
     const plainTrim = c1 === c2 ? contrast(c1) : c2;
     const trim = ctx.trim || art?.trim || (art && !art.uses.c2 ? contrast(c1) : plainTrim);
+    const depth = art?.neck ? 0.5 : 1; // the exact shades of a club shirt stay clear
     const shading = s(
       'g',
       {},
-      ...shape.sleeves.map((d) => s('path', { d, fill: '#000', opacity: 0.1 })),
+      ...shape.sleeves.map((d) => s('path', { d, fill: '#000', opacity: 0.1 * depth })),
       s('rect', {
         width: 100,
         height: 100,
@@ -722,11 +1304,11 @@
           ctx,
           'sh',
           [
-            [0, '#000', 0.24],
+            [0, '#000', 0.24 * depth],
             [0.3, '#000', 0],
             [0.5, '#fff', 0.14],
             [0.7, '#000', 0],
-            [1, '#000', 0.26],
+            [1, '#000', 0.26 * depth],
           ],
           { x1: 0, y1: 0, x2: 1, y2: 0 },
         ),
@@ -742,19 +1324,20 @@
         ]),
       }),
       s('path', { d: 'M23 12Q28 25 25 39M77 12Q72 25 75 39', fill: 'none', stroke: '#000', opacity: 0.2, 'stroke-width': 1 }),
-      ...shape.cuffs.map((d) => s('path', { d, fill: trim })),
+      ...(art?.neck ? [] : shape.cuffs.map((d) => s('path', { d, fill: trim }))),
     );
     root.append(
       defs,
       s('g', { 'clip-path': `url(#${id}-clip)` }, ctx.art, shading),
       // inside of the back of the neck, then the collar band (unless the art has its own collar)
-      ...(art?.collar === false
-        ? []
-        : [
-            s('path', { d: `${NECK}Q50 12 38 8Z`, fill: shade(art?.bg || c1, -0.45) }),
-            s('path', { d: 'M38 8Q50 12 62 8', fill: 'none', stroke: trim, 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
-            s('path', { d: NECK, fill: 'none', stroke: trim, 'stroke-width': 4.5, 'stroke-linecap': 'round' }),
-          ]),
+      ...(art?.neck?.() ??
+        (art?.collar === false
+          ? []
+          : [
+              s('path', { d: `${NECK}Q50 12 38 8Z`, fill: shade(art?.bg || c1, -0.45) }),
+              s('path', { d: 'M38 8Q50 12 62 8', fill: 'none', stroke: trim, 'stroke-width': 2.2, 'stroke-linecap': 'round' }),
+              s('path', { d: NECK, fill: 'none', stroke: trim, 'stroke-width': 4.5, 'stroke-linecap': 'round' }),
+            ])),
       s('path', { d: shape.body, fill: 'none', stroke: '#0d2a1f', 'stroke-opacity': 0.5, 'stroke-width': 2, 'stroke-linejoin': 'round' }),
       ctx.top,
     );
@@ -780,8 +1363,8 @@
             'letter-spacing': mark.length > 1 ? -1 : 0,
             fill: ink,
             stroke: edge,
-            'stroke-opacity': light ? 0.85 : 0.6,
-            'stroke-width': 3.4,
+            'stroke-opacity': art?.neck ? 1 : light ? 0.85 : 0.6,
+            'stroke-width': art?.busy ? 5 : 3.4,
             'stroke-linejoin': 'round',
             'paint-order': 'stroke',
           },
@@ -793,7 +1376,13 @@
         s(
           'filter',
           { id: `${id}-halo`, x: '-30%', y: '-30%', width: '160%', height: '160%' },
-          s('feDropShadow', { dx: 0, dy: 0.8, stdDeviation: 1.3, 'flood-color': edge, 'flood-opacity': light ? 0.9 : 0.55 }),
+          s('feDropShadow', {
+            dx: 0,
+            dy: art?.busy ? 0 : 0.8,
+            stdDeviation: art?.busy ? 1.8 : 1.3,
+            'flood-color': edge,
+            'flood-opacity': art?.busy ? 1 : light ? 0.9 : 0.55,
+          }),
         ),
       );
       root.append(
@@ -815,7 +1404,7 @@
     return /** @type {SVGSVGElement} */ (/** @type {unknown} */ (root));
   };
 
-  /** @type {Pick<KFKitAPI, 'svg' | 'uses' | 'ART'>} */
-  const render = { svg, uses, ART };
+  /** @type {Pick<KFKitAPI, 'svg' | 'uses' | 'ART' | 'CLUB_ART'>} */
+  const render = { svg, uses, ART, CLUB_ART };
   /** @type {any} */ (globalThis).KFKit = Object.assign(/** @type {any} */ (globalThis).KFKit || {}, api, render);
 })();
