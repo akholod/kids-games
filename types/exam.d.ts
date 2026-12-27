@@ -425,9 +425,34 @@ interface ExamDescription {
   a?: string;
 }
 
+interface ExamOneOptions {
+  /** The task's unit: its texts, language and extra data. */
+  unit: ExamUnit;
+  /** The unit's drawings (art.js). */
+  art?: ExamArt;
+  task: ExamTask;
+  /** The answer, once. `info` = what the unit's own feedback would show (right answer, note, soft). */
+  resolve: (correct: boolean, info: ExamResolveInfo) => void;
+}
+
+/** A task shown by KFExam.renderOne. */
+interface ExamOne {
+  /** Its box (`.exam-one`), appended to the root. */
+  el: HTMLElement;
+  /** The unit's texts, for the page's feedback. */
+  T: KFT;
+  /** Language of the task's texts. */
+  lang: string;
+  /** Takes the task away with its keys, drag and observers; a late answer is ignored. */
+  destroy(): void;
+}
+
 interface KFExamAPI {
   /** Renders the hub, the rounds, the exam and the dialogs of the unit into the root and wires the keyboard. */
   mount(unit: ExamUnit | undefined, opts?: ExamMountOptions): void;
+  /** One task of a generic type outside its unit's page (mixer, island): question, passage and work area with the unit's drawings, texts and
+   *  language; no feedback, coins or log. null = it cannot be shown there (own type, `listen`, missing scene). destroy() before the next. */
+  renderOne(root: HTMLElement, options: ExamOneOptions): ExamOne | null;
   /** Checks a unit for what tsc can't: answers in range, sort bins, pairs, order items, exam stations, unique ids, renderers. */
   validate(unit: ExamUnit, types?: ExamRenderers): string[];
   /** Id of a task in the mistake log: `<stationId>/<task.id>` or `<stationId>/<hash of the authored task>` (base36 FNV-1a).

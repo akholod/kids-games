@@ -2,6 +2,7 @@
 // Include after kf.js, kf-ui.js, kf-game.js; link exam.css; then types.js (generic task renderers), the unit's content/art/types, game.js.
 //   KFExam.mount(unit, { art, types, root, weight, onAnswer })   renders hub / play / finish / dialogs into root (default #exam-root)
 //     weight(task) ≥ 0 = how likely a task is drawn; onAnswer(task, correct) = after each resolved task; task.key = learning item (no repeats in a draw)
+//   KFExam.renderOne(root, { unit, art, task, resolve })   one task of a generic type outside its unit's page → { el, T, lang, destroy } or null
 //   KFExam.validate(unit, types?) → string[]   content errors tsc can't see (empty = fine)
 //   KFExam.taskId(task, stationId) → string   id of a task in the mistake log
 //   KFExam.describe(task, renderers?, T?) → { q, ctx?, a? }   a task as short plain text (mistakes page); own types add `renderer.describe(task, T)`
@@ -610,24 +611,231 @@
     }
   };
 
+  // ---------- One task: what mount and renderOne share ----------
+  /** The engine's texts with the unit's own over them. @param {ExamUnit | undefined} unit */
+  const textsOf = (unit) => {
+    const dict = { ...DEFAULT_STRINGS, ...unit?.strings };
+    return KF.i18n({ uk: { ...UK_STRINGS, ...dict, ...REVIEW_UK }, es: { ...dict, ...REVIEW_ES } });
+  };
+
+  /** Language of the task texts and readings (the UI stays unit.lang): an English exam in a Spanish UI sets contentLang 'en'. @param {ExamUnit} unit */
+  const contentLangOf = (unit) => unit.contentLang || unit.lang || 'es';
+
+  /** The passage of a task: \n = paragraph, [x] = a marked part, a lone [.] = a full stop. @param {string | undefined} passage */
+  const passageKids = (passage) =>
+    (passage ? passage.split('\n') : []).map((par) => {
+      /** @type {(Node | string)[]} */
+      const kids = [];
+      let at = 0;
+      for (const m of par.matchAll(/\[([^[\]]*)\]/g)) {
+        if (m.index > at) kids.push(par.slice(at, m.index));
+        kids.push(KFG.h('mark', { class: `passage-mark${m[1] === '.' ? ' is-dot' : ''}`, text: m[1] }));
+        at = m.index + m[0].length;
+      }
+      if (at < par.length) kids.push(par.slice(at));
+      return KFG.h('p', {}, kids);
+    });
+
+  // Mouse/pen drag as an extra to tap-tap (touch keeps native scrolling, so it uses taps only).
+  /** `signal`: a task that is taken away in the middle of a drag leaves nothing behind. @param {AbortSignal} [signal] @returns {ExamRendererCtx['draggable']} */
+  const dragWith =
+    (signal) =>
+    (el, { onStart, targets, onDrop }) => {
+      el.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'touch' || e.button !== 0 || /** @type {HTMLButtonElement} */ (el).disabled) return;
+        const sx = e.clientX;
+        const sy = e.clientY;
+        /** @type {HTMLElement | null} */
+        let ghost = null;
+        /** @type {HTMLElement | null} */
+        let over = null;
+        const target = (/** @type {PointerEvent} */ ev) =>
+          /** @type {HTMLElement | null} */ (document.elementFromPoint(ev.clientX, ev.clientY)?.closest(targets));
+        const move = (/** @type {PointerEvent} */ ev) => {
+          if (!ghost) {
+            if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
+            onStart?.();
+            ghost = /** @type {HTMLElement} */ (el.cloneNode(true));
+            ghost.classList.add('ghost');
+            ghost.removeAttribute('id');
+            document.body.append(ghost);
+            el.classList.add('dragging');
+          }
+          ghost.style.left = `${ev.clientX}px`;
+          ghost.style.top = `${ev.clientY}px`;
+          const t = target(ev);
+          if (t !== over) {
+            over?.classList.remove('over');
+            over = t;
+            over?.classList.add('over');
+          }
+        };
+        const stop = () => {
+          removeEventListener('pointermove', move);
+          removeEventListener('pointerup', up);
+          signal?.removeEventListener('abort', drop);
+        };
+        const drop = () => {
+          stop();
+          ghost?.remove();
+        };
+        const up = (/** @type {PointerEvent} */ ev) => {
+          stop();
+          if (!ghost) return;
+          ghost.remove();
+          el.classList.remove('dragging');
+          over?.classList.remove('over');
+          const t = target(ev);
+          // Swallow the click that follows a drag (it fires in this same task, if at all).
+          const swallow = (/** @type {Event} */ c) => {
+            c.stopImmediatePropagation();
+            c.preventDefault();
+          };
+          el.addEventListener('click', swallow, { capture: true, once: true });
+          setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 0);
+          if (t) onDrop(t);
+        };
+        addEventListener('pointermove', move);
+        addEventListener('pointerup', up);
+        signal?.addEventListener('abort', drop);
+      });
+    };
+
+  /**
+   * What a renderer gets.
+   * @param {Pick<ExamRendererCtx, 'art' | 'T' | 'resolve' | 'answered' | 'setKeys'> & { unit: ExamUnit, types: ExamRenderers, signal?: AbortSignal }} o
+   * @returns {ExamRendererCtx}
+   */
+  const makeCtx = ({ unit, art, types, T, resolve, answered, setKeys, signal }) => {
+    const { h, shuffle, pick, shake, reduced } = KFG;
+    const artEl = (/** @type {string | undefined} */ key) => {
+      const svg = key && art?.art(key);
+      return svg ? h('div', { class: 'art' }, svg) : null;
+    };
+    /** @type {ExamRendererCtx} */
+    const ctx = {
+      h,
+      T,
+      shuffle,
+      pick,
+      shake,
+      reduced,
+      LETTERS,
+      art,
+      content: unit,
+      lang: contentLangOf(unit),
+      resolve,
+      answered,
+      setKeys,
+      hint: () => h('p', { class: 'inline-hint', role: 'status' }),
+      kbdHint: (text) => h('p', { class: 'kbd-hint', text }),
+      // A layout block with the task art (if any) next to / above the controls.
+      withArt: (task, ...kids) => {
+        const el = artEl(task.art);
+        if (!el) return /** @type {(Node | string)[]} */ (kids);
+        const wide = String(task.art).startsWith('world-highlight:');
+        return [h('div', { class: `with-art side${wide ? ' wide' : ''}` }, el, h('div', { class: 'side-col' }, kids))];
+      },
+      draggable: dragWith(signal),
+      fallback: (task, work, options) => types.choice(task, work, ctx, options),
+    };
+    return ctx;
+  };
+
+  /** A `label` task needs its drawn scene with a spot for at least one label: without it, it would be a free one-option answer.
+   * @param {ExamTask} task @param {ExamArt | undefined} art */
+  const sceneReady = (task, art) => {
+    const { scene, labels } = /** @type {ExamLabelTask} */ (task);
+    const drawn = art?.scene?.(scene);
+    return !!drawn && drawn.spots.some((spot) => labels.some((label) => label.id === spot.id));
+  };
+
+  /**
+   * One task of any unit on any page: the question, its passage and the work area, with the unit's drawings, texts and language. No
+   * feedback, coins or log: `resolve(correct, info)` tells the page once. null = it cannot be shown outside its unit: an own type, a
+   * listening task, a scene that is missing. Call destroy() before the next one: no key, drag or observer stays. Needs exam.css and types.js;
+   * not inside a <dialog> (KFG.keys leaves the keys to dialogs).
+   * @param {HTMLElement} root
+   * @param {ExamOneOptions} options
+   * @returns {ExamOne | null}
+   */
+  const renderOne = (root, { unit, art, task, resolve }) => {
+    const isOwnPick = task.type === 'pick' && typeof task.text !== 'string'; // dictado has its own «pick»
+    if (!GENERIC.includes(task.type) || isOwnPick || task.listen || (task.type === 'label' && !sceneReady(task, art))) return null;
+    const { h } = KFG;
+    const lang = contentLangOf(unit);
+    const T = textsOf(unit);
+    const life = new AbortController();
+    const { signal } = life;
+    let isOver = false;
+    /** @type {((e: KeyboardEvent) => unknown) | null} */
+    let onKey = null;
+
+    const prompt = h('div', { class: 'prompt' }, h('p', { class: `prompt-text${task.q.length > 90 ? ' long' : ''}`, lang, text: task.q }));
+    const passage = h('div', { class: 'passage', hidden: !task.passage, lang }, passageKids(task.passage));
+    const work = h('div', { class: 'work' });
+    const el = h('div', { class: 'exam-one', lang: unit.lang || 'es' }, prompt, passage, work);
+    root.append(el);
+    const ctx = makeCtx({
+      unit,
+      art,
+      types: KFExam.types,
+      T,
+      signal,
+      resolve: (correct, info = {}) => {
+        if (isOver) return;
+        isOver = true;
+        onKey = null;
+        resolve(correct, info);
+      },
+      answered: () => isOver,
+      setKeys: (next) => {
+        onKey = next;
+      },
+    });
+    KFExam.types[task.type](task, work, ctx);
+    // a scene draws a leader line for every spot it knows; only those of the slots on the screen stay
+    const spots = [...work.querySelectorAll('.slot')].map((slot) => /** @type {HTMLElement} */ (slot).dataset.spot);
+    for (const line of work.querySelectorAll('[data-ld]'))
+      if (!spots.includes(line.getAttribute('data-ld'))) line.setAttribute('display', 'none');
+
+    const fit = () => el.style.setProperty('--work-top', `${Math.round(work.getBoundingClientRect().top + scrollY)}px`);
+    const sizes = new ResizeObserver(fit);
+    for (const part of [root, prompt, passage]) sizes.observe(part);
+    addEventListener('resize', fit, { signal });
+    fit();
+    const offKeys = KFG.keys({ ctrl: () => onKey && { onKey } });
+    return {
+      el,
+      T,
+      lang,
+      destroy() {
+        isOver = true;
+        onKey = null;
+        life.abort();
+        sizes.disconnect();
+        offKeys();
+        el.remove();
+      },
+    };
+  };
+
   // ---------- Mount ----------
   /**
    * @param {ExamUnit | undefined} unit
    * @param {ExamMountOptions} [opts]
    */
   const mount = (unit, opts = {}) => {
-    const { $, h, shuffle, pick, reduced, shake } = KFG;
+    const { $, h, shuffle, pick, reduced } = KFG;
     const root = opts.root || $('exam-root');
-    const dict = { ...DEFAULT_STRINGS, ...unit?.strings };
-    const T = KF.i18n({ uk: { ...UK_STRINGS, ...dict, ...REVIEW_UK }, es: { ...dict, ...REVIEW_ES } });
+    const T = textsOf(unit);
     document.documentElement.lang = unit?.lang || 'es';
     if (!unit || ('art' in opts && !opts.art)) {
       root.replaceChildren(h('p', { text: T('loadError') }));
       return;
     }
     const art = opts.art;
-    // Language of the task texts and readings (the UI stays unit.lang): an English exam in a Spanish UI sets contentLang 'en'.
-    const contentLang = unit.contentLang || unit.lang || 'es';
+    const contentLang = contentLangOf(unit);
     /** @type {ExamRenderers} */
     const types = { ...KFExam.types, ...opts.types };
     const problems = validate(unit, types);
@@ -1149,24 +1357,11 @@
       $('play').querySelector('.play-head').append(textBtn);
     };
 
-    // The passage of a task (a short text above its work area): \n = paragraph, [x] = a marked part, a lone [.] = a full stop.
+    // The passage of a task: a short text above its work area.
     const renderPassage = (/** @type {string | undefined} */ passage) => {
       const box = $('passage');
       box.hidden = !passage;
-      box.replaceChildren(
-        ...(passage ? passage.split('\n') : []).map((par) => {
-          /** @type {(Node | string)[]} */
-          const kids = [];
-          let at = 0;
-          for (const m of par.matchAll(/\[([^[\]]*)\]/g)) {
-            if (m.index > at) kids.push(par.slice(at, m.index));
-            kids.push(h('mark', { class: `passage-mark${m[1] === '.' ? ' is-dot' : ''}`, text: m[1] }));
-            at = m.index + m[0].length;
-          }
-          if (at < par.length) kids.push(par.slice(at));
-          return h('p', {}, kids);
-        }),
-      );
+      box.replaceChildren(...passageKids(passage));
     };
 
     // ---------- Listening ----------
@@ -1614,12 +1809,8 @@
       return { topic: { icon: hit.s.icon, title: hit.s.title, hue: hueOf(hit.s.id) }, ...describe(hit.t, types, T) };
     };
     // A generic label task without a drawn scene (or without its spots) would be a free one-option answer: not for a review round.
-    const reviewEligible = (/** @type {ExamSessionTask} */ task) => {
-      const t = /** @type {any} */ (task);
-      if (t.type !== 'label' || types.label !== KFExam.types.label) return true;
-      const sc = art?.scene?.(t.scene);
-      return !!sc && sc.spots.some((/** @type {{ id: string }} */ s) => t.labels.some((/** @type {{ id: string }} */ l) => l.id === s.id));
-    };
+    const reviewEligible = (/** @type {ExamSessionTask} */ task) =>
+      task.type !== 'label' || types.label !== KFExam.types.label || sceneReady(task, art);
     const openMistakes = (/** @type {string} */ note = '') => {
       KF.roundAbandon();
       ctrl = null;
@@ -1884,94 +2075,17 @@
     };
 
     // ---------- Renderer context ----------
-    // Mouse/pen drag as an extra to tap-tap (touch keeps native scrolling, so it uses taps only).
-    /** @type {ExamRendererCtx['draggable']} */
-    const draggable = (el, { onStart, targets, onDrop }) => {
-      el.addEventListener('pointerdown', (e) => {
-        if (e.pointerType === 'touch' || e.button !== 0 || /** @type {HTMLButtonElement} */ (el).disabled) return;
-        const sx = e.clientX;
-        const sy = e.clientY;
-        /** @type {HTMLElement | null} */
-        let ghost = null;
-        /** @type {HTMLElement | null} */
-        let over = null;
-        const target = (/** @type {PointerEvent} */ ev) =>
-          /** @type {HTMLElement | null} */ (document.elementFromPoint(ev.clientX, ev.clientY)?.closest(targets));
-        const move = (/** @type {PointerEvent} */ ev) => {
-          if (!ghost) {
-            if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 8) return;
-            onStart?.();
-            ghost = /** @type {HTMLElement} */ (el.cloneNode(true));
-            ghost.classList.add('ghost');
-            ghost.removeAttribute('id');
-            document.body.append(ghost);
-            el.classList.add('dragging');
-          }
-          ghost.style.left = `${ev.clientX}px`;
-          ghost.style.top = `${ev.clientY}px`;
-          const t = target(ev);
-          if (t !== over) {
-            over?.classList.remove('over');
-            over = t;
-            over?.classList.add('over');
-          }
-        };
-        const up = (/** @type {PointerEvent} */ ev) => {
-          removeEventListener('pointermove', move);
-          removeEventListener('pointerup', up);
-          if (!ghost) return;
-          ghost.remove();
-          el.classList.remove('dragging');
-          over?.classList.remove('over');
-          const t = target(ev);
-          // Swallow the click that follows a drag (it fires in this same task, if at all).
-          const swallow = (/** @type {Event} */ c) => {
-            c.stopImmediatePropagation();
-            c.preventDefault();
-          };
-          el.addEventListener('click', swallow, { capture: true, once: true });
-          setTimeout(() => el.removeEventListener('click', swallow, { capture: true }), 0);
-          if (t) onDrop(t);
-        };
-        addEventListener('pointermove', move);
-        addEventListener('pointerup', up);
-      });
-    };
-
-    const artEl = (/** @type {string | undefined} */ key) => {
-      const svg = key && art?.art(key);
-      return svg ? h('div', { class: 'art' }, svg) : null;
-    };
-
-    /** @type {ExamRendererCtx} */
-    const ctx = {
-      h,
-      T,
-      shuffle,
-      pick,
-      shake,
-      reduced,
-      LETTERS,
+    const ctx = makeCtx({
+      unit,
       art,
-      content: unit,
-      lang: contentLang,
+      types,
+      T,
       resolve,
       answered: () => !session || !!session.answered,
       setKeys: (onKey) => {
         ctrl = { onKey };
       },
-      hint: () => h('p', { class: 'inline-hint', role: 'status' }),
-      kbdHint: (text) => h('p', { class: 'kbd-hint', text }),
-      // A layout block with the task art (if any) next to / above the controls.
-      withArt: (task, ...kids) => {
-        const el = artEl(task.art);
-        if (!el) return /** @type {(Node | string)[]} */ (kids);
-        const wide = String(task.art).startsWith('world-highlight:');
-        return [h('div', { class: `with-art side${wide ? ' wide' : ''}` }, el, h('div', { class: 'side-col' }, kids))];
-      },
-      draggable,
-      fallback: (task, work, options) => types.choice(task, work, ctx, options),
-    };
+    });
 
     const renderTask = (/** @type {ExamTask} */ task) => {
       const work = $('work');
@@ -2028,5 +2142,5 @@
     if (MISTAKES && KFMistakes.deepLink()) openMistakes();
   };
 
-  window.KFExam = { mount, validate, taskId, describe, reviewPlan, types: {} };
+  window.KFExam = { mount, renderOne, validate, taskId, describe, reviewPlan, types: {} };
 })();

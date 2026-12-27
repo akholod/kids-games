@@ -58,8 +58,8 @@ kbd{font:800 .72rem/1 system-ui;color:var(--muted);background:#ffffffc0;border:1
 .game-shell:has(#play:not([hidden]))>.game-top{display:none}
 /* --work-top is measured by exam.js (top of .work); --room = height left below it, --avail = what the task controls may take:
    all of it on short screens (the feedback sheet then covers the bottom), on taller ones the sheet's ~110px are kept free. */
-#play{--room:calc(100vh - var(--work-top,330px) - 44px);--avail:max(220px,min(var(--room),340px),calc(var(--room) - 110px))}
-@supports(height:100dvh){#play{--room:calc(100dvh - var(--work-top,330px) - 44px)}}
+#play,.exam-one{--room:calc(100vh - var(--work-top,330px) - 44px);--avail:max(220px,min(var(--room),340px),calc(var(--room) - 110px))}
+@supports(height:100dvh){#play,.exam-one{--room:calc(100dvh - var(--work-top,330px) - 44px)}}
 .play-head{background:var(--deep);color:#fff;padding:8px clamp(10px,2.4vw,18px);display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
 .play-quit{flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#ffffff1a;color:#fff;font-size:1.3rem;font-weight:900;line-height:1;transition:background-color .16s,transform .16s}
 .play-quit:hover{background:#ffffff33}
@@ -87,6 +87,13 @@ kbd{font:800 .72rem/1 system-ui;color:var(--muted);background:#ffffffc0;border:1
 .work{padding:14px clamp(12px,3vw,26px) 12px;display:grid;gap:12px;justify-items:center}
 .work>*{max-width:100%}
 .inline-hint{min-height:1.5em;margin:0;text-align:center;font-weight:800;color:#8a5a00;max-width:560px;text-wrap:balance}
+/* One task outside its unit's page (KFExam.renderOne): the sizes of drawings and scenes that every unit sets in its own page */
+.exam-one :where(.art>svg){max-width:360px;border-radius:16px}
+.exam-one .scene .slot{font-size:clamp(.72rem,2.3vw,.92rem);line-height:1.08;padding:3px 6px;text-wrap:balance}
+@media(max-width:600px){
+  .exam-one :where(.art>svg){max-height:clamp(140px,calc(100vh - 560px),210px);width:auto;max-width:100%}
+  .exam-one .scene .slot{min-height:40px;padding:2px 4px}
+}
 /* Feedback is a sheet stuck to the bottom of the screen: when a big task does not leave room for it,
    it covers the bottom of the task instead of being scrolled to (the page never jumps away from the task). */
 .feedback{position:sticky;bottom:0;z-index:4;padding:12px clamp(12px,3vw,24px) 14px;text-align:center;background:var(--paper);box-shadow:0 -1px 0 var(--line),0 -12px 18px -16px #12302040}
