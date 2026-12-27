@@ -10,7 +10,7 @@ import { layout, PLACES, roomsFor } from './places.js';
 import { usableKit, usableLook } from './pupil.js';
 import { createRoom } from './room.js';
 import { TEXT } from './text.js';
-import { el, playSound } from './ui.js';
+import { crisp, el, icon, playSound } from './ui.js';
 import {
   advanceRun,
   arriveAt,
@@ -181,7 +181,7 @@ export const mountSchool = (root, options = {}) => {
     const { x: left, width, ground } = plan.building;
     return plan.shape === 'tall' ? y > ground : x > left + width;
   };
-  const stepSound = () => playSound('step', { ground: data.season === 'winter' && isOutside() ? 'snow' : 'floor' });
+  const stepSound = () => playSound('step', { ground: !room && data.season === 'winter' && isOutside() ? 'snow' : 'floor' });
 
   /** Repaints the pupil's old and new spot, and a room only when it lights up or goes dark. */
   const redraw = () => {
@@ -250,30 +250,36 @@ export const mountSchool = (root, options = {}) => {
 
   /** Arrow keys held now, the newest last. @type {Set<SchoolKey>} */
   const held = new Set();
+  /** Arrow keys that are down on a real keyboard, whatever they do. @type {Set<SchoolKey>} */
+  const down = new Set();
+  /** Those of them that were pressed before a room opened or closed: their repeats mean nothing here. @type {Set<SchoolKey>} */
+  const stale = new Set();
+  /** In a room: the last ← or → and the game where its press began. After it is let go he goes on to a game. */
+  let across = /** @type {{ key: 'left' | 'right', base: string | null } | null} */ (null);
   let frameId = 0;
   let frameTime = 0;
   let doorTimer = 0;
   let runGuard = 0;
 
+  /** One frame of walking, on the map and in an open room. */
   const frame = (/** @type {number} */ now) => {
     frameId = 0;
     // a run keeps to the clock even when frames are slow; with the arrows he never jumps far
     const seconds = Math.min(walker.run ? 0.25 : 0.05, frameTime ? (now - frameTime) / 1000 : 0.016);
     frameTime = now;
-    const arrived = advanceRun(walker, seconds);
+    const arrived = room ? null : advanceRun(walker, seconds);
     if (arrived) {
       reach(arrived, DOOR_MS);
       return;
     }
     if (covered()) {
-      letGo();
-      moving = false;
-      frameTime = 0;
+      halt();
       return;
     }
     const key = [...held].at(-1);
     const wasMoving = moving;
-    moving = !!walker.run || (!!key && stepWithKey(walker, key, seconds));
+    if (room) moving = !!across && (key ? room.view.walk(across.key, seconds) : room.view.rest(across.key, across.base, seconds));
+    else moving = !!walker.run || (!!key && stepWithKey(walker, key, seconds));
     if (moving) {
       // a foot comes down at every even number; he starts with a foot in the air, so the first step is heard soon
       if (!wasMoving) stride = walker.run ? 3 : 1;
@@ -282,11 +288,17 @@ export const mountSchool = (root, options = {}) => {
       const next = Math.floor(stride / 2);
       if (next !== step && !(walker.run && next % 2)) stepSound(); // a run: every second step
     }
-    redraw();
-    follow();
+    if (room) room.view.pose(moving ? (Math.floor(stride) % 4) + 1 : 0);
+    else {
+      redraw();
+      follow();
+    }
     // a key held against a wall moves nothing: no frames until another key (two frames of the same time are not a wall)
     if (moving || (key && seconds <= 0)) frameId = requestAnimationFrame(frame);
-    else standStill();
+    else {
+      if (!key) across = null;
+      standStill();
+    }
   };
   const walkOn = () => {
     if (covered()) letGo();
@@ -308,8 +320,10 @@ export const mountSchool = (root, options = {}) => {
     clearTimeout(runGuard);
     frameId = frameTime = doorTimer = runGuard = 0;
     letGo();
+    across = null;
     moving = false;
     prompt.hidden = true;
+    room?.view.pose(0);
   };
 
   /** He is at the place: it opens, after a moment if `delay` is given. */
@@ -367,9 +381,11 @@ export const mountSchool = (root, options = {}) => {
     if (!room) showPrompt();
   };
 
-  const openRoom = (/** @type {string} */ id, /** @type {number} */ page) => {
+  /** `at` = the game he stands at, when the room is built again. */
+  const openRoom = (/** @type {string} */ id, /** @type {number} */ page, at = null) => {
     const isNew = room?.id !== id;
     halt();
+    if (isNew) forgetKeys();
     clearTimeout(ticking);
     ticking = 0;
     room?.view.element.remove();
@@ -385,13 +401,16 @@ export const mountSchool = (root, options = {}) => {
       light: light(),
       player: player(),
       coins: data.coins,
+      action: pad?.action ?? null,
+      onSelect: nameAction,
       onAwards: id === 'hall' ? () => options.onAwards?.() : null,
       onClose: closeRoom,
     });
     room = { id, view };
     setInert(true);
+    element.classList.add('has-room');
     element.insertBefore(view.element, status);
-    view.focusFirst();
+    view.show(at);
     if (!isNew) return;
     playSound('door');
     options.onRoom?.(id);
@@ -401,9 +420,14 @@ export const mountSchool = (root, options = {}) => {
   const closeRoom = () => {
     if (!room) return;
     const { id } = room;
+    halt();
+    forgetKeys();
     room.view.element.remove();
     room = null;
     setInert(false);
+    element.classList.remove('has-room');
+    if (pad) hud.footer.append(pad.action);
+    nameAction();
     redraw();
     doorOf(id)?.focus({ preventScroll: true });
     showPrompt();
@@ -411,9 +435,28 @@ export const mountSchool = (root, options = {}) => {
     options.onRoom?.(null);
   };
 
-  /** While a room is open, the school behind it cannot be reached. */
+  /** While a room is open, the school behind it cannot be reached. The walking buttons work in both. */
   const setInert = (/** @type {boolean} */ on) => {
-    for (const part of [view, hud?.header, hud?.footer, pad?.element]) if (part) part.inert = on;
+    for (const part of [view, hud?.header, hud?.footer]) if (part) part.inert = on;
+  };
+
+  /** Keys that are down now do nothing until they are pressed again. */
+  const forgetKeys = () => {
+    for (const key of down) stale.add(key);
+  };
+
+  /** The action button: «go in» on the map; in a room «play» or 🔁 of the selected game. @param {import('./room.js').RoomChoice} [choice] */
+  const nameAction = (choice) => {
+    if (!pad) return;
+    const px = crisp(plan.compact ? 2 : 3);
+    pad.action.classList.toggle('is-review', choice?.control === 'review');
+    if (!choice) pad.setAction(text().go, icon('door', px));
+    else if (choice.link) {
+      const isReview = choice.control === 'review';
+      const word = isReview ? choice.link.textContent : text().play;
+      pad.setAction(word, icon(isReview ? 'review' : 'play', px), choice.link.getAttribute('aria-label'));
+    }
+    if (choice) pad.showAction(!!choice.link);
   };
 
   /** The player has used the arrows in this tab: from now on «Enter» makes sense to him. */
@@ -517,8 +560,10 @@ export const mountSchool = (root, options = {}) => {
     if (!active || !element.contains(active)) return null;
     if (active.dataset.place) return `[data-place="${active.dataset.place}"]`;
     if (active.dataset.hud) return `[data-hud="${active.dataset.hud}"]`;
-    if (active.dataset.focus)
-      return `[data-slug="${/** @type {HTMLElement} */ (active.closest('[data-slug]'))?.dataset.slug}"] [data-focus="${active.dataset.focus}"]`;
+    if (active.dataset.focus) {
+      const slug = /** @type {HTMLElement | null} */ (active.closest('[data-slug]'))?.dataset.slug;
+      return `${slug ? `[data-slug="${slug}"]` : '.school-pager'} [data-focus="${active.dataset.focus}"]`;
+    }
     return active === scene ? '.school-scene' : null;
   };
 
@@ -532,9 +577,10 @@ export const mountSchool = (root, options = {}) => {
       return;
     }
     const { shape, arrow, line, width, height, margin, deck } = plan.pad;
-    pad ??= createPad({ labels: text().pad, onChange: onPad, action: text().go, onAction: enterHere });
+    pad ??= createPad({ labels: text().pad, onChange: onPad, action: text().go, onAction: act });
     pad.resize({ shape, arrow, line });
-    pad.rename(text().pad, text().go);
+    pad.rename(text().pad);
+    nameAction();
     pad.action.remove();
     for (const [name, px] of Object.entries({ w: width, h: height, m: margin, deck }))
       element.style.setProperty(`--pad-${name}`, `${px}px`);
@@ -548,7 +594,7 @@ export const mountSchool = (root, options = {}) => {
     builtFor = `${width} ${height} ${devicePixelRatio}`;
     const keep = walker ? keepPlace(walker) : (options.spot ?? recall(SPOT_KEY) ?? undefined);
     const focus = focusName();
-    const open = room && { id: room.id, page: room.view.page() };
+    const open = room && { id: room.id, page: room.view.page(), at: room.view.spot() };
     halt();
     plan = layout({ width, height, dpr: devicePixelRatio, rooms: roomsFor(data.places), pad: padWanted() });
     if (walker) settle(walker, plan, keep);
@@ -590,7 +636,7 @@ export const mountSchool = (root, options = {}) => {
     paint([painter.all]);
     follow();
     if (open) {
-      if (plan.places[open.id]) openRoom(open.id, open.page);
+      if (plan.places[open.id]) openRoom(open.id, open.page, open.at);
       else {
         room.view.element.remove();
         room = null;
@@ -618,32 +664,37 @@ export const mountSchool = (root, options = {}) => {
     return free && !event.defaultPrevented && !event.ctrlKey && !event.metaKey && !event.altKey && !covered();
   };
 
-  /** In an open room the arrows go from button to button. */
+  /** Tab turns around at the ends instead of leaving the room. */
+  const roomTab = (/** @type {KeyboardEvent} */ event) => {
+    const controls = /** @type {HTMLElement[]} */ ([...room.view.element.querySelectorAll('a, button:not([tabindex="-1"])')]);
+    const active = document.activeElement;
+    const inRoom = room.view.element.contains(active);
+    const side = event.shiftKey ? Node.DOCUMENT_POSITION_PRECEDING : Node.DOCUMENT_POSITION_FOLLOWING;
+    if (inRoom && controls.some((control) => active.compareDocumentPosition(control) & side)) return;
+    event.preventDefault();
+    controls.at(event.shiftKey ? -1 : 0)?.focus();
+  };
+
+  /** The other keys of an open room; the arrows walk (pressInRoom). */
   const roomKey = (/** @type {KeyboardEvent} */ event) => {
     if (event.key === 'Escape') {
       event.preventDefault();
       closeRoom();
-      return;
-    }
-    const key = ARROWS[event.key];
-    if (key === undefined && event.key !== 'Tab') return;
-    const controls = /** @type {HTMLElement[]} */ ([...room.view.element.querySelectorAll('a, button')]);
-    const i = controls.indexOf(/** @type {HTMLElement} */ (document.activeElement));
-    const back = key ? key === 'left' || key === 'up' : event.shiftKey;
-    // Tab turns around at the ends instead of leaving the room
-    if (!key && i >= 0 && (back ? i > 0 : i < controls.length - 1)) return;
-    event.preventDefault();
-    controls[(i + (back ? controls.length - 1 : 1)) % controls.length]?.focus();
+    } else if (event.key === 'Tab') roomTab(event);
+    // Enter that opened the room and is still down must not start the first game
+    else if (event.key === 'Enter' && event.repeat) event.preventDefault();
   };
 
   const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
-    if (!plan || !ownsKeys(event)) return;
-    if (room) {
-      roomKey(event);
-      return;
-    }
     const key = ARROWS[event.key];
+    if (key) down.add(key);
+    if (!event.repeat) stale.delete(key);
+    if (!plan || !ownsKeys(event)) return;
     if (!key) {
+      if (room) {
+        roomKey(event);
+        return;
+      }
       if ((event.key !== 'Enter' && event.key !== ' ') || event.repeat || !nothingFocused()) return;
       if (enterHere()) event.preventDefault();
       return;
@@ -654,7 +705,15 @@ export const mountSchool = (root, options = {}) => {
       remember(WALKED_KEY, true);
       hud.hideHint();
     }
-    if (!event.repeat || (!held.has(key) && !calm())) press(key);
+    if (!event.repeat) (room ? pressInRoom : press)(key);
+    // a key that is still down walks on after something has stopped him, but one press of ↑ or ↓ in a room is one action
+    else if (!held.has(key) && !stale.has(key) && !calm() && !(room && (key === 'up' || key === 'down'))) (room ? pressInRoom : press)(key);
+  };
+
+  /** The action button. */
+  const act = () => {
+    if (!room) enterHere();
+    else if (!covered()) room.view.open();
   };
 
   /** Goes in where he stands: Enter and the button «Зайти». False when he is not at a place. */
@@ -693,9 +752,31 @@ export const mountSchool = (root, options = {}) => {
     prompt.hidden = true;
     walkOn();
   };
+  /** The same in an open room: ← → walk along the games, ↑ ↓ go to 🔁, to another row or out. */
+  const pressInRoom = (/** @type {SchoolKey} */ key) => {
+    stayAwake();
+    if (key === 'up' || key === 'down') {
+      const result = room.view.climb(key);
+      if (result === 'exit') closeRoom();
+      else if (result === 'row') stepSound();
+    } else if (calm()) {
+      if (room.view.hop(key)) stepSound();
+    } else {
+      const isTurn = across?.key !== key;
+      // quick presses add up: the next one counts from where the last one leads
+      if (isTurn || !held.size) across = { key, base: (!isTurn && room.view.restsAt(key, across.base)) || room.view.spot().id };
+      held.delete(key);
+      held.add(key);
+      walkOn();
+    }
+  };
   const release = (/** @type {SchoolKey} */ key) => {
     if (!held.delete(key) || !plan) return;
-    if (held.size) walkOn();
+    if (room) {
+      const other = [...held].at(-1);
+      if (across && (other === 'left' || other === 'right') && other !== across.key) across = { key: other, base: room.view.spot().id };
+      walkOn();
+    } else if (held.size) walkOn();
     else if (!frameId) showPrompt();
   };
 
@@ -704,14 +785,19 @@ export const mountSchool = (root, options = {}) => {
   const onPad = (/** @type {KFPadDirection | null} */ next) => {
     const before = padKey;
     padKey = next;
-    if (next && !room && !covered()) press(next);
+    if (next && !covered()) (room ? pressInRoom : press)(next);
     if (before) release(before);
   };
 
   const listen = (/** @type {EventTarget} */ target, /** @type {string} */ type, /** @type {(event: any) => void} */ run) =>
     target.addEventListener(type, run, { signal });
   listen(document, 'keydown', onKeyDown);
-  listen(document, 'keyup', (/** @type {KeyboardEvent} */ event) => release(ARROWS[event.key]));
+  listen(document, 'keyup', (/** @type {KeyboardEvent} */ event) => {
+    const key = ARROWS[event.key];
+    down.delete(key);
+    stale.delete(key);
+    release(key);
+  });
   listen(window, 'blur', () => held.clear());
   listen(element, 'pointerdown', stayAwake);
   listen(element, 'focusin', stayAwake);
@@ -737,6 +823,7 @@ export const mountSchool = (root, options = {}) => {
   listen(document, 'visibilitychange', () => (document.hidden ? fallAsleep() : wakeUp()));
   listen(calmQuery, 'change', () => {
     if (calm() && walker?.goal) reach(walker.goal, 0);
+    else if (calm() && room) halt();
     else stayAwake();
   });
 
@@ -795,7 +882,7 @@ export const mountSchool = (root, options = {}) => {
       }
       if (room && (differs('evening') || differs('player'))) {
         const focus = focusName();
-        openRoom(room.id, room.view.page());
+        openRoom(room.id, room.view.page(), room.view.spot());
         /** @type {HTMLElement | null} */ (focus && element.querySelector(focus))?.focus({ preventScroll: true });
       }
       if (differs('evening') || differs('player')) prepare();

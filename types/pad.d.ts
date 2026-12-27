@@ -33,6 +33,11 @@ interface KFPad {
   resize(size: Partial<KFPadSize>): void;
   /** New words after a change of the language. */
   rename(labels: KFPadOptions['labels'], action?: string): void;
+  /**
+   * Another word on the action button, a picture before it (undefined = the old one stays, null = none) and a longer name for screen
+   * readers.
+   */
+  setAction(word: string, picture?: Element | null, label?: string): void;
   showAction(on: boolean): void;
   /** Lets everything go at once; fingers that are still down count again only after a new press. */
   cancel(): void;

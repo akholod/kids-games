@@ -5,10 +5,7 @@
 //   bottom right what to do: «continue», «go in»
 // Two kinds of things only. A button is light, raised and has a picture (.school-frame). Everything that only tells something is
 // flat light text on a dark plate (.school-plate) and cannot be pressed. The sizes are in school.css; places.js keeps their rows free.
-import { el, icon, portrait, smallPicture } from './ui.js';
-
-/** CSS px per pixel of a picture: a whole number of device pixels, whatever the scene has. */
-const crisp = (/** @type {number} */ px) => Math.max(1, Math.floor(px * devicePixelRatio)) / devicePixelRatio;
+import { crisp, el, icon, portrait, smallPicture } from './ui.js';
 
 /** From this width «album» and «awards» have words beside their pictures. */
 const WORDS_FROM = 800;
@@ -107,7 +104,6 @@ export const createHud = ({ compact, width, text, lang, handlers, state, hint, a
     walkHint = el('p', 'school-plate school-hint', el('span', 'school-keys', key('←'), key('→'), key('↑'), key('↓')), text.walk);
   }
   const footer = el('footer', 'school-foot', walkHint, next, action);
-  if (action && !action.querySelector('canvas')) action.prepend(icon('door', iconPx));
 
   const hud = {
     header,

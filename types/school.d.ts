@@ -124,6 +124,34 @@ interface SchoolLink {
   points: [number, number][];
 }
 
+/** A game in an open room as the pupil meets it (home/room-walk.js); x = where he stands in front of it. */
+interface SchoolRoomStop {
+  id: string;
+  x: number;
+  /** It has 🔁 tasks to review. */
+  review: boolean;
+}
+
+/** One part (page) of a room: rows of games from top to bottom, at least one. Scene px of the room. */
+interface SchoolRoomPart {
+  rows: { x0: number; x1: number; stops: SchoolRoomStop[] }[];
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
+interface SchoolRoomWalker {
+  part: SchoolRoomPart;
+  row: number;
+  x: number;
+  /** He looks to the left. */
+  flip: boolean;
+  /** What the action button and Enter open. */
+  control: 'play' | 'review';
+}
+
+/** next, previous = he leaves this part: the caller shows the other one and calls enterPart(). */
+type SchoolRoomStep = 'moved' | 'wall' | 'next' | 'previous';
+
 /** The walking buttons of a touch screen (shared/pad.js) and the room kept free for them, CSS px. */
 interface SchoolPad extends KFPadSize {
   width: number;

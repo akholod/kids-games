@@ -799,19 +799,27 @@ const moversOf = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @
 // ---- An opened room ----
 
 /**
- * The background of an opened room: the same shell and furniture, spread over the whole screen.
- * @param {string} id @param {number} width @param {number} height scene pixels
- * @param {{ shape: SchoolShape, compact: boolean, winter: boolean, tree: boolean, paged: boolean }} options paged: buttons need the floor
+ * The inside of an opened room, behind its games. `walk` = where the pupil walks, measured from the cards (home/room.js):
+ *   lines   the ground under his feet, one per row of games, from top to bottom
+ *   shelf   phones: he walks on wooden shelves the pictures stand on; else on floors: the lowest is the room's own, the others are
+ *           upper floors
+ *   stops   where he stands at the games of the lowest row: no furniture there
+ *   left    where a shelf begins; top, bottom = the games; head = the end of the header; foot = height of the strip of the buttons at the bottom edge
+ * @param {string} id @param {number} width @param {number} height
+ * @param {{
+ *   compact: boolean, winter: boolean, tree: boolean,
+ *   walk: { lines: number[], stops: number[], shelf: boolean, left: number, head: number, top: number, bottom: number, foot: number },
+ * }} options
  */
-export const drawInterior = (id, width, height, { shape, compact, winter, tree: festive, paged }) => {
+export const drawInterior = (id, width, height, { compact, winter, tree: festive, walk }) => {
   const g = new Pixels(width, height, winter);
   const style = styleOf(id);
   const { hang, stand } = style.inside;
-  const tall = shape === 'tall';
-  const floorH = Math.round(height * (tall ? (compact ? 0.16 : 0.2) : compact ? 0.2 : 0.25));
-  const f = height - floorH;
-  drawShell(g, 0, 0, width, height, style, floorH);
-  if (style.panel && !tall) drawPanel(g, 0, f - 16 - Math.round((f - 26) * 0.34), width, Math.round((f - 26) * 0.34) + 14, style.panel);
+  const { lines, stops, shelf, left, head, top, bottom, foot } = walk;
+  // the wall ends a little behind his heels
+  const f = shelf ? Math.max(bottom + 6, height - Math.max(foot + 4, 12)) : lines.at(-1) - 6;
+  drawShell(g, 0, 0, width, height, style, height - f);
+  if (style.panel && f - bottom < 60) drawPanel(g, 0, f - 52, width, 50, style.panel);
   if (style.bunting) drawBunting(g, 0, 27, width);
 
   /** Props with equal gaps between them. */
@@ -825,23 +833,55 @@ export const drawInterior = (id, width, height, { shape, compact, winter, tree: 
       x += w + gap;
     }
   };
-  if (!(compact && tall)) {
+  const hangY = Math.max(compact ? 32 : 29 + (style.bunting ? 6 : 0), head + 3);
+  if (top > hangY + 24) {
     const margin = width > 320 ? 14 : 8;
-    const y = compact ? 32 : 29 + (style.bunting ? 6 : 0);
-    spread(hang.slice(0, width > 320 ? 5 : 3), margin, width - margin, (draw, x) => draw(g, x, y));
+    const row = (/** @type {string[]} */ names, from, y) => spread(names, from, width - from, (draw, x) => draw(g, x, y));
+    row(hang.slice(0, width > 320 ? 5 : 3), margin, hangY);
+    // a high empty wall gets a second row
+    if (top > hangY + 110) row(hang.slice(1, 3), Math.round(width * 0.24), Math.round((hangY + top) / 2));
   }
   if (festive) drawGarland(g, 0, compact ? 29 : 25, width);
 
-  const onFloor = (/** @type {string[]} */ names, from, y) =>
-    spread(names, from, width - 12, (draw, x, w) => {
-      g.shadow(Math.round(x + w / 2) + 2, y, w >> 1, 2);
-      draw(g, x, y);
+  /** The furniture stands along the back wall, he walks in front of it; it leaves the places where he stops. */
+  const aside = (/** @type {number} */ x, /** @type {number} */ w) => {
+    const stop = shelf ? undefined : stops.find((at) => x < at + 13 && x + w > at - 13);
+    if (stop === undefined) return x;
+    const isLeft = x + w / 2 < stop ? stop - 13 - w > 2 : stop + 13 + w > width - 2;
+    return isLeft ? stop - 13 - w : stop + 13;
+  };
+  if (!shelf || f - bottom > 40)
+    spread(width > 250 ? stand : stand.slice(0, 3), (shelf ? left : 0) + 12, width - 12, (draw, from, w) => {
+      const x = aside(from, w);
+      g.shadow(Math.round(x + w / 2) + 2, f + 2, w >> 1, 2);
+      draw(g, x, f + 2);
     });
-  if (tall) {
-    if (!(compact && paged)) onFloor(stand.slice(1, 4), compact ? 42 : 60, height - (compact ? 8 : 16));
-  } else if (compact) spread(stand, 20, width - 20, (draw, x) => draw(g, x, f + 2));
-  else onFloor(paged ? [stand[0], stand.at(-1)] : stand, 56, height - 6);
+  g.darken(0, f, width, 3, 5);
 
-  g.darken(0, 0, width, 24, 8).darken(0, 24, width, 3, 4).darken(0, f, width, 4, 7);
+  if (shelf) for (const y of lines) drawPlank(g, left, y, width - left);
+  else for (const y of lines.slice(0, -1)) drawUpperFloor(g, y, width, style);
+
+  g.darken(0, 0, width, 24, 8).darken(0, 24, width, 3, 4);
   return g.light(0, 0, width, height);
+};
+
+/** A shelf 4 px thick with its shadow on the wall. */
+const drawPlank = (/** @type {Pixels} */ g, x, y, w) => {
+  g.darken(x, y + 5, w, 3, 8);
+  g.rect(x, y, w, 5, 'k0')
+    .rect(x, y, w, 4, 'n3')
+    .row(x, y, w, 'n5')
+    .row(x, y + 3, w, 'n1');
+  for (let i = x + 9; i < x + w; i += 26) g.col(i, y + 1, 2, 'n2');
+};
+
+/** The floor between two storeys: boards, a beam under them, a shadow on the wall below. */
+const drawUpperFloor = (/** @type {Pixels} */ g, y, w, /** @type {RoomStyle} */ style) => {
+  const [color, joint, edge] = style.floor;
+  g.rect(0, y - 6, w, 9, color).row(0, y - 6, w, edge);
+  for (let i = 1; i < w; i += 13) g.col(i, y - 5, 7, joint);
+  g.rect(0, y + 3, w, 4, 'n1')
+    .row(0, y + 3, w, 'n3')
+    .row(0, y + 7, w, 'k0');
+  g.darken(0, y + 8, w, 4, 7);
 };

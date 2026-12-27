@@ -5,8 +5,22 @@ import { drawPupil, playerColors } from './pupil.js';
 import { badgePoint, drawBadge, drawChoice, drawInFront, drawSchool } from './scene.js';
 
 /** Scene pixels around the pupil's feet that belong to him. */
-const PUPIL = { w: 34, h: 46, footX: 17, footY: 43 };
+export const PUPIL = { w: 34, h: 46, footX: 17, footY: 43 };
 const SNOW = '#f4f2ff';
+
+/**
+ * The pupil with his shadow on a small canvas (PUPIL), for the map and for the rooms.
+ * @param {{ kit: KFKit, look: SchoolLook, evening: boolean }} who
+ * @param {'side' | 'front' | 'back'} dir @param {number} phase 0 = stands, 1–4 = a step @param {boolean} flip looks to the left
+ */
+export const pupilPicture = ({ kit, look, evening }, dir, phase, flip) => {
+  const g = new Pixels(PUPIL.w, PUPIL.h);
+  g.lighting = true;
+  for (let x = -7; x <= 7; x++)
+    for (let y = -1; y <= 1; y++) if (Math.abs(x) + Math.abs(y) * 3 < 8 && (x + y) & 1) g.dot(PUPIL.footX + x, PUPIL.footY + y, 'k0');
+  drawPupil(g, PUPIL.footX, PUPIL.footY, kit, look, dir, phase, flip);
+  return g.toCanvas({ evening, colors: playerColors(kit, look) });
+};
 
 /** @typedef {{ x: number, y: number, w: number, h: number }} Box */
 /** What the scene shows right now. @typedef {{ x: number, y: number, dir: 'side' | 'front' | 'back', phase: number, flip: boolean, onPath: boolean, chosen: string | null }} View */
@@ -21,7 +35,7 @@ const touches = (/** @type {Box} */ a, /** @type {Box} */ b) => a.x < b.x + b.w 
  */
 export const createPainter = ({ plan, titleOf, winter, tree, evening, kit, look, due }) => {
   const scene = drawSchool(plan, { titleOf, winter, tree });
-  const bake = (/** @type {Pixels} */ pixels, colors = null) => pixels.toCanvas({ evening, colors });
+  const bake = (/** @type {Pixels} */ pixels) => pixels.toCanvas({ evening });
 
   let base = bake(scene.pixels);
   /** Pictures made on first use; thrown away when the light or the player changes. @type {Map<string, any>} */
@@ -40,14 +54,7 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, kit, look,
     cached(`mover ${i} ${shownPicture[i]}`, () => bake(scene.movers[i].picture(shownPicture[i])));
 
   const pupilCanvas = (/** @type {View['dir']} */ dir, /** @type {number} */ phase, /** @type {boolean} */ flip) =>
-    cached(`pupil ${dir} ${phase} ${flip}`, () => {
-      const g = new Pixels(PUPIL.w, PUPIL.h);
-      g.lighting = true;
-      for (let x = -7; x <= 7; x++)
-        for (let y = -1; y <= 1; y++) if (Math.abs(x) + Math.abs(y) * 3 < 8 && (x + y) & 1) g.dot(PUPIL.footX + x, PUPIL.footY + y, 'k0');
-      drawPupil(g, PUPIL.footX, PUPIL.footY, kit, look, dir, phase, flip);
-      return bake(g, playerColors(kit, look));
-    });
+    cached(`pupil ${dir} ${phase} ${flip}`, () => pupilPicture({ kit, look, evening }, dir, phase, flip));
   const choice = (/** @type {string} */ id) =>
     cached(`choice ${id}`, () => {
       const { pixels, ...box } = drawChoice(plan, id, titleOf(id));

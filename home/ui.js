@@ -156,6 +156,9 @@ const ICONS = {
   review: [['..WWW..W', '.W...W.W', 'W.....WW', 'W....WWW', 'W.......', 'W.....W.', '.W...W..', '..WWW...'], W],
 };
 
+/** CSS px per pixel of a picture: a whole number of device pixels, whatever the scene has. */
+export const crisp = (/** @type {number} */ px) => Math.max(1, Math.floor(px * devicePixelRatio)) / devicePixelRatio;
+
 /** An icon at the pixel size of the scene. */
 export const icon = (/** @type {string} */ name, /** @type {number} */ scale) => {
   const [rows, legend] = ICONS[name];

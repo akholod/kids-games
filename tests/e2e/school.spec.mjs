@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, open, coins, expectNoCyrillic } from './helpers.mjs';
+import { routeGames } from './school-helpers.mjs';
 
 test.use({ home: 'school', timezoneId: 'Europe/Madrid' });
 
@@ -418,7 +419,7 @@ test.describe('c: keyboard and mouse', () => {
     await expect(card(page, 'religion')).toBeVisible();
   });
 
-  test('in a room the focus is on the first game, Tab stays inside, the arrows go from button to button', async ({ page }) => {
+  test('in a room the focus is on the first game, → goes to the next game, Tab stays inside', async ({ page }) => {
     await school(page);
     await door(page, 'math').focus();
     await page.keyboard.press('Enter');
@@ -1128,6 +1129,36 @@ for (const [width, height] of [
       expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(48);
       if (lang === 'es') await expectNoCyrillic(page, 'in the album');
     });
+
+// KG-4: «ten new games do not make the first screen longer»
+for (const [width, height] of [
+  [1280, 650],
+  [1180, 820],
+  [820, 1180],
+])
+  test(`l: ${width}x${height}: ten more games in the rooms change nothing on the map`, async ({ page }) => {
+    test.skip(test.info().project.name !== 'laptop', 'the sizes are set here');
+    await page.setViewportSize({ width, height });
+    const boxes = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('#school .school-scene > canvas, #school .school-door, #school [data-hud]')].map((el) => {
+          const { x, y, width: w, height: h } = el.getBoundingClientRect();
+          return [el.dataset.place || el.dataset.hud || 'map', x, y, w, h].join(' ');
+        }),
+      );
+    await open(page, '/');
+    await ready(page);
+    const before = await boxes();
+    const count = await page.evaluate(() => KF.siteGames().length);
+    await routeGames(page, { add: { library: 4, math: 3, stadium: 2, ark: 1 } });
+    await page.reload();
+    await ready(page);
+    expect(await page.evaluate(() => KF.siteGames().length)).toBe(count + 10);
+    expect(await boxes()).toEqual(before);
+    await expectNoScroll(page, 'the map');
+    await door(page, 'ark').click();
+    await expect(room(page).locator('.school-game')).toHaveCount(2); // they are really there
+  });
 
 for (const [width, height] of [
   [360, 740],

@@ -176,7 +176,7 @@ export const createPad = (options) => {
 
   /** @type {HTMLButtonElement | null} */
   let action = null;
-  /** Only the word: the page may put a picture beside it. */
+  /** Only the word: a picture may stand before it. */
   const word = document.createElement('span');
   if (options.action) {
     const button = document.createElement('button');
@@ -224,6 +224,14 @@ export const createPad = (options) => {
       svg.setAttribute('height', String(sign));
     }
   };
+  /** @type {KFPad['setAction']} */
+  const setAction = (text, picture, label = '') => {
+    if (!action) return;
+    word.textContent = text;
+    if (picture !== undefined) action.replaceChildren(...(picture ? [picture] : []), word);
+    if (label) action.setAttribute('aria-label', label);
+    else action.removeAttribute('aria-label');
+  };
   /** @type {KFPad['rename']} */
   const rename = (labels, text) => {
     element.setAttribute('aria-label', labels.group);
@@ -241,6 +249,7 @@ export const createPad = (options) => {
     },
     resize,
     rename,
+    setAction,
     showAction: (shown) => void action?.classList.toggle('is-off', !shown),
     cancel,
     destroy() {
