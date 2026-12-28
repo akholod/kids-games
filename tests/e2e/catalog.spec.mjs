@@ -111,3 +111,19 @@ test('Ukrainian site: the page is never hidden', async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.dataset.site)).toBe('uk');
   expect(await page.evaluate(() => getComputedStyle(document.body).visibility)).toBe('visible');
 });
+
+test('the island has no record on its card, before and after a round; another game has one', async ({ page }) => {
+  await open(page, '/');
+  const line = (slug) => page.locator(`#games-list a.game-card[href="games/${slug}/"] .game-bottom > span`).first();
+  await expect(line('religion')).toHaveText(/\S/); // «your first match waits»: not for a town
+  await expect(line('island')).toHaveText('');
+  await page.evaluate(() => {
+    for (const slug of ['island', 'religion']) {
+      KF.roundStart(slug);
+      KF.finishGame(slug, { score: 6, max: 8, bonus: 0 });
+    }
+  });
+  await page.reload();
+  await expect(line('religion')).toContainText('6');
+  await expect(line('island')).toHaveText('');
+});

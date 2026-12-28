@@ -126,7 +126,7 @@ const isStarted = (/** @type {string} */ slug, /** @type {string} */ today) => {
   return keys.size > 0 || Object.entries(savedTopics(slug)).some(([id, t]) => t?.total > 0 && (slug !== 'math-exam' || id in MATH_TOPICS));
 };
 
-const startedGames = (/** @type {string} */ today) => {
+export const startedGames = (/** @type {string} */ today) => {
   const playable = new Set(
     KF.siteGames()
       .filter(KF.isPlayable)

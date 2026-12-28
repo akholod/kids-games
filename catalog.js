@@ -1002,7 +1002,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
               const beta = g.status === 'beta' ? `<span class="beta-tag">${T('game.beta')}</span>` : '';
               const review =
                 ready && g.reviewRound ? `<a class="game-review" href="games/${g.slug}/?fallos" data-slug="${g.slug}" hidden></a>` : '';
-              return `<div class="game-item"><${ready ? 'a href="games/' + g.slug + '/"' : 'div'} class="game-card ${ready ? 'ready' : 'soon'}"><span class="game-icon" aria-hidden="true">${g.emoji}</span><strong>${g.title}${beta}</strong><p>${g.desc}</p><span class="game-bottom"><span>${record ? T('game.record', { best: safeCount(record.best), max: safeCount(record.max), plays: safeCount(record.plays) }) : T(ready ? 'game.first' : 'game.wip')}</span><span class="${ready ? 'game-go' : 'soon-label'}">${T(ready ? 'game.play' : 'game.soon')}</span></span></${ready ? 'a' : 'div'}>${review}</div>`;
+              return `<div class="game-item"><${ready ? 'a href="games/' + g.slug + '/"' : 'div'} class="game-card ${ready ? 'ready' : 'soon'}"><span class="game-icon" aria-hidden="true">${g.emoji}</span><strong>${g.title}${beta}</strong><p>${g.desc}</p><span class="game-bottom"><span>${ready && g.noRecord ? '' : record ? T('game.record', { best: safeCount(record.best), max: safeCount(record.max), plays: safeCount(record.plays) }) : T(ready ? 'game.first' : 'game.wip')}</span><span class="${ready ? 'game-go' : 'soon-label'}">${T(ready ? 'game.play' : 'game.soon')}</span></span></${ready ? 'a' : 'div'}>${review}</div>`;
             })
             .join('')}</div></div>`;
         })

@@ -577,37 +577,64 @@ test('sync: a day one device pruned and the other changed comes back in the merg
   assert.deepEqual(M(B).u, { days: { [day(30)]: { k2: entry(1, 0, 0, { lr: NOON + 5 }) } }, ex: {} });
 });
 
-test('sync: the real PUT body (populated progress, full mistake log, 100 queued results) is under 256 KB', async () => {
-  const srv = makeServer();
-  const d = loadDevice(srv, { now: -29 * DAY_MS });
-  await login(d);
-  // other progress: many games with saved data, a full card album, game records
-  for (let g = 0; g < 16; g++) {
-    const slug = `game-${g}`.padEnd(24, 'g');
-    const records = Object.fromEntries(
-      Array.from({ length: 12 }, (_, i) => [`station-${i}`, { best: 12, stars: 3, plays: 40, last: NOW }]),
-    );
-    d.KF.gameData(slug, { records, seen: Array.from({ length: 60 }, (_, i) => `item-${i}`), name: 'Keeper', level: 7 });
+/** An island at all its limits (games/island/town.js): 300 buildings, 80 decorations, every other cell of the biggest land a road and 15 in
+ * the bag; `homes` of the buildings are homes that were thanked for all 12 needs. The ids are as long as the page makes them. */
+const fullIsland = (homes) => {
+  const needs = ['road', 'water', 'light', 'food', 'fun', 'books', 'school', 'health', 'mail', 'safety', 'pets', 'travel'];
+  let n = 0;
+  const id = () => `r${String(++n).padStart(14, 'z')}`;
+  const things = {};
+  const thanked = {};
+  for (let i = 0; i < 300; i++) {
+    const kind = i < homes ? 'terrace' : 'firestation';
+    const thing = `${id()}-b-${kind}`;
+    things[thing] = `${kind}:-12:-12:3`;
+    if (i < homes) for (const need of needs) thanked[`${thing}:${need}`] = 1;
   }
-  for (let i = 0; i < 300; i++) d.KF.get().cards[`card-id-${i}`.padEnd(24, 'c')] = 3;
-  for (let i = 0; i < 300; i++) d.KF.get().creatures[`creature-${i}`.padEnd(16, 'c')] = 2;
-  for (let i = 1; i <= 200; i++) d.KF.get().starwars[`s${String(i).padStart(3, '0')}`] = 2; // the whole Star Wars album
-  // a full mistake log: 30 days of long keys with Unicode examples (over the budget, so it is cut to it)
-  for (let i = -29; i <= 0; i++) {
-    for (let k = 0; k < 8; k++) d.KF.mistake(`unit-${k % 3}`, longKey(day(i), 'u', k), 'w', BIG_EX);
-    d.now += DAY_MS;
-  }
-  for (let i = 0; i < 130; i++) d.KF.finishGame(`game-${i % 16}`.padEnd(24, 'g'), { score: 3, max: 8 });
-  assert.ok(bytes(d.KF.get().mistakes) > BUDGET * 0.9, 'the mistake log is near its budget');
-  assert.ok(bytes(d.KF.get().mistakes) <= BUDGET);
-  srv.raw.length = 0;
-  await d.tick(2000);
-  const body = srv.raw[0];
-  assert.ok(body, 'a PUT was sent');
-  assert.equal(JSON.parse(body).results.length, 100);
-  assert.equal(Object.keys(JSON.parse(body).state.starwars).length, 200, 'the Star Wars counts travel too');
-  assert.ok(Buffer.byteLength(body, 'utf8') < PUT_LIMIT, `${Buffer.byteLength(body, 'utf8')} bytes`);
-});
+  for (let i = 0; i < 80; i++) things[`${id()}-g`] = 'fountain:-12:-12:3';
+  for (let i = 0; i < 517 - 300; i++) things[`${id()}-r1`] = 'road:-12:-12:0'; // 517 cells of land
+  for (let i = 0; i < 15; i++) things[`${id()}-r2`] = 'road';
+  return { v: 1, things, offers: {}, thanked, levels: { 1: 1, 2: 1, 3: 1 }, days: {} };
+};
+
+for (const [name, homes, share] of [
+  ['populated progress, full mistake log, 100 queued results', null, 1],
+  ['the same and an island at all its limits, a third of it homes', 100, 0.8],
+  ['the same and two thirds of it content homes', 200, 1],
+])
+  test(`sync: the real PUT body (${name}) is under ${share * 256} KB`, async () => {
+    const srv = makeServer();
+    const d = loadDevice(srv, { now: -29 * DAY_MS });
+    await login(d);
+    // other progress: many games with saved data, a full card album, game records
+    for (let g = 0; g < 16; g++) {
+      const slug = `game-${g}`.padEnd(24, 'g');
+      const records = Object.fromEntries(
+        Array.from({ length: 12 }, (_, i) => [`station-${i}`, { best: 12, stars: 3, plays: 40, last: NOW }]),
+      );
+      d.KF.gameData(slug, { records, seen: Array.from({ length: 60 }, (_, i) => `item-${i}`), name: 'Keeper', level: 7 });
+    }
+    if (homes) d.KF.gameData('island', fullIsland(homes));
+    for (let i = 0; i < 300; i++) d.KF.get().cards[`card-id-${i}`.padEnd(24, 'c')] = 3;
+    for (let i = 0; i < 300; i++) d.KF.get().creatures[`creature-${i}`.padEnd(16, 'c')] = 2;
+    for (let i = 1; i <= 200; i++) d.KF.get().starwars[`s${String(i).padStart(3, '0')}`] = 2; // the whole Star Wars album
+    // a full mistake log: 30 days of long keys with Unicode examples (over the budget, so it is cut to it)
+    for (let i = -29; i <= 0; i++) {
+      for (let k = 0; k < 8; k++) d.KF.mistake(`unit-${k % 3}`, longKey(day(i), 'u', k), 'w', BIG_EX);
+      d.now += DAY_MS;
+    }
+    for (let i = 0; i < 130; i++) d.KF.finishGame(`game-${i % 16}`.padEnd(24, 'g'), { score: 3, max: 8 });
+    assert.ok(bytes(d.KF.get().mistakes) > BUDGET * 0.9, 'the mistake log is near its budget');
+    assert.ok(bytes(d.KF.get().mistakes) <= BUDGET);
+    srv.raw.length = 0;
+    await d.tick(2000);
+    const body = srv.raw[0];
+    assert.ok(body, 'a PUT was sent');
+    assert.equal(JSON.parse(body).results.length, 100);
+    assert.equal(Object.keys(JSON.parse(body).state.starwars).length, 200, 'the Star Wars counts travel too');
+    if (homes) assert.equal(Object.keys(JSON.parse(body).state.gameData.island.thanked).length, homes * 12);
+    assert.ok(Buffer.byteLength(body, 'utf8') < PUT_LIMIT * share, `${Buffer.byteLength(body, 'utf8')} bytes`);
+  });
 
 // ---------- answer order: lr / lw stamps (.pi/plan-exam-review.md §1) ----------
 

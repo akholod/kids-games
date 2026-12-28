@@ -16,12 +16,18 @@ type KFSfxName =
   | 'door'
   | 'page'
   | 'tap'
-  | 'unlock';
+  | 'unlock'
+  // games/island
+  | 'build'
+  | 'road'
+  | 'thanks'
+  | 'fireworks'
+  | 'turn';
 
 interface KFSfxOptions {
   /** hint, reveal: 'common' (default) | 'futsal' | 'rare' | 'legend'. */
   rarity?: string;
-  /** coins: how many (2 to 10 are heard, never longer than 0.8 s). */
+  /** coins: how many (2 to 10 are heard, never longer than 0.8 s). road: which one in a row (1 …), the first six climb. */
   count?: number;
   /** step: what is under the shoes. */
   ground?: 'floor' | 'snow';
@@ -45,7 +51,8 @@ interface KFSfxAPI {
   onChange(fn: (muted: boolean) => void): () => void;
   /** Silence for as long as the game needs it (microphone, a game's own tones). Returns release(); several holds add up. */
   duck(): () => void;
-  /** The sound as samples, through the same output stage (checks, the listening page). null without OfflineAudioContext. */
+  /** The sound as samples, through the same output stage (checks, the listening page). null without OfflineAudioContext.
+   *  `seconds`: 2.5 by default; `fireworks` needs 3. */
   render(name: KFSfxName, opts?: KFSfxOptions, seconds?: number): Promise<AudioBuffer> | null;
 }
 

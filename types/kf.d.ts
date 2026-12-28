@@ -125,7 +125,7 @@ type KFCategoryId = 'math' | 'english' | 'fun' | 'sociales' | 'ukrainian' | 'len
 type KFGameStatus = 'ready' | 'beta' | 'soon';
 
 /** A room or a corner of the school where a game lives (home/places.js). */
-type KFPlace = 'lab' | 'globe' | 'library' | 'english' | 'math' | 'horreo' | 'ark' | 'stadium';
+type KFPlace = 'lab' | 'globe' | 'library' | 'english' | 'math' | 'horreo' | 'ark' | 'stadium' | 'pier';
 
 interface KFGame {
   slug: string;
@@ -143,6 +143,8 @@ interface KFGame {
   reviewRound?: boolean;
   /** Its rounds have different lengths: the best score has no «out of» and no stars in the school. */
   mixedRounds?: boolean;
+  /** A best score means nothing here (the island: the town is the record), so none is shown. */
+  noRecord?: boolean;
 }
 
 interface KFCategory {

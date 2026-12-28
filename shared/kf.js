@@ -502,6 +502,18 @@
       sites: ['uk', 'es'],
       es: { title: 'Dictado del míster', desc: 'El míster dicta y tú escribes: b o v, h, ll o y, la tilde, ¿? y ¡!' },
     },
+    {
+      slug: 'island',
+      noRecord: true,
+      title: 'Острів знань',
+      emoji: '🏝️',
+      category: 'fun',
+      place: 'pier',
+      desc: 'Відповідай на питання і будуй своє місто: дім, школу, парк і навіть стадіон!',
+      status: 'beta',
+      sites: ['uk', 'es'],
+      es: { title: 'La isla del saber', desc: 'Responde preguntas y construye tu ciudad: casas, un cole, un parque ¡y hasta un estadio!' },
+    },
   ];
 
   const CATEGORIES = {

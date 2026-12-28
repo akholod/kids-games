@@ -64,8 +64,11 @@ const topicsOf = (/** @type {MixSource[]} */ sources, /** @type {string} */ toda
     .filter((t) => t.tasks.length)
     .sort((a, b) => b.score - a.score || a.tie - b.tie);
 
-/** Never twice the same group in a row while another one has tasks left. @param {MixPick[]} picks @returns {MixPick[]} */
-const spread = (picks) => {
+/**
+ * Never twice the same group in a row while another one has tasks left. `first` = the subject to begin with, if it has a task.
+ * @param {MixPick[]} picks @param {MixSubject | null} first @returns {MixPick[]}
+ */
+const spread = (picks, first) => {
   const single = new Set(picks.map((p) => p.subject)).size === 1;
   /** @type {Map<string, { pick: MixPick, at: number }[]>} */
   const groups = new Map();
@@ -79,9 +82,13 @@ const spread = (picks) => {
   let prev = null;
   while (groups.size) {
     const others = [...groups].filter(([group]) => group !== prev);
-    const [group, list] = (others.length ? others : [...groups]).reduce((a, b) =>
-      b[1].length > a[1].length || (b[1].length === a[1].length && b[1][0].at < a[1][0].at) ? b : a,
-    );
+    // with one subject the groups are topics, and every task is of it anyway
+    const [group, list] =
+      !out.length && groups.has(first)
+        ? [first, groups.get(first)]
+        : (others.length ? others : [...groups]).reduce((a, b) =>
+            b[1].length > a[1].length || (b[1].length === a[1].length && b[1][0].at < a[1][0].at) ? b : a,
+          );
     out.push(list.shift().pick);
     if (!list.length) groups.delete(group);
     prev = group;
@@ -90,10 +97,11 @@ const spread = (picks) => {
 };
 
 /**
- * @param {{ sources: MixSource[], today: string, rnd: () => number, size?: number, subject?: MixSubject | null }} options
+ * @param {{ sources: MixSource[], today: string, rnd: () => number, size?: number, subject?: MixSubject | null,
+ *   first?: MixSubject | null }} options `first`: a started subject that is surely in the round and opens it
  * @returns {MixPick[]}
  */
-export const planRound = ({ sources, today, rnd, size = 8, subject = null }) => {
+export const planRound = ({ sources, today, rnd, size = 8, subject = null, first = null }) => {
   /** @type {Map<MixSubject, MixSource[]>} */
   const bySubject = new Map();
   for (const source of sources || []) {
@@ -103,7 +111,7 @@ export const planRound = ({ sources, today, rnd, size = 8, subject = null }) => 
   }
 
   // subjects of the round: those with reviews (longest not practised first), then by their best topic
-  const chosen = [...bySubject]
+  const ranked = [...bySubject]
     .map(([id, list]) => ({
       id,
       reviews: reviewsOf(list, today),
@@ -118,8 +126,11 @@ export const planRound = ({ sources, today, rnd, size = 8, subject = null }) => 
         Number(!a.reviews.length) - Number(!b.reviews.length) ||
         (a.reviews.length ? a.lastAt - b.lastAt : b.topics[0].score - a.topics[0].score) ||
         a.tie - b.tie,
-    )
-    .slice(0, Math.max(0, Math.min(MAX_SUBJECTS, size)));
+    );
+  const chosen = ranked.slice(0, Math.max(0, Math.min(MAX_SUBJECTS, size)));
+  // `first` takes the last place when it did not get one
+  const wanted = ranked.find((s) => s.id === first);
+  if (wanted && chosen.length && !chosen.includes(wanted)) chosen[chosen.length - 1] = wanted;
   if (!chosen.length) return [];
   let cap = chosen.length >= 3 ? 3 : chosen.length === 2 ? 4 : size;
 
@@ -179,5 +190,5 @@ export const planRound = ({ sources, today, rnd, size = 8, subject = null }) => 
     review(size);
     fromTopics();
   }
-  return spread(picks);
+  return spread(picks, first);
 };

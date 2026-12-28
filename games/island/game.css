@@ -1,0 +1,261 @@
+/* «Острів знань»: the island fills the screen, the controls float over the sea and stay small; only the main button is big.
+   During a round the page scrolls over the resting island. Load after kf.css, exam.css and mixer.css. */
+html{background:#38b3d8}
+html[data-light=evening]{background:#1b3874}
+html:not(.is-round),html:not(.is-round) body{height:100%;overflow:hidden;overscroll-behavior:none}
+.kf-test-ribbon{display:none}
+.isl,.isl-top{--edge:12px;--top:max(var(--edge),env(safe-area-inset-top));--low:max(var(--edge),env(safe-area-inset-bottom))}
+.isl{position:fixed;inset:0;overflow:hidden;color:var(--ink);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+.isl [hidden]{display:none!important}
+
+/* The padding is the place the controls take: the view puts the island into the middle of the rest */
+.isl-view{position:absolute;inset:0;padding:64px 76px 118px;outline:none;touch-action:none;cursor:grab}
+.isl-view:active{cursor:grabbing}
+.isl-view[data-over]{cursor:pointer}
+.isl-view[data-hand]{cursor:default}
+.isl-canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.isl-view:focus-visible:after{content:"";position:absolute;inset:4px;border:3px solid #fff;border-radius:18px;pointer-events:none}
+.isl-loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;color:#fff;font-weight:800;font-size:1.15rem}
+.isl-controls{position:absolute;inset:0;pointer-events:none}
+.isl-controls :is(button,a,.isl-tray,.isl-wish){pointer-events:auto}
+.isl[data-mode=loading] .isl-controls>:not(.isl-back){visibility:hidden}
+:is(.isl[data-mode=round],.isl[data-mode=sheet]) .isl-controls{visibility:hidden}
+
+/* ---------- Quiet buttons ---------- */
+.isl-key{display:grid;place-items:center;flex:none;width:48px;height:48px;padding:0;border:0;border-radius:15px;background:#fffffff0;color:var(--green);box-shadow:0 3px 0 #8fbfca;touch-action:manipulation;transition:transform .14s ease-out,background-color .14s ease-out}
+.isl-key svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.isl-key:active{transform:scale(.96)}
+.isl :is(button,a):focus-visible{outline:3px solid #e69b10;outline-offset:2px}
+@media(hover:hover){.isl-key:hover{background:#f1fbe0}}
+.isl-back{position:absolute;top:var(--top);left:var(--edge)}
+.isl-camera{position:absolute;right:var(--edge);top:50%;display:grid;gap:10px;transform:translateY(calc(-50% - 22px))}
+
+/* Coins and sound: the page's own header, here just the two of them in the corner */
+.isl-top{position:fixed;top:var(--top);right:var(--edge);z-index:4;display:flex;align-items:center;gap:8px;border:0;background:none}
+.isl-top .coin-pill{min-height:48px;box-shadow:0 3px 0 #a9ccd3}
+.isl-top .kf-sound{width:48px;height:48px;border-radius:15px;background:#fff;box-shadow:0 3px 0 #a9ccd3}
+@media(hover:hover){.isl-top .kf-sound:hover{background:#f1fbe0}}
+
+/* The town: how it is called and how far the next level is. Text on the sea, nothing to press */
+.isl-town{position:absolute;left:calc(var(--edge) + 58px);top:var(--top);display:grid;grid-template-columns:1fr auto;align-content:center;gap:5px 14px;min-width:148px;height:48px;padding:0 16px;border-radius:24px;background:#0e4257d9;color:#fff;font-weight:850;font-size:.95rem;line-height:1}
+.isl-town b{font-weight:900}
+.isl-town span{color:#c6ecf5;font-variant-numeric:tabular-nums}
+.isl-town i{grid-column:1/-1;height:6px;border-radius:3px;overflow:hidden;background:#ffffff33}
+/* a city has no next level: one line */
+.isl-town i[hidden]{display:none}
+.isl-town i:before{content:"";display:block;height:100%;width:calc(var(--part)*100%);border-radius:inherit;background:var(--lime);transition:width .5s cubic-bezier(.2,0,0,1)}
+
+/* What to do now: a line of text, not a button */
+.isl-hint{position:absolute;left:50%;top:var(--top);display:flex;align-items:center;justify-content:center;width:max-content;max-width:calc(100% - 500px);min-height:48px;margin:0;padding:6px 20px;border-radius:24px;background:#0e4257d9;color:#fff;font-weight:800;font-size:1.1rem;line-height:1.2;text-align:center;text-wrap:balance;translate:-50% 0}
+.isl-hint:empty{display:none}
+.isl-hint.is-bad{background:#b52c30f2}
+.isl-hint.is-good{background:#c02c56f2}
+
+/* on the dark sea of the evening they need an edge */
+.isl[data-light=evening] :is(.isl-town,.isl-hint){box-shadow:0 0 0 2px #ffffff2e}
+
+/* ---------- Below: the bag or the thing in hand, and the main button ---------- */
+.isl-low{position:absolute;left:var(--edge);right:var(--edge);bottom:var(--low);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:16px}
+/* it never moves: the bag has its place on the left (upright: below) */
+.isl-main{position:relative;grid-column:2;grid-row:1;width:236px;min-height:76px;padding:8px 16px;border-radius:24px;font-size:1.6rem;letter-spacing:-.01em;box-shadow:0 6px 0 #7ea536,0 14px 28px #0b3b5240}
+.isl-main:active:not(:disabled){box-shadow:0 2px 0 #7ea536}
+/* the first time a ring goes out from it; the button itself stands still */
+.isl-main.is-calling:after{content:"";position:absolute;inset:0;border-radius:inherit;border:4px solid var(--lime);pointer-events:none;animation:isl-call 1.6s ease-out infinite}
+@keyframes isl-call{from{opacity:.9}to{opacity:0;transform:scale(1.14,1.36)}}
+/* Decorations for coins: a quiet button on the other side */
+.isl-buy{grid-column:3;grid-row:1;justify-self:start;display:grid;justify-items:center;align-content:center;gap:1px;width:84px;height:76px;padding:0;border:0;border-radius:20px;background:#fffffff0;color:var(--green);box-shadow:0 4px 0 #8fbfca;font-weight:850;font-size:.86rem;line-height:1;touch-action:manipulation;transition:transform .14s ease-out,background-color .14s ease-out}
+.isl-buy:active{transform:scale(.96)}
+@media(hover:hover){.isl-buy:hover{background:#f1fbe0}}
+.isl[data-hand]:not(.is-dragging) .isl-buy,.isl[data-wish] .isl-buy{visibility:hidden}
+.isl-tray{grid-column:1;grid-row:1;justify-self:end;min-width:0;max-width:100%;overflow:hidden;border-radius:22px;background:#fffdf5f2;box-shadow:0 8px 22px #0b3b5233}
+.isl[data-empty] .isl-tray{visibility:hidden}
+/* Many kinds: two rows that go sideways (finger, wheel, the bar); the cut tile at the end shows that there is more */
+.isl-shelf{display:grid;grid-auto-flow:column;grid-auto-columns:64px;justify-content:start;gap:11px 8px;min-height:83px;padding:8px 8px 11px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;scrollbar-color:#9fc7ce transparent}
+.isl-shelf.is-many{grid-template-rows:64px 64px}
+.isl-shelf.is-long .isl-tile{touch-action:pan-x}
+.isl-hand{display:none;align-items:center;gap:10px;min-height:83px;padding:8px 14px 8px 8px}
+.isl[data-hand]:not(.is-dragging) .isl-shelf{display:none}
+.isl[data-hand]:not(.is-dragging) .isl-hand{display:flex}
+.isl-photo{display:block;flex:none;pointer-events:none}
+.isl-photo canvas{display:block}
+.isl-tile{position:relative;display:grid;place-items:center;flex:none;width:64px;height:64px;padding:0;border:0;border-radius:15px;background:#e0f3f6;box-shadow:0 3px 0 #b3d5da;touch-action:none;transition:transform .14s ease-out,background-color .14s ease-out}
+.isl-tile:active{transform:scale(.96)}
+@media(hover:hover){.isl-tile:hover{background:#f1fbfb}}
+.isl-held{position:relative;display:grid;place-items:center;width:64px;height:64px;margin-right:4px}
+.isl-count{position:absolute;right:3px;bottom:2px;min-width:22px;padding:2px 5px;border-radius:11px;background:var(--green);color:#fff;font-weight:900;font-size:.85rem;line-height:18px;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none}
+.isl-drag{position:fixed;left:0;top:0;z-index:5;width:84px;height:84px;pointer-events:none}
+.isl-fly{position:fixed;left:0;top:0;z-index:6;pointer-events:none}
+
+/* ---------- Over the houses ---------- */
+.isl-marks{position:absolute;inset:0;overflow:hidden}
+.isl-bubble{position:absolute;left:0;top:0;display:grid;place-items:center;width:52px;height:52px;padding:0;border:0;border-radius:50%;background:#fff}
+.isl-bubble svg{position:relative;width:32px;height:32px}
+.isl-bubble:before{content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;margin:-7.5px;background:inherit;border-radius:3px;transform:rotate(var(--tail,1.57rad)) translateX(23px) rotate(45deg)}
+button.isl-bubble{box-shadow:0 0 0 3px #f7b52c,0 5px 0 3px #d08e12,0 10px 20px #0b3b5240;touch-action:manipulation}
+button.isl-bubble:before{box-shadow:3px -3px 0 #d08e12;z-index:0}
+button.isl-bubble:after{content:"";position:absolute;inset:0;border-radius:50%;background:#fff}
+button.isl-bubble svg{z-index:1;transition:scale .14s ease-out}
+button.isl-bubble:active svg{scale:.9}
+button.isl-bubble[aria-expanded=true]:after{background:#fff3cf}
+@media(hover:hover){button.isl-bubble:hover:after{background:#fff9e6}}
+span.isl-bubble{width:44px;height:44px;opacity:.94}
+span.isl-bubble svg{width:26px;height:26px}
+span.isl-bubble:before{transform:rotate(var(--tail,1.57rad)) translateX(19px) rotate(45deg)}
+span.isl-bubble.is-happy{background:none;opacity:1}
+span.isl-bubble.is-happy:before{display:none}
+span.isl-bubble.is-happy svg{width:42px;height:42px;filter:drop-shadow(0 2px 0 #fff) drop-shadow(0 3px 5px #0b3b5259);animation:isl-beat .7s ease-in-out infinite alternate}
+@keyframes isl-beat{to{transform:scale(1.14)}}
+
+.isl-wish{position:absolute;left:0;top:0;z-index:3;display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 12px;align-items:center;width:276px;padding:12px;border-radius:22px;background:var(--paper);box-shadow:0 12px 32px #0b3b5259}
+.isl-wish p{margin:0;font-weight:850;font-size:1.14rem;line-height:1.2;text-wrap:balance}
+.isl-wish .isl-buttons{grid-column:1/-1}
+.isl-wish .btn{min-height:52px;padding:8px 12px;font-size:1.1rem}
+/* one main thing at a time: while the card is open its button is the main one */
+.isl[data-wish] :is(.isl-main,.isl-hint){visibility:hidden}
+.isl-buttons{display:flex;gap:10px}
+.isl-buttons>*{flex:1 1 0;min-width:0}
+
+/* ---------- Sheets ---------- */
+.isl-shade{position:absolute;inset:0;z-index:3;display:grid;place-items:center;padding:68px 12px 12px;overflow:auto;background:#0a3a5073;touch-action:auto;animation:isl-fade .18s ease-out}
+.isl-sheet{position:relative;width:min(100%,560px);padding:22px 24px 24px;border-radius:28px;background:var(--paper);box-shadow:0 24px 60px #06243566;text-align:center;animation:isl-rise .26s cubic-bezier(.2,0,0,1)}
+#isl-offer{width:min(100%,680px)}
+:is(#isl-gift,#isl-none){width:min(100%,400px)}
+.isl-sheet h2{margin:0 0 14px;padding:0 44px;font-size:1.75rem;line-height:1.1;outline:none}
+#isl-offer h2,#isl-gift h2{padding:0}
+.isl-x~.isl-choices,.isl-sheet .isl-x~.isl-words{margin-top:22px}
+.isl-x{position:absolute;top:14px;right:14px}
+.isl-words{margin:0 0 18px;color:var(--muted);font-weight:700;font-size:1.05rem;line-height:1.4}
+@keyframes isl-fade{from{opacity:0}}
+@keyframes isl-rise{from{opacity:0;transform:translateY(16px)}}
+.isl-subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.isl-subject{display:flex;align-items:center;gap:12px;min-height:60px;padding:6px 14px;border:0;border-radius:18px;background:#e0f3f6;color:var(--ink);box-shadow:0 4px 0 #b3d5da;font-weight:850;font-size:1.08rem;line-height:1.15;text-align:left;touch-action:manipulation;transition:transform .14s ease-out,background-color .14s ease-out}
+.isl-subject.is-all{grid-column:1/-1;justify-content:center;min-height:68px;background:var(--lime);box-shadow:0 5px 0 #7ea536;font-size:1.35rem}
+.isl-subject:active{transform:scale(.96)}
+@media(hover:hover){.isl-subject:hover{background:#f1fbfb}.isl-subject.is-all:hover{background:#dafb8e}}
+.isl-sign{flex:none;width:32px;font-size:1.6rem;line-height:1;text-align:center}
+
+.isl-result{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px 16px;margin:0 0 18px;font-weight:850;font-size:1.05rem}
+.isl-result .kf-settle{margin:0}
+.isl-coins:empty{display:none}
+.isl-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.isl-cards:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,220px));justify-content:center}
+.isl-card{display:grid;grid-template-rows:auto 2.7em 30px;justify-items:center;align-items:center;gap:6px;padding:14px 8px 12px;border:0;border-radius:22px;background:#e0f3f6;color:var(--ink);box-shadow:0 5px 0 #b3d5da;touch-action:manipulation;transition:transform .14s ease-out,background-color .14s ease-out;animation:isl-pop .42s cubic-bezier(.2,1.3,.4,1) both}
+.isl-card:nth-child(2){animation-delay:.09s}
+.isl-card:nth-child(3){animation-delay:.18s}
+@keyframes isl-pop{from{opacity:0;transform:translateY(20px) scale(.86)}}
+.isl-card:active{transform:scale(.96)}
+.isl-card b{font-size:1.1rem;font-weight:900;line-height:1.15;text-wrap:balance}
+@media(hover:hover){.isl-card:hover{background:#f1fbfb}}
+.isl-card.is-wanted{background:#fff0c4;box-shadow:0 5px 0 #e3b94c}
+@media(hover:hover){.isl-card.is-wanted:hover{background:#fff7de}}
+.isl-gives{display:flex;align-items:center;gap:6px;color:#3f6670;font-size:.92rem;font-weight:750;line-height:1.1;text-align:left}
+.is-wanted .isl-gives{color:#7a4b00;font-weight:850}
+.isl-gives .isl-sign{width:auto;font-size:1.3rem}
+.isl-gives svg{flex:none;width:26px;height:26px}
+.isl-roads{display:flex;align-items:center;justify-content:center;gap:8px;margin:16px 0 0;font-weight:850}
+.isl-present{display:grid;justify-items:center;gap:4px;margin:0 0 6px}
+.isl-present b{font-size:1.25rem}
+#isl-gift .isl-roads{margin:0 0 16px}
+
+/* A mark on the corner of a card: the first of its kind, or as big as four */
+.isl-card{position:relative}
+.isl-tag{position:absolute;top:-9px;display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:12px;font-weight:900;font-size:.84rem;line-height:1}
+.isl-tag.is-new{left:-5px;background:#e0344f;color:#fff;rotate:-6deg}
+/* under the picture, over its lower edge */
+.isl-tag.is-big{top:112px;left:50%;translate:-50% 0;background:#0e4257;color:#fff}
+.isl-tag i{width:12px;height:12px;background:conic-gradient(#fff 0 0) 0 0/5px 5px,conic-gradient(#fff 0 0) 100% 0/5px 5px,conic-gradient(#fff 0 0) 0 100%/5px 5px,conic-gradient(#fff 0 0) 100% 100%/5px 5px;background-repeat:no-repeat}
+.isl-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+
+/* The town has grown: the show goes on behind, so the shade is thin */
+.isl-shade:has(>#isl-grown){background:#0a3a5033}
+#isl-grown{width:min(100%,520px)}
+#isl-grown h2{padding:0;margin-bottom:6px;font-size:2.1rem}
+#isl-grown .isl-words{margin-bottom:12px}
+#isl-hooray{font-size:1.25rem}
+.isl-fresh{display:grid;grid-template-columns:repeat(auto-fit,60px);justify-content:center;gap:10px 14px;margin:0 0 18px;padding:0;list-style:none}
+.isl-fresh li{position:relative;display:grid;place-items:center;animation:isl-pop .42s cubic-bezier(.2,1.3,.4,1) both}
+.isl-fresh .is-big{grid-area:span 2/span 2}
+.isl-fresh:has(.is-big){grid-template-columns:repeat(6,60px)}
+/* nine: 5 + 4 in the middle, on phones 3 × 3 */
+.isl-fresh:has(>:nth-child(9):last-child){display:flex;flex-wrap:wrap;width:356px;margin-inline:auto}
+
+/* Decorations */
+#isl-decor{width:min(100%,660px)}
+.isl-goods{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px 12px}
+.isl-goods:has(>:nth-child(8):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+.isl-good{position:relative;display:grid;grid-template-rows:auto 2.3em auto;justify-items:center;align-items:center;gap:4px;padding:10px 4px 10px;border:0;border-radius:18px;background:#e0f3f6;color:var(--ink);box-shadow:0 4px 0 #b3d5da;touch-action:manipulation;transition:transform .14s ease-out,background-color .14s ease-out}
+.isl-good b{font-weight:850;font-size:.94rem;line-height:1.1;text-wrap:balance}
+.isl-good:active{transform:scale(.96)}
+@media(hover:hover){.isl-good:hover{background:#f1fbfb}}
+.isl-price{min-width:66px;padding:5px 9px;border-radius:12px;background:#ffd667;font-weight:900;font-size:.98rem;line-height:1.1;white-space:nowrap;font-variant-numeric:tabular-nums}
+.isl-good[aria-disabled=true]{background:#eef2ee;box-shadow:none;color:#5d7370;cursor:default}
+.isl-good[aria-disabled=true] .isl-photo{opacity:.45}
+.isl-good[aria-disabled=true] .isl-price{padding-inline:0;background:none;font-weight:750}
+.isl-good .isl-count{top:6px;right:6px;bottom:auto}
+.isl-count.is-more{animation:isl-more .4s cubic-bezier(.2,1.3,.4,1)}
+@keyframes isl-more{40%{scale:1.5}}
+.isl-line{margin:14px 0 0;font-weight:800;color:#8a4b00}
+.isl-line:empty{display:none}
+
+/* ---------- A round: the island rests behind it ---------- */
+.is-round body{min-height:100%}
+.is-round .isl:after{content:"";position:absolute;inset:0;background:#0a3a5066}
+.is-round .isl-top{position:relative;top:auto;right:auto;justify-content:flex-end;width:min(100% - 24px,1040px);min-height:46px;margin-inline:auto}
+.is-round .isl-top :is(.coin-pill,.kf-sound){min-height:38px;height:38px;box-shadow:none}
+.is-round .isl-top .kf-sound{width:44px}
+.isl-round{position:relative;z-index:1;width:min(100% - 24px,1040px);padding-bottom:12px}
+
+/* Upright tablets and phones: the main button above the bag, the camera in a row above both */
+@media(max-width:900px){
+  .isl-view{padding:120px 12px 232px}
+  .isl-hint{top:calc(var(--top) + 60px);max-width:calc(100% - 24px)}
+  .isl-low{gap:14px 12px}
+  .isl-tray{grid-column:1/-1;grid-row:2;justify-self:center}
+  .isl-shelf{scrollbar-width:none}
+  .isl-shelf.is-many{grid-template-rows:64px}
+  .isl-camera{top:auto;right:auto;left:50%;bottom:calc(var(--low) + 184px);grid-auto-flow:column;transform:translateX(-50%)}
+}
+@media(max-width:600px){
+  .isl,.isl-top{--edge:8px}
+  .isl-view{padding:112px 2px 214px}
+  .isl-main{width:204px;min-height:64px;font-size:1.45rem;border-radius:20px}
+  .isl-low{gap:12px}
+  button.isl-bubble{width:46px;height:46px}
+  button.isl-bubble svg{width:28px;height:28px}
+  button.isl-bubble:before{transform:rotate(var(--tail,1.57rad)) translateX(20px) rotate(45deg)}
+  span.isl-bubble{width:36px;height:36px}
+  span.isl-bubble svg{width:22px;height:22px}
+  span.isl-bubble:before{width:12px;height:12px;margin:-6px;transform:rotate(var(--tail,1.57rad)) translateX(15px) rotate(45deg)}
+  span.isl-bubble.is-happy svg{width:32px;height:32px}
+  .isl-camera{gap:8px;bottom:calc(var(--low) + 170px)}
+  .isl-town{left:calc(var(--edge) + 54px);min-width:104px;grid-template-columns:minmax(0,1fr) auto;gap:5px 7px;padding:0 12px;border-radius:15px;font-size:.88rem}
+  .isl-town b{grid-area:1/1/2/3}
+  .isl-town span{grid-area:2/2}
+  .isl-town i{grid-area:2/1;align-self:center}
+  .isl-town:has(i[hidden]) b{grid-area:1/1}
+  .isl-town:has(i[hidden]) span{grid-area:1/2}
+  .isl-buy{width:72px;height:64px;border-radius:17px;font-size:.74rem}
+  .isl-hint{font-size:1rem;min-height:40px;top:calc(var(--top) + 56px)}
+  .isl-sheet{padding:18px 14px 18px;border-radius:24px}
+  .isl-sheet h2{font-size:1.5rem}
+  .isl-subjects{gap:10px}
+  .isl-subject{gap:8px;padding:6px 10px;font-size:1rem}
+  .isl-cards{gap:8px}
+  .isl-card{padding:10px 4px;border-radius:18px;grid-template-rows:auto 2.6em auto}
+  .isl-card .isl-photo canvas{width:92px!important;height:92px!important}
+  .isl-card b{font-size:.98rem}
+  .isl-gives{flex-direction:column;justify-content:flex-start;align-self:start;gap:3px;min-height:52px;font-size:.84rem;text-align:center}
+  .isl-shade{padding:64px 8px 8px}
+  .isl-tag{padding:4px 7px;font-size:.78rem}
+  .isl-tag.is-big{top:86px}
+  .isl-goods.isl-goods{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+  .isl-good{padding:8px 2px;grid-template-rows:auto 2.2em auto;gap:2px}
+  .isl-good b{font-size:.86rem}
+  .isl-good .isl-photo canvas{width:58px!important;height:58px!important}
+  #isl-grown h2{font-size:1.7rem}
+  .isl-fresh{gap:8px 10px}
+  .isl-fresh:has(.is-big){grid-template-columns:repeat(4,60px)}
+  .isl-fresh:has(>:nth-child(9):last-child){width:200px}
+}
+@media(max-width:380px){.isl-main{width:192px}.isl-buy{width:68px;font-size:.7rem}.isl-low{column-gap:8px}.isl-subject{gap:6px;padding-inline:8px;font-size:.95rem}.isl-sign{width:26px;font-size:1.4rem}.isl-card b{font-size:.86rem}.isl-card{padding-inline:2px}}
+@media(prefers-reduced-motion:reduce){.isl *{transition:none;animation:none!important}}

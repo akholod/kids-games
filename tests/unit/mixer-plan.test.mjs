@@ -332,6 +332,33 @@ test('one subject: topics take turns, a topic of another game counts as another 
   assert.deepEqual(keys(plan([game('math-exam', 'a', 9), game('column-math', 'c', 5)])), ['a1', 'c1', 'a2', 'c2']);
 });
 
+// ---------- `first`: the subject that opens the round (.pi/plan-island-1.md «Mixer») ----------
+
+test('first: a subject that would be left out is in the round and opens it', () => {
+  const at = { math: 500, english: 100, lengua: 300, naturales: 400, cultura: 200 };
+  const sources = Object.entries(at).map(([s, lastAt]) => reviewsOnly(s, s, 2, { lastAt }));
+  assert.equal(subjects(plan(sources)).math, undefined);
+  const picks = plan(sources, { first: 'math' });
+  assert.equal(picks[0].subject, 'math');
+  assert.deepEqual(subjects(picks), { math: 2, english: 2, cultura: 2, lengua: 2 });
+});
+
+test('first: a chosen subject only comes to the front, the same tasks are asked', () => {
+  const sources = [
+    reviewsOnly('math', 'm', 6, { lastAt: 1 }),
+    source('lengua', [topic('l', 0, 0, { l1: 1 })]),
+    source('english', [topic('e', 0.9, 0, { e1: 1 })]),
+  ];
+  assert.deepEqual(keys(plan(sources, { first: 'lengua' })), ['l1', 'm1', 'e1', 'm2', 'm3', 'm4', 'm5', 'm6']);
+  assert.deepEqual(keys(plan(sources, { first: 'math' })), ['m1', 'e1', 'm2', 'l1', 'm3', 'm4', 'm5', 'm6']);
+});
+
+test('first: a round of one task is of that subject', () => {
+  const sources = [reviewsOnly('math', 'm', 3), source('lengua', [topic('l', 0, 0, many('l', 3))])];
+  assert.deepEqual(keys(plan(sources, { size: 1 })), ['m1']);
+  assert.deepEqual(keys(plan(sources, { size: 1, first: 'lengua' })), ['l1']);
+});
+
 // ---------- Any input ----------
 
 const ALL = ['math', 'english', 'lengua', 'naturales', 'sociales', 'cultura', 'religion'];
@@ -361,6 +388,9 @@ const randomSources = (rnd) => {
 
 /** Neighbours of one group that no order can avoid. */
 const forced = (groups) => Math.max(0, 2 * Math.max(...Object.values(count(groups))) - groups.length - 1);
+/** The same when the first one is given: another big group has one place less to stand in. */
+const forcedAfter = (first, groups) =>
+  Math.max(0, ...Object.entries(count(groups)).map(([group, n]) => 2 * n - groups.length - (group === first ? 1 : 0)));
 const repeats = (groups) => groups.filter((g, i) => i > 0 && g === groups[i - 1]).length;
 
 test('any input: length, no duplicates, 3–4 subjects, caps, reviews before topics, no avoidable neighbours', () => {
@@ -431,4 +461,40 @@ test('a rnd stuck at an end still gives a full round', () => {
     assert.equal(picks.length, 8);
     assert.equal(new Set(keys(picks)).size, 8);
   }
+});
+
+test('any input with `first`: it opens the round, the other rules stay; not started, null or nothing → no effect', () => {
+  let brought = 0;
+  for (let seed = 1; seed <= 2000; seed++) {
+    const make = seeded(seed);
+    const sources = randomSources(make);
+    const size = make() < 0.6 ? 8 : 1 + Math.floor(make() * 12);
+    const round = (extra) => planRound({ sources, today: TODAY, rnd: seeded(seed), size, ...extra });
+    const plain = round({});
+    const total = count(sources.flatMap((s) => s.topics.flatMap((t) => t.tasks.map(() => s.subject))));
+    const available = Object.keys(total);
+    assert.deepEqual(round({ first: null }), plain, `seed ${seed}: null`);
+    assert.deepEqual(round({ first: undefined }), plain, `seed ${seed}: undefined`);
+    for (const first of ALL) {
+      const msg = `seed ${seed}, size ${size}, first ${first}`;
+      const picks = round({ first });
+      if (!available.includes(first)) {
+        assert.deepEqual(picks, plain, msg);
+        continue;
+      }
+      assert.equal(picks[0].subject, first, msg);
+      if (!plain.some((p) => p.subject === first)) brought++;
+      assert.equal(new Set(picks.map((p) => `${p.slug}|${p.key}`)).size, picks.length, `${msg}: a task twice`);
+      const got = subjects(picks);
+      assert.equal(Object.keys(got).length, Math.min(4, available.length, size), `${msg}: subjects`);
+      const cap = available.length >= 3 ? 3 : available.length === 2 ? 4 : size;
+      if (Object.values(got).some((n) => n > cap))
+        for (const [s, n] of Object.entries(got)) assert.ok(n >= Math.min(cap, total[s]), `${msg}: cap lifted while ${s} had tasks`);
+      if (available.length > 1) {
+        const groups = picks.map((p) => p.subject);
+        assert.equal(repeats(groups), forcedAfter(first, groups), `${msg}: neighbours ${groups}`);
+      }
+    }
+  }
+  assert.ok(brought > 100, `a left out subject was brought in only ${brought} times`);
 });

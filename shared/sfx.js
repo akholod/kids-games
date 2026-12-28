@@ -212,6 +212,48 @@
       for (const [i, m] of [79, 84, 88].entries()) bell(d, i * 0.09, m, 0.4, 0.1);
       for (const m of [91, 84]) bell(d, 0.29, m, 0.9, 0.09);
     },
+    // ---- The island (games/island): a house lands on the grass, wood on earth, and two sparks fly up
+    build(d) {
+      tone(d, 0, 165, 0.17, 0.26, { to: 72, a: 0.004 });
+      noise(d, 0, 0.07, 0.24, 700, 320, { a: 0.003, from: 0.2 });
+      bar(d, 0.012, 55, 0.13, 0.1);
+      bell(d, 0.13, 84, 0.22, 0.06);
+      bell(d, 0.2, 91, 0.32, 0.055);
+    },
+    // a paving stone; the next ones climb a little, then stay up there
+    road(d, { count = 1 }) {
+      const n = Math.min(6, Math.max(1, Math.floor(count) || 1)) - 1;
+      bar(d, 0, [67, 69, 72, 74, 76, 79][n], 0.12, 0.11);
+      noise(d, 0, 0.035, 0.12, 1000, 700, { a: 0.003, from: n * 0.1 });
+    },
+    // a family says thank you: a warm third that opens upwards
+    thanks(d) {
+      for (const m of [60, 64]) tone(d, 0, hz(m), 0.62, 0.06, { type: 'triangle', a: 0.05 });
+      tone(d, 0, hz(72), 0.3, 0.1, { a: 0.02 });
+      bell(d, 0.15, 76, 0.4, 0.085);
+      bell(d, 0.3, 84, 0.6, 0.08);
+    },
+    // three rockets: a thin whistle up, a soft pop, a handful of sparks that rain down
+    fireworks(d) {
+      for (const [i, [at, top]] of [
+        [0, 91],
+        [0.72, 88],
+        [1.5, 96],
+      ].entries()) {
+        tone(d, at, hz(top - 19), 0.42, 0.028, { to: hz(top), a: 0.16 });
+        noise(d, at, 0.4, 0.03, 1400, 3400, { a: 0.2, q: 2.5, from: i * 0.2 });
+        const pop = at + 0.44;
+        tone(d, pop, 120, 0.24, 0.17, { to: 52, a: 0.005 });
+        noise(d, pop, 0.42, 0.15, 1500, 380, { a: 0.004, q: 0.6, from: 0.1 + i * 0.2 });
+        noise(d, pop + 0.1, 0.62, 0.05, 5200, 3000, { grain: 0.031, a: 0.06, from: 0.4 });
+        for (const [k, m] of [96, 91, 88, 84].entries()) bell(d, pop + 0.06 + k * 0.085, m - (i === 1 ? 5 : 0), 0.36, 0.034);
+      }
+    },
+    // picked up, turned round: the smallest sound of all
+    turn(d) {
+      bar(d, 0, 84, 0.04, 0.075);
+      noise(d, 0, 0.018, 0.09, 2400, 1800, { a: 0.002, q: 1.5 });
+    },
   };
   const names = /** @type {KFSfxName[]} */ (Object.keys(SOUNDS));
 

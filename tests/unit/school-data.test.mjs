@@ -66,9 +66,11 @@ test('every picture and number of the profile is drawn on the shirt, each one di
   }
 });
 
-test('every game has a room of the school, and never the hall or the pier', () => {
+test('every game has a place of the school, and never the hall; only the island is at the pier', () => {
   const { KF } = boot();
   assert.ok(KF.GAMES.length >= 19);
-  const homeless = KF.GAMES.filter(({ place }) => !Object.hasOwn(PLACES, place ?? '') || ['hall', 'pier'].includes(place));
+  const homeless = KF.GAMES.filter(
+    ({ place, slug }) => !Object.hasOwn(PLACES, place ?? '') || place === 'hall' || (place === 'pier' && slug !== 'island'),
+  );
   assert.deepEqual(plain(homeless.map(({ slug, place }) => `${slug}: ${place}`)), []);
 });

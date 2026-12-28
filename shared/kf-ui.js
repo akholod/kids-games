@@ -25,6 +25,11 @@
       'leave.text': 'Якщо вийдеш зараз, монети цього матчу не зарахуються.',
       'leave.stay': 'Грати далі ⚽',
       'leave.go': 'Вийти',
+      'round.purse.label': 'за раунд',
+      'round.purse.aria': 'Монети цього раунду: {n}. Вони стануть твоїми, коли дограєш до кінця.',
+      'round.leave.title': 'Вийти з раунду?',
+      'round.leave.text': 'Якщо вийдеш зараз, монети цього раунду не зарахуються.',
+      'round.leave.stay': 'Грати далі',
     },
     es: {
       achievement: '🏅 {title} — ¡nuevo logro!',
@@ -49,8 +54,16 @@
       'leave.text': 'Si sales ahora, no recibirás las monedas de este partido.',
       'leave.stay': 'Seguir jugando ⚽',
       'leave.go': 'Salir',
+      'round.purse.label': 'en la ronda',
+      'round.purse.aria': 'Monedas de esta ronda: {n}. Serán tuyas cuando termines la ronda.',
+      'round.leave.title': '¿Salir de la ronda?',
+      'round.leave.text': 'Si sales ahora, no recibirás las monedas de esta ronda.',
+      'round.leave.stay': 'Seguir jugando',
     },
   });
+  /** A page that is not a football match says so with <html data-kf-round="round">: the purse and the leave question speak of a round.
+   * @param {string} key @param {Record<string, unknown>} [vars] */
+  const word = (key, vars) => T(document.documentElement.dataset?.kfRound === 'round' ? `round.${key}` : key, vars);
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stack = document.createElement('div');
   stack.className = 'kf-toast-stack';
@@ -147,14 +160,14 @@
         const num = document.createElement('b');
         const label = document.createElement('span');
         label.className = 'kf-purse-label';
-        label.textContent = T('purse.label');
+        label.textContent = word('purse.label');
         chip.append(num, label);
         pill.append(chip);
       }
       chip.hidden = !n;
       if (!n) continue;
       /** @type {HTMLElement} */ (chip.firstElementChild).textContent = `+${n}`;
-      chip.setAttribute('aria-label', T('purse.aria', { n }));
+      chip.setAttribute('aria-label', word('purse.aria', { n }));
     }
   }
 
@@ -460,10 +473,10 @@
     stake.setAttribute('aria-hidden', 'true');
     const title = document.createElement('h2');
     title.id = 'kf-leave-title';
-    title.textContent = T('leave.title');
+    title.textContent = word('leave.title');
     const text = document.createElement('p');
     text.id = 'kf-leave-text';
-    text.textContent = T('leave.text');
+    text.textContent = word('leave.text');
     const actions = document.createElement('div');
     actions.className = 'ask-actions';
     const go = document.createElement('button');
@@ -475,7 +488,7 @@
     stay.type = 'button';
     stay.className = 'btn';
     stay.dataset.no = '';
-    stay.textContent = T('leave.stay');
+    stay.textContent = word('leave.stay');
     actions.append(go, stay);
     box.append(stake, title, text, actions);
     d.append(box);
@@ -502,7 +515,7 @@
       };
       const kfg = /** @type {any} */ (globalThis).KFG;
       if (typeof kfg?.confirm !== 'function') {
-        done(window.confirm(`${T('leave.title')}\n${T('leave.text')}`));
+        done(window.confirm(`${word('leave.title')}\n${word('leave.text')}`));
         return;
       }
       leaveDialog ||= buildLeaveDialog();

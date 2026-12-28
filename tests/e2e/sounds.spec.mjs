@@ -35,6 +35,7 @@ const GAMES = [
   'naturales-animales',
   'coach-simon',
   'dictado',
+  'island',
 ];
 
 // ---------- the spy ----------
@@ -997,3 +998,111 @@ for (const [end, emit] of [
     expect(await play()).toBe(true); // the hold is released
   });
 }
+
+// ---------- 8. the island (.pi/plan-island-3.md «Sound and page») ----------
+
+const ISLAND = {
+  v: 1,
+  // the family has its road and wants books; a church is wanted by nobody
+  things: { h7: 'house:0:0:0', w1: 'road:0:1:0', c: 'church', t: 'tree', l: 'library' },
+  offers: {},
+  thanked: { 'h7:road': 1 },
+  levels: {},
+  days: {},
+};
+const openIsland = async (page) => {
+  await page.addInitScript(
+    (text) => {
+      if (!sessionStorage.getItem('kf-progress-test')) sessionStorage.setItem('kf-progress-test', text);
+    },
+    JSON.stringify({ v: 1, coins: 100, gameData: { island: ISLAND } }),
+  );
+  await page.goto('/games/island/?parent&view=2d');
+  await expect(page.locator('#isl')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+  await gesture(page);
+};
+const islandTile = (page, thing) => page.locator(`#isl-shelf .isl-tile[data-thing="${thing}"]`);
+const reachVillage = (page) =>
+  page.evaluate(() => {
+    const save = KF.gameData('island');
+    const more = Object.fromEntries([1, 2, 3, 4, 5].map((n) => [`more${n}`, 'church']));
+    KF.gameData('island', { ...save, things: { ...save.things, ...more } });
+  });
+
+test('island: every action has its own sound', async ({ page, tap }) => {
+  await openIsland(page);
+  const put = page.locator('#isl-main');
+  /** Does it and gives the sounds of it. */
+  const during = async (run) => {
+    await forget(page);
+    await run();
+    return heard(page);
+  };
+  const take = (thing) => () => tap(islandTile(page, thing));
+
+  expect(await during(take('church')), 'taken').toEqual(['turn']);
+  expect(await during(() => tap(page.locator('#isl-turn'))), 'turned').toEqual(['turn']);
+  expect(await during(() => tap(put)), 'a building lands').toEqual(['build']);
+
+  expect(await during(take('road'))).toEqual(['turn']);
+  for (const count of [1, 2, 3]) {
+    expect(await during(() => tap(put)), `road ${count}`).toEqual(['road']);
+    expect((await log(page))[0].opts.count, 'a street climbs').toBe(count);
+  }
+  await tap(page.locator('#isl-drop'));
+
+  await take('tree')();
+  expect(await during(() => tap(put)), 'a decoration').toEqual(['tap']);
+
+  await take('library')();
+  await forget(page);
+  await tap(put);
+  await expect.poll(() => heard(page), 'and the family is glad').toEqual(['build', 'thanks']);
+  await expect(page.locator('button.isl-bubble')).toBeVisible(); // the hearts are over
+
+  await tap(page.locator('#isl-buy'));
+  expect(await during(() => tap(page.locator('.isl-good[data-thing=flowers]'))), 'bought').toEqual(['coin']);
+  await page.keyboard.press('Escape');
+
+  await forget(page);
+  await reachVillage(page);
+  await expect(page.locator('#isl-hooray')).toBeVisible();
+  expect(await heard(page), 'a new level').toEqual(['fireworks']);
+});
+
+test('island muted: not one of them, and everything works', async ({ page, tap }) => {
+  await startMuted(page);
+  await openIsland(page);
+  await tap(islandTile(page, 'library'));
+  await tap(page.locator('#isl-turn'));
+  await tap(page.locator('#isl-main'));
+  await expect(page.locator('#isl-hint')).toHaveText('Родина дякує!');
+  await expect(page.locator('button.isl-bubble')).toBeVisible();
+  await tap(islandTile(page, 'road'));
+  await tap(page.locator('#isl-main'));
+  await tap(page.locator('#isl-drop'));
+  await reachVillage(page);
+  await expect(page.locator('#isl-hooray')).toBeVisible();
+  const names = (await log(page)).map(({ name }) => name);
+  expect([...new Set(names)].sort(), 'they were asked for').toEqual(['build', 'fireworks', 'road', 'thanks', 'turn']);
+  expect(await heard(page)).toEqual([]);
+  expect((await audio(page)).tones).toBe(0);
+});
+
+test('island: its five sounds are heard and stay softer than «win»', async ({ page }) => {
+  await open(page, '/games/island/');
+  const peaks = await page.evaluate(async () => {
+    const peak = async (name, opts) => {
+      const data = (await KFSfx.render(name, opts, 4)).getChannelData(0);
+      return data.reduce((top, v) => Math.max(top, Math.abs(v)), 0);
+    };
+    const out = { win: await peak('win'), 'road 6': await peak('road', { count: 6 }) };
+    for (const name of ['build', 'road', 'thanks', 'fireworks', 'turn']) out[name] = await peak(name);
+    return out;
+  });
+  const { win, ...own } = peaks;
+  for (const [name, peak] of Object.entries(own)) {
+    expect(peak, name).toBeGreaterThan(0.01);
+    expect(peak, `${name}, win is ${win}`).toBeLessThan(win);
+  }
+});

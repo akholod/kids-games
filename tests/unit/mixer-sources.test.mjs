@@ -48,7 +48,7 @@ for (const [slug, [, content, art]] of Object.entries(UNITS)) {
 }
 
 const { collect, startedSubjects } = await import(pathToFileURL(path.join(DIR, 'sources.js')).href);
-const { prepare, record } = await import(pathToFileURL(path.join(DIR, 'mixer.js')).href);
+const { dueSubjects, playableSubjects, prepare, record } = await import(pathToFileURL(path.join(DIR, 'mixer.js')).href);
 
 /** A page of a child with this saved progress. log = { slug: { day: { key: { r, s, w } } } }; gameData = { slug: data }. */
 const page = ({ log = {}, gameData = {}, search = '' } = {}) => {
@@ -340,6 +340,47 @@ test('prepare: a label task without its drawn scene is replaced by another task'
   }
 });
 
+test('prepare with `first`: the round begins with that subject; one that is not started changes nothing', async () => {
+  const progress = {
+    log: { 'column-math': { [ago(2)]: { 'mul-7': { w: 1, lw: 9 } } } },
+    gameData: { religion: { topics: { [CONTENT.religion.stations[0].id]: { right: 1, total: 2 } } } },
+  };
+  const round = async (options) => {
+    page(progress);
+    return (await prepare({ rnd: seeded(5), ...options })).map((it) => ({ subject: it.subject, key: it.key }));
+  };
+  const usual = await round({});
+  for (const first of ['religion', 'math']) {
+    const items = await round({ first });
+    assert.equal(items.length, 8);
+    assert.equal(items[0].subject, first);
+  }
+  assert.deepEqual(await round({ first: 'lengua' }), usual);
+  assert.deepEqual(await round({ first: null }), usual);
+});
+
+test('dueSubjects: started subjects with an unfixed or a due mistake, from the log alone', () => {
+  const s = CONTENT.religion.stations[0];
+  const open = keyOf(s.tasks[0], s.id);
+  page();
+  assert.deepEqual(dueSubjects(), []);
+  page({
+    log: {
+      religion: { [ago(1)]: { [open]: { w: 1, lw: 100 } } }, // unfixed
+      'column-math': { [ago(4)]: { 'mul-7': { w: 2, r: 1, lw: 100, lr: 200 } } }, // fixed that day → due the next one
+      'english-animals': { [TODAY]: { 'animals/x': { w: 1, r: 1, lw: 100, lr: 200 } } }, // fixed today: due tomorrow
+      'lengua-mundo': { [ago(1)]: { 'mundo/x': { r: 3, lr: 100 } } }, // no mistake
+    },
+    gameData: { 'sociales-planeta': { topics: { [CONTENT['sociales-planeta'].stations[0].id]: { right: 1, total: 2 } } } }, // no log
+  });
+  assert.deepEqual([...dueSubjects()].sort(), ['math', 'religion']);
+  // two games of one subject: once
+  page({
+    log: { 'column-math': { [ago(1)]: { 'mul-7': { w: 1, lw: 1 } } }, 'math-exam': { [ago(1)]: { 'valor.1.v1': { w: 1, lw: 1 } } } },
+  });
+  assert.deepEqual(dueSubjects(), ['math']);
+});
+
 // ---------- record ----------
 
 const SLUG = 'mixer-host';
@@ -467,4 +508,80 @@ test('every game with a review round is in the mixer: a new school unit is not f
     page({ log: { [slug]: { [TODAY]: { 'any/task': { r: 1 } } } } });
     assert.equal(startedSubjects().length, 1, `${slug} is missing in GAMES of shared/mixer/sources.js`);
   }
+});
+
+// ---------- subjects that really have tasks (review of 28 Dec 2026, F5) ----------
+
+/** Stations without one task for a round: about a long reading, or only listening and own task types. */
+const BARREN = {
+  'english-animals': ['story', 'helpers', 'listen'],
+  'english-bedroom': ['sleep', 'alien', 'guess', 'sorry'],
+  'lengua-mundo': ['baobab', 'midas'],
+  'cultura-asturiana': ['lectura'],
+};
+const played = (slug, ...ids) => ({ [slug]: { topics: Object.fromEntries(ids.map((id) => [id, { right: 3, total: 4 }])) } });
+
+test('playableSubjects: a subject started only at a station without tasks for a round is not playable; prepare gives nothing', async () => {
+  for (const [slug, stations] of Object.entries(BARREN))
+    for (const id of stations) {
+      assert.ok(station(slug, id), `${slug}/${id}`);
+      page({ gameData: played(slug, id) });
+      assert.equal(startedSubjects().length, 1, `${slug}/${id} is started`);
+      assert.deepEqual(await playableSubjects(), [], `${slug}/${id}`);
+      assert.deepEqual(await prepare({ rnd: () => 0.5 }), [], `${slug}/${id}`);
+    }
+});
+
+test('playableSubjects: only the barren one of several is left out; a second station makes it playable', async () => {
+  page({ gameData: { ...played('lengua-mundo', 'baobab'), ...played('religion', 'noe'), ...played('cultura-asturiana', 'lectura') } });
+  assert.deepEqual(await playableSubjects(), ['religion']);
+  assert.deepEqual([...startedSubjects()].sort(), ['cultura', 'lengua', 'religion']);
+  assert.deepEqual([...new Set((await prepare({ rnd: () => 0.5 })).map((i) => i.subject))], ['religion']);
+  const other = CONTENT['lengua-mundo'].stations.find(
+    (s) => !BARREN['lengua-mundo'].includes(s.id) && s.tasks.some((t) => t.type === 'choice'),
+  );
+  page({ gameData: played('lengua-mundo', 'baobab', other.id) });
+  assert.deepEqual(await playableSubjects(), ['lengua']);
+});
+
+test('playableSubjects: nothing started → nothing, without an error', async () => {
+  page();
+  assert.deepEqual(await playableSubjects(), []);
+  assert.deepEqual(await prepare(), []);
+});
+
+test('playableSubjects and prepare reject when there is nothing because scripts did not load', async (t) => {
+  t.mock.method(console, 'warn', () => {});
+  /** In this page the content of the game is not there and its script fails. */
+  const lose = (global) => {
+    const kept = globalThis[global];
+    delete globalThis[global];
+    t.after(() => {
+      globalThis[global] = kept;
+    });
+  };
+  globalThis.document = {
+    createElement: () => ({ remove() {} }),
+    head: { append: (script) => queueMicrotask(() => script.onerror()) },
+  };
+  t.after(() => {
+    delete globalThis.document;
+  });
+  lose('RE_CONTENT');
+  page({ gameData: played('religion', 'noe') });
+  await assert.rejects(playableSubjects(), Error);
+  await assert.rejects(prepare(), Error);
+  await assert.rejects(prepare({ subject: 'religion' }), Error);
+
+  // one is lost, the other has nothing to give: that is not «go to the school first»
+  page({ gameData: { ...played('religion', 'noe'), ...played('lengua-mundo', 'baobab') } });
+  await assert.rejects(playableSubjects(), Error);
+  await assert.rejects(prepare(), Error);
+  // asked for the subject that did load and is barren: nothing, and no error
+  assert.deepEqual(await prepare({ subject: 'lengua' }), []);
+
+  // one is lost, another can be played: the round goes on with it
+  page({ gameData: { ...played('religion', 'noe'), ...played('sociales-planeta', CONTENT['sociales-planeta'].stations[0].id) } });
+  assert.deepEqual(await playableSubjects(), ['sociales']);
+  assert.ok((await prepare({ rnd: () => 0.5 })).length > 0);
 });
