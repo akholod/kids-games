@@ -590,6 +590,41 @@ export const PICTURES = {
       );
     },
   },
+  island: {
+    short: { uk: 'Відповідай і будуй місто', es: 'Responde y construye tu ciudad' },
+    middle: [24, 19],
+    draw(g, x, y) {
+      g.fade(x, y, 48, 20, 'b3', 'b4');
+      g.rect(x, y + 20, 48, 16, 'b2').dither(x, y + 28, 48, 8, 'b1', 6);
+      g.ellipse(x + 8, y + 6, 5, 2, 'w').ellipse(x + 13, y + 5, 4, 2, 'w');
+      g.ellipse(x + 41, y + 6, 4, 4, 'y2');
+      // the island from above: water, beach, grass
+      g.ellipse(x + 24, y + 26, 23, 9, 'b4')
+        .ellipse(x + 24, y + 25, 21, 8, 'n5')
+        .ellipse(x + 24, y + 24, 19, 7, 'g3');
+      g.row(x + 15, y + 17, 19, 'g4').rect(x + 7, y + 25, 34, 2, 's2');
+      for (let i = 9; i < 40; i += 6) g.row(x + i, y + 25, 3, 'w');
+      const home = (left, foot, w, h, wall, roof) => {
+        g.box(x + left, y + foot - h, w, h + 1, wall);
+        g.poly(
+          [
+            [x + left - 1, y + foot - h],
+            [x + left + (w >> 1), y + foot - h - 5],
+            [x + left + w, y + foot - h],
+          ],
+          roof,
+          'k0',
+        );
+        g.rect(x + left + (w >> 1) - 1, y + foot - h + 3, 2, 2, 'b3');
+      };
+      home(8, 23, 9, 7, 'n5', 'b2');
+      home(19, 22, 11, 9, 'y2', 'r2');
+      home(32, 23, 8, 6, 'w', 'p1');
+      // a football ground in front
+      g.box(x + 17, y + 27, 16, 5, 'g2', 'w').col(x + 25, y + 28, 3, 'w');
+      g.ellipse(x + 11, y + 28, 2, 2, 'g1').ellipse(x + 37, y + 28, 2, 2, 'g1');
+    },
+  },
   'coach-simon': {
     short: { uk: 'Запам’ятай і повтори', es: 'Recuerda y repite' },
     middle: [24, 17],

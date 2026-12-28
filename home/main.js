@@ -37,7 +37,7 @@ const gamesNow = () => {
       href,
       reviewHref: reviews ? `${href}?fallos` : null,
       due: reviews ? KFMistakes.reviewRows(KF.mistakes(game.slug), today).length : 0,
-      best: count(record?.best),
+      best: game.noRecord ? 0 : count(record?.best),
       max: game.mixedRounds ? 0 : count(record?.max),
       plays: count(record?.plays),
       playable,

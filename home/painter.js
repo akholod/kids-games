@@ -29,12 +29,12 @@ const touches = (/** @type {Box} */ a, /** @type {Box} */ b) => a.x < b.x + b.w 
 
 /**
  * @param {{
- *   plan: SchoolPlan, titleOf: (id: string) => string, winter: boolean, tree: boolean, evening: boolean,
+ *   plan: SchoolPlan, titleOf: (id: string) => string, winter: boolean, tree: boolean, evening: boolean, pierOpen: boolean,
  *   kit: KFKit, look: SchoolLook, due: Record<string, number>,
  * }} options
  */
-export const createPainter = ({ plan, titleOf, winter, tree, evening, kit, look, due }) => {
-  const scene = drawSchool(plan, { titleOf, winter, tree });
+export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, kit, look, due }) => {
+  const scene = drawSchool(plan, { titleOf, winter, tree, pierOpen });
   const bake = (/** @type {Pixels} */ pixels) => pixels.toCanvas({ evening });
 
   let base = bake(scene.pixels);

@@ -168,6 +168,7 @@ export const createRoom = (options) => {
         card,
         top,
         bottom,
+        left,
         x: compact ? left + (free + card.offsetWidth) / 2 : left + card.offsetWidth / 2,
         ground: compact ? top + picture.offsetTop + picture.offsetHeight + 2 : bottom + WALK * scale,
       };
@@ -191,6 +192,8 @@ export const createRoom = (options) => {
       stops: rows.at(-1).stops.map((stop) => stop.x),
       shelf: compact,
       left: Math.round(grid.offsetLeft / scale),
+      from: Math.round(Math.min(...boxes.map((box) => box.left)) / scale),
+      to: Math.round(Math.max(...boxes.map((box) => box.left + box.card.offsetWidth)) / scale),
       head: Math.round(grid.offsetTop / scale),
       top: Math.round(boxes[0].top / scale),
       bottom: Math.round(boxes.at(-1).bottom / scale),
@@ -204,6 +207,7 @@ export const createRoom = (options) => {
         compact,
         winter: light.winter,
         tree: light.tree,
+        evening: light.evening,
         walk,
       });
       const canvas = pixelImage(picture, scale, { evening: light.evening });

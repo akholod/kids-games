@@ -42,6 +42,20 @@ const flask = (g, x, y, c, k = 'round') => {
   else g.sprite(['KKKK', 'KWWK', 'KWWK', 'KCCK', 'KCCK', 'KCCK', '.KK.'], x, y - 7, { K: 'k0', W: 'b4', C: c });
 };
 
+/** A lamp on a post, `h` high. */
+const lantern = (g, x, y, h) => {
+  const top = y - h;
+  g.rect(x + 4, top + 10, 3, h - 10, 'k1').col(x + 5, top + 10, h - 11, 'k2');
+  g.box(x + 2, y - 3, 7, 3, 'k1');
+  g.box(x + 1, top + 2, 9, 10, 'l2', 'k0')
+    .rect(x + 4, top + 4, 3, 6, 'l3')
+    .light(x + 1, top + 2, 9, 10);
+  g.box(x, top, 11, 3, 'k1')
+    .glow(x + 5, top + 8, 24, 22)
+    .glow(x + 5, y + 2, 78, 13);
+  if (g.winter) g.row(x, top - 1, 11, 'w').row(x + 1, top, 9, 'sn');
+};
+
 /** @type {Record<string, [number, number, (g: any, x: number, y: number) => void]>} */
 export const FURNITURE = {
   flower: [
@@ -736,4 +750,76 @@ export const FURNITURE = {
         .row(x + 3, y + 13, 6, 'g4');
     },
   ],
+  // ---- the jetty of the pier ----
+  lantern: [11, 40, (g, x, y) => lantern(g, x, y, 40)],
+  /** It fits under the cards. */
+  lowLantern: [11, 31, (g, x, y) => lantern(g, x, y, 31)],
+  /** Building bricks for the town on the island. */
+  bricks: [
+    30,
+    20,
+    (g, x, y) => {
+      g.box(x + 4, y - 20, 9, 9, 'y1').row(x + 5, y - 19, 7, 'y2');
+      g.box(x + 13, y - 18, 11, 7, 'b2').row(x + 14, y - 17, 9, 'b3');
+      g.poly(
+        [
+          [x + 13, y - 18],
+          [x + 18, y - 24],
+          [x + 23, y - 18],
+        ],
+        'r2',
+        'k0',
+      );
+      g.box(x, y - 12, 30, 12, 'n4');
+      g.row(x + 1, y - 11, 28, 'n5')
+        .row(x + 1, y - 6, 28, 'n1')
+        .rect(x + 4, y - 11, 2, 10, 'n2')
+        .rect(x + 24, y - 11, 2, 10, 'n2');
+      if (g.winter) g.row(x + 1, y - 12, 28, 'w');
+    },
+  ],
+  /** A bucket and a fishing rod over the water. */
+  rod: [
+    26,
+    30,
+    (g, x, y) => {
+      g.line(x + 9, y - 1, x + 25, y - 29, 'n1', 2);
+      g.col(x + 26, y - 29, 22, 's3').rect(x + 25, y - 8, 3, 2, 'r2');
+      g.poly(
+        [
+          [x, y - 10],
+          [x + 12, y - 10],
+          [x + 10, y - 1],
+          [x + 2, y - 1],
+        ],
+        'b2',
+        'k0',
+      );
+      g.row(x + 1, y - 9, 11, 'b4').col(x + 3, y - 7, 5, 'b3');
+      g.sprite(['.OO.O', 'OKOOO', '.OO.O'], x + 4, y - 13, { O: 'o1', K: 'k0' });
+    },
+  ],
+};
+
+/**
+ * Props with equal gaps between them.
+ * @param {string[]} names @param {number} from @param {number} to @param {(draw: any, x: number, w: number) => void} put
+ */
+export const spreadProps = (names, from, to, put) => {
+  const total = names.reduce((sum, name) => sum + FURNITURE[name][0], 0);
+  const gap = (to - from - total) / Math.max(1, names.length - 1);
+  let x = from;
+  for (const name of names) {
+    const [w, , draw] = FURNITURE[name];
+    put(draw, Math.round(x), w);
+    x += w + gap;
+  }
+};
+
+/** Where a thing `w` wide may stand near `x`: beside the places where the pupil stops. */
+export const clearOf = (/** @type {number[]} */ stops, /** @type {number} */ x, /** @type {number} */ w, /** @type {number} */ width) => {
+  const stop = stops.find((at) => x < at + 13 && x + w > at - 13);
+  if (stop === undefined) return x;
+  const isLeft = x + w / 2 < stop ? stop - 13 - w > 2 : stop + 13 + w > width - 2;
+  return isLeft ? stop - 13 - w : stop + 13;
 };

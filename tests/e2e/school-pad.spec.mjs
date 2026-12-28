@@ -70,6 +70,19 @@ test.describe('touch', () => {
       await expect(page.locator('#school')).not.toContainText('Ходи стрілками');
     });
 
+  test('to the pier with the arrow and into its room with the button', async ({ page }) => {
+    await school(page, { spot: 'ark' });
+    const fingers = await fingersOf(page);
+    await fingers.down(1, arrow(page, 'right')); // the pier is the last place of the quay
+    await page.clock.runFor(3000);
+    await fingers.up(1);
+    await page.clock.runFor(200);
+    await fingers.down(2, goIn(page));
+    await fingers.up(2);
+    await page.clock.runFor(500);
+    await expect(room(page).locator('.school-game[data-slug=island]')).toBeVisible();
+  });
+
   // ---------- 2–4, 6: holding ----------
 
   for (const [name, size] of Object.entries({ phone: PHONE, tablet: TABLET }))

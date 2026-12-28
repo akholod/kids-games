@@ -120,7 +120,9 @@ export const mountSchool = (root, options = {}) => {
   // ---- Data in the shape the parts need ----
 
   const text = () => TEXT[data.lang] || TEXT.uk;
-  const titleOf = (/** @type {string} */ id) => PLACES[id].title[data.lang] || PLACES[id].title.uk;
+  /** The pier waits for its first game. */
+  const isClosed = (/** @type {string} */ id) => id === 'pier' && !data.places.pier?.length;
+  const titleOf = (/** @type {string} */ id) => (isClosed(id) ? text().soon : PLACES[id].title[data.lang] || PLACES[id].title.uk);
   const signOf = (/** @type {string} */ id) => titleOf(id).toLocaleUpperCase(data.lang);
   /** Games of a place; games of places nobody knows are in the hall, so that no game is ever lost. @returns {SchoolGame[]} */
   const gamesOf = (/** @type {string} */ id) => {
@@ -371,11 +373,11 @@ export const mountSchool = (root, options = {}) => {
     statusTimer = window.setTimeout(() => status.replaceChildren(), 2200);
   };
 
-  /** Opens a place. The hall without games leads to the awards, the pier is not ready yet. */
+  /** Opens a place. The hall without games leads to the awards, a pier without games is not ready yet. */
   const enter = (/** @type {string} */ id) => {
     doorTimer = 0;
     remember(SPOT_KEY, keepPlace(walker));
-    if (id === 'pier' && !gamesOf(id).length) say(text().soonOpen);
+    if (isClosed(id)) say(text().soonOpen);
     else if (id === 'hall' && !gamesOf(id).length) options.onAwards?.();
     else openRoom(id, 0);
     if (!room) showPrompt();
@@ -499,11 +501,10 @@ export const mountSchool = (root, options = {}) => {
       prompt.hidden = true;
       return;
     }
-    const closed = id === 'pier' && !gamesOf(id).length;
     prompt.className = 'school-prompt';
     prompt.style.maxWidth = '';
     const verb = id === 'hall' && !gamesOf(id).length ? text().look : text().enter;
-    prompt.replaceChildren(...(closed ? [text().soonOpen] : [el('kbd', '', 'Enter'), `— ${verb}`]));
+    prompt.replaceChildren(...(isClosed(id) ? [text().soonOpen] : [el('kbd', '', 'Enter'), `— ${verb}`]));
     prompt.hidden = false;
     const spot = plan.places[id];
     const [x, y] = positionOf(walker);
@@ -524,7 +525,7 @@ export const mountSchool = (root, options = {}) => {
       const empty = !gamesOf(id).length;
       const words = [titleOf(id)];
       if (id === 'hall' && empty) words[0] = `${titleOf(id)}: ${text().awards}`;
-      if (id === 'pier' && empty) words[0] = text().soonOpen;
+      if (isClosed(id)) words[0] = text().soonOpen;
       if (due[id]) words.push(text().review(due[id]));
       door.setAttribute('aria-label', words.join('. '));
       /** @type {HTMLElement} */ (door.firstElementChild).textContent = words.join('. ');
@@ -601,7 +602,7 @@ export const mountSchool = (root, options = {}) => {
     else walker = createWalker(plan, keep);
 
     const { kit, look } = player();
-    painter = createPainter({ plan, titleOf: signOf, ...light(), kit, look, due: dueByPlace() });
+    painter = createPainter({ plan, titleOf: signOf, ...light(), pierOpen: !isClosed('pier'), kit, look, due: dueByPlace() });
     element.className = `school is-${plan.shape}${plan.compact ? ' is-compact' : ''}${plan.scrolls ? ' is-scrolling' : ''}${plan.pad ? ' has-pad' : ''}${ctx ? '' : ' is-plain'}`;
     element.style.setProperty('--u', `${Math.max(2, Math.round(plan.scale))}px`);
     canvas.width = plan.width;
@@ -851,7 +852,9 @@ export const mountSchool = (root, options = {}) => {
       const differs = (/** @type {keyof SchoolData} */ key) =>
         next[key] !== undefined && JSON.stringify(before[key]) !== JSON.stringify(data[key]);
       if (!plan) return;
-      if (differs('lang') || differs('season') || differs('tree') || roomsFor(before.places).join() !== roomsFor(data.places).join()) {
+      const pierChanged = !before.places.pier?.length !== isClosed('pier');
+      const roomsChanged = roomsFor(before.places).join() !== roomsFor(data.places).join();
+      if (differs('lang') || differs('season') || differs('tree') || roomsChanged || pierChanged) {
         build();
         if (next.paused !== undefined) (data.paused ? fallAsleep : wakeUp)();
         return;

@@ -135,7 +135,7 @@ export const routeGames = async (page, { add = {}, statuses = {} }) => {
     body = body.replace(from, to);
   };
   for (const [slug, status] of Object.entries(statuses))
-    change(new RegExp(`(slug: '${slug}',(?:(?!slug:)[\\s\\S])*?status: ')ready'`), `$1${status}'`);
+    change(new RegExp(`(slug: '${slug}',(?:(?!slug:)[\\s\\S])*?status: ')\\w+'`), `$1${status}'`);
   const extra = Object.entries(add).flatMap(([place, count]) =>
     Array.from({ length: count }, (_, i) => ({
       slug: `new-${place}-${i + 1}`,

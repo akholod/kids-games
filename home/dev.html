@@ -16,7 +16,7 @@ html,body{height:100%;margin:0}body{display:flex;flex-direction:column;backgroun
   nosound      a site without shared/sfx.js
   news=N       news of the exchanger;  name=…  the player's name
   pad nopad    walking buttons, whatever the device says
-  rooms=5…8    rooms besides the hall;  games=N  games in the library (0…12);  kit=k:<pattern>:<c1>:<c2>:<mark>
+  rooms=5…8    rooms besides the hall;  games=N  games in the library (0…12);  pier=N  games at the pier (0…8, usually 1);  kit=k:<pattern>:<c1>:<c2>:<mark>
   long         long titles;  locked  a room with announced games only;  lost  a game of an unknown place
   at=<place>   where the pupil starts;  open=<place>  opens it at once
   In the console: school (the handle), log (events), setState({ … }).
@@ -29,7 +29,7 @@ import { mountSchool } from './school.js';
 
 const words = new URLSearchParams(location.hash.slice(1));
 const state = Object.fromEntries(['es', 'winter', 'evening', 'tree', 'guest', 'calm', 'nolast', 'nokit', 'long', 'locked', 'lost'].map((word) => [word, words.has(word)]));
-Object.assign(state, { rooms: Number(words.get('rooms') || 5), games: Number(words.get('games') ?? 4), kit: words.get('kit') || 'k:stripes:red:white:1', coins: Number(words.get('coins') || 248), news: Number(words.get('news') || 0), sound: !KFSfx.muted, due: true });
+Object.assign(state, { rooms: Number(words.get('rooms') || 5), games: Number(words.get('games') ?? 4), pier: Number(words.get('pier') ?? 1), kit: words.get('kit') || 'k:stripes:red:white:1', coins: Number(words.get('coins') || 248), news: Number(words.get('news') || 0), sound: !KFSfx.muted, due: true });
 
 const G = (slug, uk, es, best = 0, max = 10, due = null) => ({ slug, uk, es, best, max, due });
 const GAMES = {
@@ -41,7 +41,7 @@ const GAMES = {
   stadium: [G('goalkeeper', 'Воротар', 'Portero', 18, 20), G('penalty-multiply', 'Пенальті-множення', 'Penaltis de multiplicar', 7), G('football-quiz', 'Футбольний квіз', 'Quiz de fútbol'), G('coach-simon', 'Тренер-Саймон', 'Simón dice', 5, 12)],
   horreo: [G('cultura-asturiana', 'Cultura asturiana', 'Cultura asturiana', 8, 10, 0)],
   ark: [G('religion', 'Ноїв ковчег', 'El arca de Noé', 10, 10, 12)],
-  pier: [],
+  pier: [G('island', 'Острів знань', 'La isla del saber', 6, 0)],
 };
 const LONG = { uk: 'Дуже довга назва гри про подорож навколо світу на повітряній кулі', es: 'La vuelta al mundo en globo con los animales y las estaciones del año' };
 
@@ -65,6 +65,7 @@ const places = () => {
   const out = Object.fromEntries(Object.entries(GAMES).map(([id, games]) => [id, games.map(make)]));
   const library = out.library;
   out.library = Array.from({ length: state.games }, (_, i) => (library[i] ? library[i] : { ...make(G(`new-game-${i + 1}`, `Нова гра ${i + 1}`, `Juego nuevo ${i + 1}`, i % 3 ? 4 : 0, 10, 0)), playable: i % 5 !== 0 }));
+  out.pier = Array.from({ length: state.pier }, (_, i) => out.pier[i] || make(G(`new-pier-${i + 1}`, `Нова гра ${i + 1}`, `Juego nuevo ${i + 1}`, i % 2 ? 4 : 0, 10, i)));
   for (const id of ['art', 'music', 'computer'].slice(0, state.rooms - 5)) out[id] = [];
   if (state.locked) out.math = out.math.map((game) => ({ ...game, playable: false }));
   if (state.lost) out.kitchen = [make(G('cooking', 'Кухня', 'La cocina'))];
@@ -124,7 +125,7 @@ const drawBar = () => {
     box.onchange = () => setState({ [key]: box.checked });
     add(key, box);
   }
-  for (const [key, low, high] of [['rooms', 5, 8], ['games', 0, 12], ['coins', 0, 99999], ['news', 0, 120]]) {
+  for (const [key, low, high] of [['rooms', 5, 8], ['games', 0, 12], ['pier', 0, 8], ['coins', 0, 99999], ['news', 0, 120]]) {
     const box = Object.assign(document.createElement('input'), { type: 'number', min: low, max: high, value: state[key] });
     box.onchange = () => setState({ [key]: Number(box.value) });
     add(key, box);

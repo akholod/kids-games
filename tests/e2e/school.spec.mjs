@@ -8,6 +8,7 @@ import { routeGames } from './school-helpers.mjs';
 
 test.use({ home: 'school', timezoneId: 'Europe/Madrid' });
 
+/** The games of the kids; with ?parent also the island at the pier (beta). */
 const ROOMS = {
   stadium: ['goalkeeper', 'penalty-multiply', 'football-quiz', 'coach-simon'],
   math: ['math-exam', 'column-math'],
@@ -150,9 +151,9 @@ test('a: ?parent shows the school instead of the list, also after a reload witho
 
 test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', async ({ page }) => {
   await page.goto('/?parent&home=list');
-  await expectList(page, 19);
+  await expectList(page, 20);
   await page.goto('/');
-  await expectList(page, 19);
+  await expectList(page, 20);
   await page.goto('/?home=school');
   await ready(page);
 });
@@ -163,7 +164,7 @@ test.describe('a: something does not load', () => {
     test(`home/${file} is missing: the list appears and works`, async ({ page, tap }) => {
       await page.route(`**/home/${file}`, (route) => route.fulfill({ status: 404, body: 'not found' }));
       await page.goto('/?parent');
-      await expectList(page, 19);
+      await expectList(page, 20);
       await tap(page.locator('#tab-album'));
       await expect(page.locator('#album .tile').first()).toBeVisible();
       await tap(page.locator('#tab-games'));
@@ -177,7 +178,7 @@ test('a: an error inside the school brings the list back', async ({ page }) => {
     route.fulfill({ contentType: 'text/javascript', body: "export const createHud = () => { throw new Error('broken'); };" }),
   );
   await page.goto('/?parent');
-  await expectList(page, 19);
+  await expectList(page, 20);
 });
 
 test('a: an error inside the school after a direct link to the album: «До школи» brings the list', async ({ page, tap }) => {
@@ -187,7 +188,7 @@ test('a: an error inside the school after a direct link to the album: «До ш�
   await page.goto('/?parent#album');
   await expect(html(page)).toHaveAttribute('data-home', 'album');
   await tap(back(page));
-  await expectList(page, 19);
+  await expectList(page, 20);
   // the list goes on working like without a school
   await tap(page.locator('#tab-awards'));
   await expect(page.locator('#panel-awards')).toBeVisible();
@@ -209,11 +210,11 @@ test('a: a module that never answers: the list after some seconds, and the late 
   await page.waitForFunction(() => window.KFCatalog && document.documentElement.dataset.home === 'wait');
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)); // a busy computer needs this second to get here
   await page.clock.runFor(5000); // catalog.js gives it 6 s; the gate of index.html would show the list after 8 s
-  await expectList(page, 19);
+  await expectList(page, 20);
   release();
   await page.evaluate(() => import('/home/main.js').then(() => {})); // now it has loaded with everything it needs
   await page.waitForTimeout(500);
-  await expectList(page, 19);
+  await expectList(page, 20);
 });
 
 // ---------- b. every game is in its room ----------
@@ -269,16 +270,18 @@ test('b: a room with one game opens as a room; the game starts from its card', a
   await expect(page).toHaveURL(/\/games\/religion\/$/);
 });
 
-test('b: the pier has no room yet and the hall leads to the awards', async ({ page, tap }) => {
+test('b: the hall leads to the awards; a pier without a game has no room', async ({ page, tap }) => {
+  await routeStatuses(page, { island: null });
   await school(page);
+  await expect(door(page, 'pier')).toContainText('Скоро');
   await tap(door(page, 'pier'));
-  await expect(page.locator('#school [role="status"]')).toContainText('Скоро');
+  await expect(page.locator('#school [role="status"]')).toContainText('Скоро відкриємо!');
   await expect(room(page)).toHaveCount(0);
   await tap(door(page, 'hall'));
   await expect(html(page)).toHaveAttribute('data-home', 'awards');
 });
 
-/** shared/kf.js with other statuses of games; `released` = the school is for everyone. */
+/** shared/kf.js with other statuses of games (null = a game of no site at all); `released` = the school is for everyone. */
 const routeStatuses = async (page, statuses, { released = false } = {}) => {
   const swap = (process.env.KF_E2E_SWAP || '').split(',').find((pair) => pair.startsWith('shared/kf.js='));
   let body = fs.readFileSync(swap ? swap.split('=')[1] : fileURLToPath(new URL('../../shared/kf.js', import.meta.url)), 'utf8');
@@ -287,7 +290,8 @@ const routeStatuses = async (page, statuses, { released = false } = {}) => {
     body = body.replace(from, to);
   };
   for (const [slug, status] of Object.entries(statuses))
-    change(new RegExp(`(slug: '${slug}',(?:(?!slug:)[\\s\\S])*?status: ')ready'`), `$1${status}'`);
+    if (status) change(new RegExp(`(slug: '${slug}',(?:(?!slug:)[\\s\\S])*?status: ')\\w+'`), `$1${status}'`);
+    else change(new RegExp(`(slug: '${slug}',(?:(?!slug:)[\\s\\S])*?sites: )\\[[^\\]]*\\]`), '$1[]');
   if (released) change(/const HOME_STATUS = [^\n]*;/, "const HOME_STATUS = 'ready';");
   await page.route('**/shared/kf.js', (route) => route.fulfill({ contentType: 'text/javascript', body }));
 };
@@ -319,6 +323,54 @@ test('b: once released, the kids see no beta game and cannot start a «soon» on
   await tap(door(page, 'math'));
   await expect(room(page).locator('.school-game')).toHaveCount(1);
   await expect(card(page, 'math-exam')).toBeVisible();
+});
+
+for (const [lang, sign, title] of [
+  ['uk', 'Острів', 'Острів знань'],
+  ['es', 'La isla', 'La isla del saber'],
+])
+  test(`b: the pier with the island (${lang}): a room with one card, into the game and back, no record after a round`, async ({
+    page,
+    tap,
+  }) => {
+    await school(page, { lang });
+    await expect(door(page, 'pier')).toContainText(sign);
+    await page.evaluate(() => {
+      for (const slug of ['island', 'religion']) {
+        KF.roundStart(slug);
+        KF.finishGame(slug, { score: 6, max: 8, bonus: 0 });
+      }
+    });
+    await page.reload();
+    await ready(page);
+    await tap(door(page, 'ark'));
+    await expect(card(page, 'religion').locator('.school-record')).toContainText('6'); // another game has one
+    await page.keyboard.press('Escape');
+
+    await tap(door(page, 'pier'));
+    await expect(room(page)).toContainText(sign);
+    await expect(room(page).locator('.school-game')).toHaveCount(1);
+    await expect(card(page, 'island').locator('h3')).toContainText(title);
+    await expect(card(page, 'island').locator('.school-record')).toHaveText('');
+    if (lang === 'es') await expectNoCyrillic(page, 'at the pier');
+    await page.keyboard.press('Escape');
+    await expect(room(page)).toHaveCount(0);
+    await tap(door(page, 'pier'));
+    await tap(card(page, 'island').locator('a.school-play'));
+    await expect(page).toHaveURL(/\/games\/island\/$/);
+    await expect(page.locator('#isl')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
+    await tap(page.locator('#isl-back'));
+    await ready(page);
+  });
+
+test('b: once the school is released, the kids find «Скоро» at the pier while the island is a beta', async ({ page, tap }) => {
+  await routeStatuses(page, { island: 'beta' }, { released: true });
+  await page.goto('/');
+  await ready(page);
+  await expect(door(page, 'pier')).toContainText('Скоро');
+  await tap(door(page, 'pier'));
+  await expect(page.locator('#school [role="status"]')).toContainText('Скоро відкриємо!');
+  await expect(room(page)).toHaveCount(0);
 });
 
 // ---------- c. walking to a room ----------
@@ -405,6 +457,17 @@ test.describe('c: keyboard and mouse', () => {
     await walkTo(page, 'ArrowRight', 'stadium');
     await page.keyboard.press('Enter');
     await expect(card(page, 'goalkeeper')).toBeVisible();
+  });
+
+  test('on foot to the pier: Enter opens its room, Esc leads back to the yard', async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem('kf-home-spot', '{"place":"ark","across":0.5}'));
+    await school(page, { motion: true });
+    await walkTo(page, 'ArrowRight', 'pier');
+    await page.keyboard.press('Enter');
+    await isFocused(card(page, 'island').locator('a.school-play'));
+    await page.keyboard.press('Escape');
+    await expect(room(page)).toHaveCount(0);
+    expect(await pupilAt(page)).toBe('pier');
   });
 
   test('reduced motion: one press of an arrow = the next place', async ({ page }) => {
@@ -1183,10 +1246,12 @@ for (const [width, height] of [
   });
 
 test('l: es: the hint, the pier and the way back are Spanish', async ({ page, tap }) => {
+  await routeStatuses(page, { island: null });
   await school(page, { lang: 'es' });
   await expect(advice(page)).toHaveText('¡Toca una clase!');
+  await expect(door(page, 'pier')).toContainText('Pronto');
   await tap(door(page, 'pier'));
-  await expect(page.locator('#school [role="status"]')).toContainText(/\S/);
+  await expect(page.locator('#school [role="status"]')).toContainText('¡Pronto abrimos!');
   await expectNoCyrillic(page, 'at the pier');
   await tap(hud(page, 'awards'));
   await expect(back(page)).toHaveText(/A la escuela/);

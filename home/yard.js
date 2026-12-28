@@ -44,13 +44,13 @@ export const cloud = (g, x, y, s = 1) => {
 };
 
 /** One disc for both: in the evening its shaded part and the rays take the colour of the sky. */
-export const sunMoon = (g, x, y) => {
+export const sunMoon = (g, x, y, rays = true) => {
   g.ellipse(x, y, 9, 9, 'su');
   g.clip(x - 10, y - 10, 21, 21, () => {
     for (let j = -7; j <= 7; j++)
       for (let i = -7; i <= 9; i++) if ((i - 4) ** 2 + (j + 2) ** 2 <= 58 && i * i + j * j <= 86) g.dot(x + i, y + j, 'sx');
   });
-  for (let a = 0; a < 8; a++) {
+  for (let a = 0; rays && a < 8; a++) {
     const c = Math.cos((a * Math.PI) / 4),
       s = Math.sin((a * Math.PI) / 4);
     g.line(x + c * 12, y + s * 12, x + c * 15, y + s * 15, 'sr');
@@ -95,7 +95,8 @@ export const hills = (g, W, y0, amp, seed, c, c2, H) => {
   }
 };
 
-export const water = (g, x, y, w, h) => {
+/** `longest` = of the white lines, which get longer towards the viewer. */
+export const water = (g, x, y, w, h, longest = 99) => {
   const [a, b, c] = ['b2', 'b1', 'b3'];
   g.rect(x, y, w, h, a);
   g.dither(x, y + Math.round(h * 0.35), w, h, b, 4);
@@ -103,7 +104,7 @@ export const water = (g, x, y, w, h) => {
   for (let j = 1; j < h; j += 4)
     for (let i = 0; i < w; i += 14) {
       const k = Math.floor(noise(i + x, j + y) * 12);
-      if (noise(i, j + 7) > 0.35) g.row(x + i + k, y + j, Math.min(4 + (j >> 3), w - i - k), noise(i, j) > 0.7 ? 'w' : c);
+      if (noise(i, j + 7) > 0.35) g.row(x + i + k, y + j, Math.min(4 + (j >> 3), longest, w - i - k), noise(i, j) > 0.7 ? 'w' : c);
     }
 };
 

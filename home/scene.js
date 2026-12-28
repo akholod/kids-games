@@ -1,6 +1,7 @@
 // The picture of the school, drawn from its plan (home/places.js). It is painted once per screen size, language and season;
 // what moves by itself comes back as small patches. Room interiors use the same furniture, spread wider.
-import { FURNITURE } from './furniture.js';
+import { clearOf, FURNITURE, spreadProps } from './furniture.js';
+import { drawPier, farIsland, ISLAND } from './pier.js';
 import { noise, Pixels } from './pixel.js';
 import {
   ark,
@@ -498,16 +499,38 @@ const drawQuay = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) => {
   snowcap(g, x + 1, y, plan.width - x - 1);
 };
 
+/** @typedef {{ x: number, y: number, size: 'tiny' | 'small' }} Isle */
+
+/**
+ * Where the island of the pier's game shows on the sea: between the ark and the pier, on a standing tablet left of the ark (and right of
+ * the upper walking button); null = no room (a standing phone). Until there is a game a misty one lies behind the sign.
+ * @param {SchoolPlan} plan @param {number} signW @returns {Isle | null}
+ */
+const isleOf = ({ shape, scale, width, places, yard, pad }, signW) => {
+  const { ark: ship, pier } = places;
+  const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ y, /** @type {Isle['size']} */ size) =>
+    to - from >= ISLAND[size].half * 2 ? { x: Math.round((from + to) / 2), y, size } : null;
+  if (shape === 'tall') {
+    const from = pad?.side ? Math.ceil((pad.margin + (pad.width * 2) / 3) / scale) + 2 : 0;
+    return between(from, ship.x - 2, yard.sea + 2, 'small') ?? between(from, ship.x - 2, yard.sea - 2, 'tiny');
+  }
+  const from = ship.x + ship.w;
+  // the small one is as high as the sign, the tiny one lies lower, beside the boat
+  const sign = Math.min(width - signW - 3, pier.stand - (signW >> 1));
+  return between(from, sign - 4, yard.sea + 10, 'small') ?? between(from - 1, pier.x + 14, yard.sea + 11, 'tiny');
+};
+
 /** The yard at the side of the school: a meadow, behind it the quay and the sea. */
-const drawYardBeside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) => {
+const drawYardBeside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @type {Isle | null} */ isle) => {
   const { width } = plan;
   // the meadow goes on at the left of a school that makes room for the walking buttons
   const yard = plan.building.x > 8 ? { ...plan.yard, x: 0, w: width } : plan.yard;
   const ground = plan.lines[0].y;
   const { top, hi, mid } = groundTiles(g);
-  island(g, width - 26, yard.sea + 4, 0.8);
+  if (!isle) island(g, width - 26, yard.sea + 4, 0.8);
   water(g, yard.x, yard.sea, yard.w, yard.y - yard.sea + 12);
-  fog(g, width - 62, yard.sea - 18, 64, 22);
+  if (isle) farIsland(g, isle.x, isle.y, isle.size);
+  else fog(g, width - 62, yard.sea - 18, 64, 22);
   grass(g, yard.x, yard.y + 10, yard.w, ground - yard.y);
   g.dither(yard.x, ground - 20, yard.w, 22, mid, 4);
   for (let x = yard.x; x < width; x++) {
@@ -517,7 +540,7 @@ const drawYardBeside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan)
 };
 
 /** The yard below the school: a meadow, a beach, the sea. */
-const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) => {
+const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @type {Isle | null} */ isle) => {
   const { width, height, yard, building } = plan;
   const line = plan.lines.find(({ id }) => id === 'yard').y;
   const shore = line + 22;
@@ -528,8 +551,11 @@ const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) 
     const wave = Math.round(Math.sin(x / 9));
     g.col(x, shore - 3 + wave, 3, g.winter ? 'sn' : 'n5').dot(x, shore + wave, 'w');
   }
-  island(g, width - 24, shore + 14, 0.7);
-  fog(g, width - 66, shore + 1, 68, 20);
+  if (isle) farIsland(g, isle.x, isle.y, isle.size);
+  else {
+    island(g, width - 24, shore + 14, 0.7);
+    fog(g, width - 66, shore + 1, 68, 20);
+  }
   bush(g, 9, building.ground + 12, 12);
   if (width > 250) {
     tree(g, 14, building.ground + 50, 0.9);
@@ -538,7 +564,7 @@ const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) 
   if (g.winter) snowman(g, width > 250 ? 30 : width - 12, building.ground + (width > 250 ? 60 : 72));
 };
 
-const drawOutside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) => {
+const drawOutside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @type {Isle | null} */ isle) => {
   const { width, height, building, yard } = plan;
   const { ground, top } = building;
   const tall = plan.shape === 'tall';
@@ -547,7 +573,7 @@ const drawOutside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) =>
   if (tall) {
     cloud(g, width > 250 ? 176 : 110, 44, 0.7);
     hills(g, width, ground - 30, 4, 2, g.winter ? 'sm' : 'g2', g.winter ? 'w' : 'g3', ground + 4);
-    drawYardBelow(g, plan);
+    drawYardBelow(g, plan, isle);
   } else {
     cloud(g, width - Math.round(yard.w * 0.7), Math.min(78, Math.max(46, top + 40)), 0.7);
     peaks(
@@ -560,7 +586,7 @@ const drawOutside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) =>
       yard.sea,
     );
     hills(g, width, yard.sea - 7, 3, 2, 'g1', g.winter ? 'w' : 'g2', yard.sea + 1);
-    drawYardBeside(g, plan);
+    drawYardBeside(g, plan, isle);
   }
   drawQuay(g, plan);
   for (const link of plan.links) if (link.kind !== 'stairs') drawPath(g, plan, link);
@@ -712,14 +738,16 @@ const makeMover = (/** @type {Pixels} */ g, { x, y, w, h, count, every }, /** @t
 /**
  * Draws the school.
  * @param {SchoolPlan} plan
- * @param {{ titleOf: (id: string) => string, winter: boolean, tree: boolean }} options titleOf: capitals for the signs
+ * @param {{ titleOf: (id: string) => string, winter: boolean, tree: boolean, pierOpen: boolean }} options titleOf: capitals for the
+ *   signs; pierOpen: the pier has a game
  * @returns {{ pixels: Pixels, movers: Mover[], signs: Record<string, { x: number, y: number, w: number, h: number }> }}
  */
-export const drawSchool = (plan, { titleOf, winter, tree: festive }) => {
+export const drawSchool = (plan, { titleOf, winter, tree: festive, pierOpen }) => {
   const g = new Pixels(plan.width, plan.height, winter);
   const { building, places } = plan;
   const rooms = Object.values(places).filter(({ kind }) => kind === 'room' || kind === 'hall');
-  drawOutside(g, plan);
+  const isle = pierOpen ? isleOf(plan, g.textWidth(titleOf('pier')) + 9) : null;
+  drawOutside(g, plan, isle);
 
   drawRoof(g, plan);
   const wallH = building.ground - building.top;
@@ -740,22 +768,28 @@ export const drawSchool = (plan, { titleOf, winter, tree: festive }) => {
   // the boat lies behind its sign, so it is drawn first
   const { pier } = places;
   const pierY = plan.lines.at(-1).y;
+  const tone = pierOpen ? 'plain' : 'soon';
   const boatAt = { x: pier.x + 24, y: pierY - 3 };
   const boatMover = makeMover(g, { x: boatAt.x - 15, y: boatAt.y - 26, w: 34, h: 29, count: 2, every: 5 }, (patch, k) => {
     boat(patch, boatAt.x, boatAt.y + k);
-    drawSign(patch, plan, pier, titleOf('pier'), 'soon');
+    drawSign(patch, plan, pier, titleOf('pier'), tone);
   });
   boat(g, boatAt.x, boatAt.y);
 
   /** @type {Record<string, { x: number, y: number, w: number, h: number }>} */
   const signs = {};
   for (const spot of Object.values(places))
-    if (spot.id !== 'hall') signs[spot.id] = drawSign(g, plan, spot, titleOf(spot.id), spot.id === 'pier' ? 'soon' : 'plain');
-  return { pixels: g, movers: [boatMover, ...moversOf(g, plan, festive)], signs };
+    if (spot.id !== 'hall') signs[spot.id] = drawSign(g, plan, spot, titleOf(spot.id), spot.id === 'pier' ? tone : 'plain');
+  return { pixels: g, movers: [boatMover, ...moversOf(g, plan, festive, !!isle)], signs };
 };
 
 /** The crowd, the lizard in the lab, the sea, the lights of the tree. @returns {Mover[]} */
-const moversOf = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @type {boolean} */ festive) => {
+const moversOf = (
+  /** @type {Pixels} */ g,
+  /** @type {SchoolPlan} */ plan,
+  /** @type {boolean} */ festive,
+  /** @type {boolean} */ hasIsle,
+) => {
   const { stadium: stand, lab, ark: ship, pier } = plan.places;
   const groundOf = (/** @type {SchoolSpot} */ spot) => plan.lines.find(({ id }) => id === spot.line).y;
   const movers = [];
@@ -778,7 +812,7 @@ const moversOf = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @
     );
   }
   const seaX = plan.shape === 'tall' ? pier.x + 44 : ship.x + ship.w + 1;
-  const seaY = plan.shape === 'tall' ? groundOf(pier) - 12 : plan.yard.sea + 2;
+  const seaY = plan.shape === 'tall' ? groundOf(pier) - 12 : plan.yard.sea + (hasIsle ? 14 : 2);
   movers.push(
     makeMover(g, { x: seaX, y: seaY, w: 14, h: 9, count: 3, every: 4 }, (patch, k) => {
       patch.row(seaX + 1 + k * 2, seaY + 2, 5, 'w').row(seaX + 7 - k, seaY + 6, 4, 'b4');
@@ -805,14 +839,17 @@ const moversOf = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @
  *           upper floors
  *   stops   where he stands at the games of the lowest row: no furniture there
  *   left    where a shelf begins; top, bottom = the games; head = the end of the header; foot = height of the strip of the buttons at the bottom edge
+ *   from, to = the left and the right edge of the games
+ * @typedef {{
+ *   lines: number[], stops: number[], shelf: boolean, left: number, from: number, to: number, head: number, top: number, bottom: number,
+ *   foot: number,
+ * }} RoomGround
  * @param {string} id @param {number} width @param {number} height
- * @param {{
- *   compact: boolean, winter: boolean, tree: boolean,
- *   walk: { lines: number[], stops: number[], shelf: boolean, left: number, head: number, top: number, bottom: number, foot: number },
- * }} options
+ * @param {{ compact: boolean, winter: boolean, tree: boolean, evening: boolean, walk: RoomGround }} options
  */
-export const drawInterior = (id, width, height, { compact, winter, tree: festive, walk }) => {
+export const drawInterior = (id, width, height, { compact, winter, tree: festive, evening, walk }) => {
   const g = new Pixels(width, height, winter);
+  if (id === 'pier') return drawPier(g, { compact, festive, evening, walk });
   const style = styleOf(id);
   const { hang, stand } = style.inside;
   const { lines, stops, shelf, left, head, top, bottom, foot } = walk;
@@ -822,37 +859,20 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
   if (style.panel && f - bottom < 60) drawPanel(g, 0, f - 52, width, 50, style.panel);
   if (style.bunting) drawBunting(g, 0, 27, width);
 
-  /** Props with equal gaps between them. */
-  const spread = (/** @type {string[]} */ names, from, to, /** @type {(draw: any, x: number, w: number) => void} */ put) => {
-    const total = names.reduce((sum, name) => sum + FURNITURE[name][0], 0);
-    const gap = (to - from - total) / Math.max(1, names.length - 1);
-    let x = from;
-    for (const name of names) {
-      const [w, , draw] = FURNITURE[name];
-      put(draw, Math.round(x), w);
-      x += w + gap;
-    }
-  };
   const hangY = Math.max(compact ? 32 : 29 + (style.bunting ? 6 : 0), head + 3);
   if (top > hangY + 24) {
     const margin = width > 320 ? 14 : 8;
-    const row = (/** @type {string[]} */ names, from, y) => spread(names, from, width - from, (draw, x) => draw(g, x, y));
+    const row = (/** @type {string[]} */ names, from, y) => spreadProps(names, from, width - from, (draw, x) => draw(g, x, y));
     row(hang.slice(0, width > 320 ? 5 : 3), margin, hangY);
     // a high empty wall gets a second row
     if (top > hangY + 110) row(hang.slice(1, 3), Math.round(width * 0.24), Math.round((hangY + top) / 2));
   }
   if (festive) drawGarland(g, 0, compact ? 29 : 25, width);
 
-  /** The furniture stands along the back wall, he walks in front of it; it leaves the places where he stops. */
-  const aside = (/** @type {number} */ x, /** @type {number} */ w) => {
-    const stop = shelf ? undefined : stops.find((at) => x < at + 13 && x + w > at - 13);
-    if (stop === undefined) return x;
-    const isLeft = x + w / 2 < stop ? stop - 13 - w > 2 : stop + 13 + w > width - 2;
-    return isLeft ? stop - 13 - w : stop + 13;
-  };
+  // the furniture stands along the back wall, he walks in front of it; it leaves the places where he stops
   if (!shelf || f - bottom > 40)
-    spread(width > 250 ? stand : stand.slice(0, 3), (shelf ? left : 0) + 12, width - 12, (draw, from, w) => {
-      const x = aside(from, w);
+    spreadProps(width > 250 ? stand : stand.slice(0, 3), (shelf ? left : 0) + 12, width - 12, (draw, from, w) => {
+      const x = shelf ? from : clearOf(stops, from, w, width);
       g.shadow(Math.round(x + w / 2) + 2, f + 2, w >> 1, 2);
       draw(g, x, f + 2);
     });
