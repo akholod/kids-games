@@ -290,3 +290,17 @@ test('math-exam exam: coins per right answer into the purse at once, the 2nd mis
   expect(await openRound(page)).toMatchObject({ coins: 0, status: 'open' }); // the restart is a fresh, empty round
   expect(await coins(page)).toBe(c0);
 });
+
+test('math-exam: after a mouse click on 🇺🇦 Enter checks the typed answer, the explanation stays open', async ({ page, hasTouch }) => {
+  test.skip(hasTouch, 'a mouse and a keyboard');
+  await open(page, `/games/${SLUG}/`);
+  await page.evaluate((s) => KF.gameData(s, { v: 3, levels: { valor: 7 } }), SLUG);
+  await page.reload();
+  await page.locator('.station').first().locator('.level').nth(6).click(); // valor 7: a number typed on the keypad
+  await page.locator('#ua-btn').click();
+  await expect(page.locator('#prompt-ua')).toBeVisible();
+  await page.keyboard.type(String(await page.evaluate(() => __mathExam.session.task.answer)));
+  await page.keyboard.press('Enter');
+  await expect(page.locator('#feedback .fb-box.ok')).toBeVisible();
+  await expect(page.locator('#prompt-ua')).toBeVisible();
+});

@@ -1531,9 +1531,9 @@
       return true;
     },
   });
-  // Mouse clicks on keypad keys must not steal focus, so a following Enter submits instead of re-pressing the key.
+  // Mouse clicks on keypad keys and on the explanation must not steal focus, so a following Enter submits instead of pressing them again.
   document.addEventListener('mousedown', (e) => {
-    if (e.target instanceof Element && e.target.closest('.key')) e.preventDefault();
+    if (e.target instanceof Element && e.target.closest('.key,.ua-btn')) e.preventDefault();
   });
 
   if (!M) {
