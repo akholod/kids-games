@@ -1,13 +1,13 @@
 ---
 id: KG-7
 title: Миксер заданий из всех предметов
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-24T15:12:41Z'
-updated_date: '2026-12-28T10:42:13Z'
+updated_date: '2026-12-28T20:06:50Z'
 field_updated_at:
-  status: '2026-12-28T10:42:13.404Z'
-  content: '2026-12-28T10:29:58.682Z'
+  status: '2026-12-28T20:06:50.662Z'
+  content: '2026-12-28T20:06:50.662Z'
 labels:
   - review
   - engine
@@ -26,6 +26,9 @@ workflow_history:
   - at: '2026-12-28T10:42:13Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-28T20:06:50Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
@@ -56,4 +59,6 @@ workflow_history:
 
 <!-- SECTION:NOTES:BEGIN -->
 2026-12-28: готово. shared/mixer/ (plan, math, sources, mixer, round, math-view), проверочная страница games/mixer/?parent. Вопросы к семи длинным текстам отмечены aboutText. В раунд входят обе математики; не входят набор числа пачками, разложение, поиск ошибки и текстовые задачи из «Стовпчиком!»: их ошибки остаются в своих играх. 1 монета за первый правильный ответ на задание за день, без бонуса. Для острова: диалог выхода говорит про матч, нужен нейтральный текст.
+
+Выпущено 2026-12-28 на оба сайта.
 <!-- SECTION:NOTES:END -->

@@ -1,13 +1,13 @@
 ---
 id: KG-9
 title: Игра «Острів знань» / «La isla del saber»
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-24T15:12:42Z'
-updated_date: '2026-12-28T19:34:08Z'
+updated_date: '2026-12-28T20:06:50Z'
 field_updated_at:
-  status: '2026-12-28T19:34:08.611Z'
-  content: '2026-12-28T19:34:08.612Z'
+  status: '2026-12-28T20:06:50.944Z'
+  content: '2026-12-28T20:06:50.944Z'
 labels:
   - island
   - 3d
@@ -28,6 +28,9 @@ workflow_history:
   - at: '2026-12-28T19:34:08Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-28T20:06:50Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
@@ -69,4 +72,6 @@ workflow_history:
 2026-12-28: замечания ревью (.reviews/review-uncommitted-2026-12-28.md) разобраны с владельцем и исправлены: F1, F3–F7, F16; тесты F2, F10, F11, F13, F14. Остальное отброшено. Пределы: дороги при < 12 в сумке, 80 украшений, 300 построек. Полный прогон без ошибок.
 
 2026-12-28: замеры вечером в снегу, полный город: Android-планшет 58.2 к/с (качество 3), ноутбук 37.5 (половина 75 Гц), iPad не измерен. Закоммичено и отправлено.
+
+Выпущено 2026-12-28 на оба сайта.
 <!-- SECTION:NOTES:END -->

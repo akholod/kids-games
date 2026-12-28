@@ -1,14 +1,14 @@
 ---
 id: KG-4
 title: Новый главный экран «Моя школа»
-status: Ready
+status: Done
 assignee:
   - '@agent'
 created_date: '2026-12-24T15:12:41Z'
-updated_date: '2026-12-27T16:15:43Z'
+updated_date: '2026-12-28T20:06:50Z'
 field_updated_at:
-  content: '2026-12-27T15:25:57.938Z'
-  status: '2026-12-27T16:15:43.283Z'
+  status: '2026-12-28T20:06:50.508Z'
+  content: '2026-12-28T20:06:50.508Z'
 labels:
   - home
   - ux
@@ -25,6 +25,9 @@ workflow_history:
   - at: '2026-12-27T16:15:43Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-28T20:06:50Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
@@ -87,4 +90,6 @@ workflow_history:
 2026-12-27: критерий 4 подтверждён тестом «ten more games» в school.spec.mjs (1280x650, 1180x820, 820x1180). После коммита перевести в Ready.
 
 2026-12-27, iPad, владелец: после обновления Chrome школа не обрезана.
+
+Выпущено 2026-12-28 на оба сайта.
 <!-- SECTION:NOTES:END -->

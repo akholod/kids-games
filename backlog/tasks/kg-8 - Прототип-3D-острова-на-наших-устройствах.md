@@ -1,13 +1,13 @@
 ---
 id: KG-8
 title: Прототип 3D-острова на наших устройствах
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-24T15:12:41Z'
-updated_date: '2026-12-28T19:34:08Z'
+updated_date: '2026-12-28T20:06:50Z'
 field_updated_at:
-  status: '2026-12-28T19:34:08.471Z'
-  content: '2026-12-28T12:03:23.827Z'
+  status: '2026-12-28T20:06:50.796Z'
+  content: '2026-12-28T20:06:50.796Z'
 labels:
   - island
   - 3d
@@ -25,6 +25,9 @@ workflow_history:
   - at: '2026-12-28T19:34:08Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-28T20:06:50Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
@@ -59,4 +62,6 @@ workflow_history:
 iPad (iPadOS 27.2, 820x1042 dpr 2): 60 и 59.9 к/с, большой остров на качестве 3, первая картинка 2 с. Решение: decision-3, остров в 3D.
 
 Полный прогон 2026-12-28 без ошибок (1221 / 1635 / 33). Не закоммичено по просьбе владельца; копия состояния KG-8: ~/.cache/kf-kg8-snapshot (tracked.patch + untracked.tgz).
+
+Выпущено 2026-12-28 на оба сайта.
 <!-- SECTION:NOTES:END -->

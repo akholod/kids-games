@@ -1,14 +1,14 @@
 ---
 id: KG-2
 title: Открытие пакунка как событие
-status: Ready
+status: Done
 assignee:
   - '@agent'
 created_date: '2026-12-24T15:12:40Z'
-updated_date: '2026-12-27T12:55:03Z'
+updated_date: '2026-12-28T20:06:50Z'
 field_updated_at:
-  content: '2026-12-27T11:38:39.281Z'
-  status: '2026-12-27T12:55:03.475Z'
+  status: '2026-12-28T20:06:50.218Z'
+  content: '2026-12-28T20:06:50.219Z'
 labels:
   - cards
   - wow
@@ -23,6 +23,9 @@ workflow_history:
   - at: '2026-12-27T12:55:03Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-28T20:06:50Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
@@ -60,4 +63,6 @@ workflow_history:
 В git с 2026-12-25, в прод не выложено: ждёт общего релиза.
 
 2026-12-27: критерии подтверждены tests/e2e/card-fx.spec.mjs. До Done: общий релиз.
+
+Выпущено 2026-12-28 на оба сайта.
 <!-- SECTION:NOTES:END -->
