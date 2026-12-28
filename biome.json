@@ -12,6 +12,7 @@
       "**/*.cjs",
       "!shared/cards.js",
       "!shared/audio.js",
+      "!shared/vendor",
       "!games/sociales-planeta/maps.js",
       "!games/chytanka/map.js",
       "!games/football-quiz/questions.js"

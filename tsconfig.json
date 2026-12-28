@@ -24,6 +24,7 @@
   ],
   "exclude": [
     "shared/cards.js",
+    "shared/vendor",
     "games/sociales-planeta/maps.js",
     "games/football-quiz/questions.js",
     "worker",
