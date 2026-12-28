@@ -127,6 +127,8 @@ interface ExamStation {
    *  this station (rounds and the exam). «🔊 Escuchar» reads the paragraphs one by one with KFG.say(p, contentLang) when a clip or voice exists
    *  (include shared/audio.js before kf-game.js). In the unit's contentLang (no Cyrillic). */
   text?: ExamText;
+  /** The questions make no sense without the reading: the mixer (shared/mixer) skips them. The exam engine ignores it. */
+  aboutText?: boolean;
   tasks: ExamTask[];
 }
 

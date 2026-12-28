@@ -875,6 +875,7 @@
       // ---------------------------------------------------------------- 6. Lost in the forest (story)
       {
         id: 'story',
+        aboutText: true,
         title: 'Lost in the forest',
         icon: '🌲',
         intro: 'La historia de Carlos y Lucia en el bosque. Léela (o escúchala) y contesta las preguntas.',
@@ -1048,6 +1049,7 @@
       // ---------------------------------------------------------------- 7. Animals that help us
       {
         id: 'helpers',
+        aboutText: true,
         title: 'Animals that help us',
         icon: '🐬',
         intro:

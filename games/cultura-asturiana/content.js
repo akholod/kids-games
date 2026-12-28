@@ -70,6 +70,7 @@ window.CA_CONTENT = /** @type {ExamUnit} */ (
       // ---------------- p. 4–6: La vaqueira y la princesa ----------------
       {
         id: 'lectura',
+        aboutText: true,
         title: 'La vaqueira y la princesa',
         icon: '📖',
         intro: 'Etelvina, la vaqueira, y Cristina, la princesa, se cansan de su vida y se marchan.',

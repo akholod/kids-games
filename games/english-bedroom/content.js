@@ -1106,6 +1106,7 @@
       // ---------------------------------------------------------------- 5. Where we sleep
       {
         id: 'sleep',
+        aboutText: true,
         title: 'Where we sleep',
         icon: '🌙',
         intro:
@@ -1326,6 +1327,7 @@
       // ---------------------------------------------------------------- 6. An alien in my bedroom
       {
         id: 'alien',
+        aboutText: true,
         title: 'An alien in my bedroom',
         icon: '👽',
         intro:

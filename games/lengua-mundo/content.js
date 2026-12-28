@@ -48,6 +48,7 @@ window.LE_CONTENT = /** @type {ExamUnit} */ (
     const stations = [
       {
         id: 'baobab',
+        aboutText: true,
         title: 'La leyenda del baobab',
         icon: '🌳',
         intro: 'Lee la leyenda y responde. Una leyenda es un relato tradicional que mezcla la vida real con hechos imaginarios.',
@@ -329,6 +330,7 @@ window.LE_CONTENT = /** @type {ExamUnit} */ (
       },
       {
         id: 'midas',
+        aboutText: true,
         title: 'El rey Midas',
         icon: '👑',
         intro: 'Una leyenda nueva con las mismas preguntas: así practicas para el examen. Lee con calma y responde.',
