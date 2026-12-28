@@ -8,7 +8,7 @@ import { routeGames } from './school-helpers.mjs';
 
 test.use({ home: 'school', timezoneId: 'Europe/Madrid' });
 
-/** The games of the kids; with ?parent also the island at the pier (beta). */
+/** The games in the rooms. */
 const ROOMS = {
   stadium: ['goalkeeper', 'penalty-multiply', 'football-quiz', 'coach-simon'],
   math: ['math-exam', 'column-math'],
@@ -126,11 +126,20 @@ const expectList = async (page, count) => {
   await expect(page.locator('#school, .home-back')).toHaveCount(0);
 };
 
-test('a: the kids (no ?parent) get the list, nothing of the school and no request to home/', async ({ page, tap }) => {
+test('a: the kids (no ?parent) get the school at once; the first paint already waits for it', async ({ page }) => {
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(html(page)).toHaveAttribute('data-home', /wait|school/);
+  await ready(page);
+  expect(await page.evaluate(() => [KF.TEST_MODE, KF.HOME_ON])).toEqual([false, true]);
+  await expect(page.locator('.home-test')).toHaveCount(0);
+  await expect(page.locator('.hero, .site-header, #games-list').filter({ visible: true })).toHaveCount(0);
+});
+
+test('a: ?home=list, the way back: the list, nothing of the school and no request to home/', async ({ page, tap }) => {
   const urls = homeRequests(page);
-  await page.goto('/');
+  await page.goto('/?home=list');
   await page.waitForLoadState('networkidle');
-  await expectList(page, 19);
+  await expectList(page, 20);
   expect(urls).toEqual([]);
   await expect(page.locator('link[href^="home/"]')).toHaveCount(0);
   expect(await page.evaluate(() => [KF.HOME_ON, typeof KFCatalog])).toEqual([false, 'undefined']);
@@ -138,7 +147,7 @@ test('a: the kids (no ?parent) get the list, nothing of the school and no reques
   await expect(page.locator('#album .tile').first()).toBeVisible();
 });
 
-test('a: ?parent shows the school instead of the list, also after a reload without the word; ?parent=off brings the list back', async ({
+test('a: ?parent shows the school in the sandbox, also after a reload without the word; ?parent=off = the school of the kids', async ({
   page,
 }) => {
   await school(page);
@@ -146,7 +155,8 @@ test('a: ?parent shows the school instead of the list, also after a reload witho
   await page.goto('/');
   await ready(page);
   await page.goto('/?parent=off');
-  await expectList(page, 19);
+  await ready(page);
+  expect(await page.evaluate(() => KF.TEST_MODE)).toBe(false);
 });
 
 test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', async ({ page }) => {

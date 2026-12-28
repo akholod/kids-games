@@ -26,7 +26,7 @@ const keepList = () => {
 export const test = base.extend({
   seed: [20260101, { option: true }],
 
-  // Test mode (?parent) opens the school «Моя школа» (KF.HOME_ON), but the kids still see the list of games: every spec gets the list
+  // The first view is the school «Моя школа» (KF.HOME_ON); the specs of the catalog need the old list of games: every spec gets it
   // through the page's own switch (`?home=list` keeps the same key). `test.use({ home: 'school' })` leaves the page alone (school.spec).
   home: ['list', { option: true }],
 

@@ -7,6 +7,63 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'school',
+    date: '2026-12-28',
+    sites: ['uk', 'es'],
+    icon: '🏫',
+    uk: {
+      title: 'Моя школа! 🏫',
+      text: 'Тепер ігри живуть у справжній школі! Ходи по класах, зазирни на стадіон і в ковчег. А надворі — сніг і ялинка!',
+    },
+    es: {
+      title: '¡Mi cole! 🏫',
+      text: '¡Ahora los juegos viven en un cole de verdad! Pasea por las clases, visita el estadio y el arca. ¡Y fuera hay nieve y un árbol de Navidad!',
+    },
+  },
+  {
+    id: 'island',
+    date: '2026-12-28',
+    sites: ['uk', 'es'],
+    icon: '🏝️',
+    game: 'island',
+    uk: {
+      title: 'Острів знань! 🏝️',
+      text: 'Побудуй своє місто! Відповідай на питання й отримуй будинки, магазини і навіть стадіон. Жителі вже чекають на тебе!',
+    },
+    es: {
+      title: '¡La isla del saber! 🏝️',
+      text: '¡Construye tu propia ciudad! Responde preguntas y gana casas, tiendas y hasta un estadio. ¡Los vecinos ya te esperan!',
+    },
+  },
+  {
+    id: 'club-shirts',
+    date: '2026-12-28',
+    sites: ['uk', 'es'],
+    icon: '👕',
+    uk: {
+      title: 'Футболки клубів! 👕',
+      text: 'Одягни футболку улюбленого клубу: перша — безкоштовно! А ще обери собі зачіску й колір волосся.',
+    },
+    es: {
+      title: '¡Camisetas de clubes! 👕',
+      text: 'Ponte la camiseta de tu club favorito: ¡la primera es gratis! Y elige tu peinado y tu color de pelo.',
+    },
+  },
+  {
+    id: 'magic-cards',
+    date: '2026-12-28',
+    sites: ['uk', 'es'],
+    icon: '✨',
+    uk: {
+      title: 'Чарівні картки ✨',
+      text: 'Нахиляй картку — легендарні сяють веселкою! Пакунок можна розірвати пальцем. А ще в іграх з’явилися звуки: вимкнути їх можна кнопкою 🔊.',
+    },
+    es: {
+      title: 'Cartas mágicas ✨',
+      text: 'Inclina la carta: ¡las legendarias brillan como un arcoíris! Rasga el sobre con el dedo. Y ahora los juegos tienen sonido: puedes quitarlo con el botón 🔊.',
+    },
+  },
+  {
     id: 'starwars',
     date: '2026-12-24',
     sites: ['uk', 'es'],

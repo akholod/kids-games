@@ -37,14 +37,17 @@
 
   const TEST_MODE = detectTestMode();
 
-  // Test mode only: ?home=list keeps the old list of games in this tab instead of the school (?home=school drops it).
-  // For the tests of the list, which the kids still see while HOME_STATUS is 'beta'.
+  // ?home=list keeps the old list of games in this tab instead of the school (?home=school drops it).
+  // The gate in index.html must come to the same answer: it loads the styles of the school.
   const HOME_LIST = (() => {
-    if (!TEST_MODE) return false;
     const param = new URLSearchParams(location.search).get('home');
-    if (param === 'list') sessionStorage.setItem('kf-home-list', '1');
-    else if (param !== null) sessionStorage.removeItem('kf-home-list');
-    return sessionStorage.getItem('kf-home-list') === '1';
+    try {
+      if (param === 'list') sessionStorage.setItem('kf-home-list', '1');
+      else if (param !== null) sessionStorage.removeItem('kf-home-list');
+      return sessionStorage.getItem('kf-home-list') === '1';
+    } catch {
+      return param === 'list'; // storage disabled
+    }
   })();
 
   // Site language: 'uk' (main site) or 'es' (Spanish site), from shared/site.js.
@@ -510,7 +513,7 @@
       category: 'fun',
       place: 'pier',
       desc: 'Відповідай на питання і будуй своє місто: дім, школу, парк і навіть стадіон!',
-      status: 'beta',
+      status: 'ready',
       sites: ['uk', 'es'],
       es: { title: 'La isla del saber', desc: 'Responde preguntas y construye tu ciudad: casas, un cole, un parque ¡y hasta un estadio!' },
     },
@@ -552,7 +555,7 @@
   const NEWS_ON = NEWS_STATUS === 'ready' || TEST_MODE;
   // Home screen «Моя школа» (home/): 'beta' = only in test mode, the kids keep the list; 'ready' = for everyone.
   // The gate in the head of index.html hides the list before this file runs: change it together with this flag.
-  const HOME_STATUS = /** @type {'beta' | 'ready'} */ ('beta');
+  const HOME_STATUS = /** @type {'beta' | 'ready'} */ ('ready');
   const HOME_ON = (HOME_STATUS === 'ready' || TEST_MODE) && !HOME_LIST;
   const NEWS_DAYS = 21;
   const NEWS_MAX = 4;

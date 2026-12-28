@@ -209,7 +209,7 @@ test('while it is a beta, without ?parent: to the catalog, nothing is written', 
   });
   await page.goto('/games/island/').catch(() => {}); // the page leaves while it loads
   await page.waitForURL((url) => url.pathname === '/');
-  await expect(page.locator('.game-card, [data-slug]').first()).toBeVisible();
+  await expect(page.locator('.game-card, .school-door').filter({ visible: true }).first()).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('kf-progress-v1'))).toBe(before);
 });
 
