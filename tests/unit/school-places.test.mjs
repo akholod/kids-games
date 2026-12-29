@@ -1,5 +1,6 @@
 // The plan of the home screen «Моя школа» (home/places.js): season and evening, layout() for real screens, which rooms are built.
-// Expected values: .pi/plan-school.md («Rules», owner's decision of 2026-12-24) and backlog tasks KG-4 / KG-13, not the code.
+// Expected values: .pi/plan-school.md («Rules», owner's decision of 2026-12-24), .pi/plan-big-map.md (KG-18: the yard is wider than the
+// screen) and backlog tasks KG-4 / KG-13, not the code. The camera that moves over it: school-camera.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -104,7 +105,6 @@ const ALL_ROOMS = [...BASE, ...EXTRA];
 const OUTSIDE = ['stadium', 'horreo', 'ark', 'pier'];
 const MIN_TAP = 48;
 
-const isStandingPhone = ({ width, height }) => height > width && width < 560;
 const cases = SCREENS.flatMap(([width, height]) =>
   RATIOS.flatMap((dpr) =>
     COUNTS.map((count) => {
@@ -160,21 +160,129 @@ test('layout: a scene pixel is a whole number of device pixels', () => {
   }
 });
 
-test('layout: the scene fills the width of the screen and is not wider', () => {
-  for (const { plan, width, name } of cases) {
-    const extra = plan.width * plan.scale - width;
-    assert.ok(extra > -1e-6 && extra < plan.scale, `${name}: ${extra} CSS px`); // the last scene pixel may be cut
+test('layout: the view is the screen, the world is wider than it', () => {
+  for (const { plan, width, height, name } of cases) {
+    const aside = plan.view.w * plan.scale - width;
+    const down = plan.view.h * plan.scale - height;
+    assert.ok(aside > -1e-6 && aside < plan.scale, `${name}: ${aside} CSS px wider`); // the last scene pixel may be cut
+    assert.ok(down > -1e-6 && down < plan.scale, `${name}: ${down} CSS px higher`);
+    assert.ok(plan.width > plan.view.w, `${name}: the world is ${plan.width}, the view ${plan.view.w}`);
   }
 });
 
-test('layout: only a standing phone may be higher than the screen, and then the plan says so', () => {
-  for (const { plan, height, name, ...screen } of cases) {
-    const extra = plan.height * plan.scale - height;
-    assert.ok(extra > -1e-6, `${name}: ${extra} CSS px`);
-    const higher = extra >= plan.scale; // the last scene pixel may be cut
-    if (!isStandingPhone({ ...screen, height })) assert.equal(higher, false, `${name}: ${extra} CSS px too high`);
+test('layout: with the first rooms only a phone is higher than the screen, with more rooms every shape may be; the plan says so', () => {
+  const higherShapes = new Set();
+  for (const { plan, count, name, ...screen } of cases) {
+    assert.ok(plan.height >= plan.view.h, name);
+    const higher = plan.height > plan.view.h;
     assert.equal(plan.scrolls, higher, `${name}: scrolls`);
+    if (count === 5 && Math.min(screen.width, screen.height) >= 560)
+      assert.equal(higher, false, `${name}: ${plan.height} of ${plan.view.h}`);
+    if (higher) higherShapes.add(plan.shape);
   }
+  assert.deepEqual([...higherShapes].sort(), ['mid', 'tall', 'wide']);
+});
+
+test('layout: the size of a pixel depends on the screen only, not on the number of rooms', () => {
+  for (const { plan, width, height, dpr, name } of cases) assert.equal(plan.scale, layout({ width, height, dpr }).scale, name);
+});
+
+// ---- 3. The wide yard (.pi/plan-big-map.md, 2) ----
+
+const YARD_W = 480;
+const lineOf = (plan, spot) => plan.lines.find(({ id }) => id === spot.line);
+const pathsOf = (plan) => plan.links.filter(({ kind }) => kind === 'path').sort((a, b) => a.points[0][0] - b.points[0][0]);
+const everyPlan = [
+  ...cases,
+  ...cases.map(({ width, height, dpr, rooms, name }) => ({ name: `${name}, pad`, plan: layout({ width, height, dpr, rooms, pad: true }) })),
+];
+
+test('yard: 480 scene px on every screen; the whole building is in the first view', () => {
+  for (const { plan, name } of everyPlan) {
+    const { building, view, shape, width } = plan;
+    // beside the school, or under it and right of the walking buttons
+    const from = shape === 'tall' ? plan.margin.left : building.x + building.width + 2;
+    assert.equal(width - from, YARD_W, name);
+    assert.ok(building.x >= 0 && building.x + building.width <= view.w, `${name}: ${building.x} + ${building.width} of ${view.w}`);
+  }
+});
+
+test('a standing school starts at most 14 px from the left, also in a wide window: its door is near the path in the yard', () => {
+  const windows = [
+    [960, 950],
+    [1000, 900],
+    [900, 900],
+    [1280, 1300],
+  ].map(([width, height]) => ({ name: `${width}x${height}`, plan: layout({ width, height }) }));
+  for (const { plan, name } of [...everyPlan, ...windows]) {
+    if (plan.shape !== 'tall') continue;
+    const { x, width } = plan.building;
+    assert.ok(x <= 14, `${name}: ${x}`);
+    if (x < 14) assert.ok(Math.abs(plan.view.w - width - 2 * x) <= 1, `${name}: in the middle, ${x} + ${width} of ${plan.view.w}`);
+  }
+  for (const { plan, name } of windows) assert.equal(plan.shape, 'tall', name);
+});
+
+test('yard: stadium, path, two meadows, hórreo, path; on the quay the ark, and the pier at the far end', () => {
+  for (const { plan, name } of everyPlan) {
+    const { stadium, horreo, ark, pier } = plan.places;
+    const [first, back, ...rest] = pathsOf(plan);
+    assert.ok(back && !rest.length, `${name}: two paths`);
+    const x = ({ points }) => points[0][0];
+    const [near, far] = plan.meadows;
+    assert.equal(plan.meadows.length, 2, name);
+    const order = [stadium.x + stadium.w, x(first), near.x0, near.x1, far.x0, far.x1, horreo.x, horreo.x + horreo.w, x(back)];
+    assert.deepEqual(
+      order,
+      [...order].sort((a, b) => a - b),
+      name,
+    );
+    // lying: right of the first path; standing: under the stadium
+    if (plan.shape === 'tall')
+      assert.ok(ark.x < stadium.x + stadium.w && stadium.x < ark.x + ark.w && ark.stand < x(first), `${name}: ark`);
+    else assert.ok(ark.x > x(first), `${name}: ark at ${ark.x}, the path at ${x(first)}`);
+    for (const spot of spots(plan)) if (spot !== pier) assert.ok(spot.stand < pier.stand, `${name}: ${spot.id} is farther than the pier`);
+    assert.ok(plan.width - (pier.x + pier.w) <= 20, `${name}: the pier at the end`);
+  }
+});
+
+test('yard: both paths lead from the ground to the quay', () => {
+  for (const { plan, name } of everyPlan)
+    for (const { a, b, points } of pathsOf(plan)) {
+      assert.deepEqual([a, b], [plan.places.stadium.line, plan.places.pier.line], name);
+      const ends = [points[0], points.at(-1)];
+      [a, b].forEach((id, i) => {
+        const line = plan.lines.find((other) => other.id === id);
+        assert.equal(ends[i][1], line.y, `${name}: ${id}`);
+        assert.ok(ends[i][0] >= line.x0 && ends[i][0] <= line.x1, `${name}: ${id}`);
+      });
+    }
+});
+
+test('yard: the meadows lie on the ground of the yard, free of places and paths', () => {
+  for (const { plan, name } of everyPlan)
+    for (const { x0, x1, y } of plan.meadows) {
+      assert.ok(x1 - x0 >= 60, `${name}: ${x1 - x0} px`);
+      assert.equal(y, lineOf(plan, plan.places.stadium).y, name);
+      for (const { id, x, w, kind } of spots(plan))
+        if (kind === 'yard') assert.ok(x + w <= x0 || x >= x1, `${name}: ${id} on the meadow ${x0}–${x1}`);
+      for (const { points } of pathsOf(plan)) assert.ok(points[0][0] <= x0 || points[0][0] >= x1, `${name}: a path on the meadow`);
+    }
+});
+
+test('a lying phone always has three rooms on a floor', () => {
+  for (const [width, height] of [
+    [844, 390],
+    [740, 360],
+  ])
+    for (const dpr of RATIOS)
+      for (const count of COUNTS)
+        for (const pad of [false, true])
+          assert.equal(
+            layout({ width, height, dpr, pad, rooms: ALL_ROOMS.slice(0, count) }).columns,
+            3,
+            `${width}x${height} @${dpr}, ${count}, ${pad}`,
+          );
 });
 
 // ---- 6. New rooms ----

@@ -92,6 +92,27 @@ export const school = async (
   await page.clock.runFor(1000);
 };
 
+/** Another size of the screen; ends when the school has been built for it. The map is wider than the screen: its size is that of the plan. */
+export const turnTo = async (page, width, height) => {
+  await page.setViewportSize({ width, height });
+  await expect(async () => {
+    await page.clock.runFor(100); // the school waits a moment after a new size
+    const [is, wanted] = await page.evaluate(async () => {
+      const { layout, roomsFor } = await import('/home/places.js');
+      const root = document.getElementById('school');
+      const pad = !!document.querySelector('#school .kf-pad');
+      const plan = layout({ width: root.clientWidth, height: root.clientHeight, dpr: devicePixelRatio, rooms: roomsFor({}), pad });
+      const canvas = document.querySelector('.school-scene > canvas');
+      return [
+        [canvas.width, canvas.height, innerWidth, innerHeight],
+        [plan.width, plan.height, root.clientWidth, root.clientHeight],
+      ];
+    });
+    expect(is).toEqual(wanted);
+    expect(is.slice(2)).toEqual([width, height]);
+  }).toPass({ timeout: 5000 });
+};
+
 /** Real fingers: every one has an id; the browser gets the list of those that change. */
 export const fingersOf = async (page) => {
   const cdp = await page.context().newCDPSession(page);

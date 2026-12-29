@@ -1,6 +1,6 @@
 /* The home page around the school. html[data-home] = the view: school, album, awards (set by home/main.js). Loaded only with the school. */
-html[data-home='school'] { overflow: hidden; background: #1b1830; }
-html[data-home='school'] body { height: 100dvh; overflow: hidden; }
+html[data-home='school'] { overflow: hidden; overscroll-behavior: none; background: #1b1830; }
+html[data-home='school'] body { height: 100dvh; overflow: hidden; overscroll-behavior: none; }
 #school { position: fixed; inset: env(safe-area-inset-top, 0) env(safe-area-inset-right, 0) env(safe-area-inset-bottom, 0) env(safe-area-inset-left, 0); }
 html[data-home]:not([data-home='school']) #school { display: none; }
 

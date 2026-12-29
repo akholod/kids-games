@@ -375,7 +375,7 @@ html[data-home=wait]{overflow:hidden;background:#6cc8ee}html:is([data-home=wait]
     setTimeout(() => page.dataset.home === 'wait' && delete page.dataset.home, 8000);
     const link = (rel, file) => document.head.append(Object.assign(document.createElement('link'), { rel, href: `home/${file}` }));
     for (const file of ['school.css', 'home.css']) link('stylesheet', file);
-    for (const name of 'main school painter scene yard furniture pictures pier pixel pupil places walk hud room room-walk residents residents-art talk ui text'.split(' ')) link('modulepreload', `${name}.js`);
+    for (const name of 'main school camera pointers map painter scene yard landscape playground furniture pictures pier pixel pupil places walk hud room room-walk residents residents-art talk ui text'.split(' ')) link('modulepreload', `${name}.js`);
     link('modulepreload', '../shared/pad.js');
   }
   document.currentScript.remove(); // the page without the school stays exactly as it was

@@ -18,7 +18,7 @@ export const ISLAND = {
 };
 
 /** A small house without an outline (it is far away); (x, y) = the left end of its foot. */
-const house = (/** @type {Pixels} */ g, x, y, w, h, roof, wall = 'n5') => {
+export const house = (/** @type {Pixels} */ g, x, y, w, h, roof, wall = 'n5') => {
   const top = y - h;
   const rise = Math.ceil(w / 2) + 1;
   g.rect(x, top, w, h, wall).darken(x + w - 1, top, 1, h);
@@ -38,7 +38,7 @@ const house = (/** @type {Pixels} */ g, x, y, w, h, roof, wall = 'n5') => {
   g.glow(x + (w >> 1), middle, w - 1, 4);
 };
 
-const roundTree = (/** @type {Pixels} */ g, x, y, r) => {
+export const roundTree = (/** @type {Pixels} */ g, x, y, r) => {
   g.rect(x, y - 2, 1, 2, 'n1');
   g.ellipse(x, y - 2 - r, r, r, 'g1');
   g.ellipse(x - (r > 2 ? 1 : 0), y - 3 - r, r - 1, r - 1, g.winter ? 'w' : 'g2');

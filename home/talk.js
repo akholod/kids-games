@@ -119,6 +119,8 @@ export const createTalk = ({ onGo, onSpeaker, onOver }) => {
   return {
     /** Whose bubble is on the screen. */
     place: () => bubble?.dataset.who ?? null,
+    /** The bubble that is on the screen now. */
+    element: () => bubble,
     /** Is a part of the page inside the bubble? */
     contains: (/** @type {Node} */ node) => !!bubble?.contains(node),
     /** Takes the bubble away; false = there was none. */
@@ -128,7 +130,8 @@ export const createTalk = ({ onGo, onSpeaker, onOver }) => {
      * Shows a line in place of the last one.
      * @param {HTMLElement} scene @param {string} place whose resident speaks
      * @param {SchoolLineSaid} line @param {string} button the words on the button of a hint
-     * @param {Omit<Parameters<typeof placeBubble>[0], 'sizes'>} around @param {boolean} isCalm no movement
+     * @param {Omit<Parameters<typeof placeBubble>[0], 'sizes'> & { movable: Box[] }} around movable: like `free`, but it gives way when there
+     *   is no other place @param {boolean} isCalm no movement
      * @returns {Box} where it is
      */
     show(scene, place, line, button, around, isCalm) {
@@ -161,7 +164,8 @@ export const createTalk = ({ onGo, onSpeaker, onOver }) => {
       const shapes = SHAPES.filter(({ isRow }) => !isRow || line.to);
       const sizes = shapes.map((shape) => ({ ...take(shape), cost: shape.cost }));
       // so little room that something is covered: at least it is on the screen
-      const placed = placeBubble({ sizes, ...around }) ??
+      const placed = placeBubble({ sizes, ...around, free: [...around.free, ...around.movable] }) ??
+        placeBubble({ sizes, ...around }) ??
         placeBubble({ sizes, ...around, free: around.free.slice(0, 2) }) ??
         placeBubble({ sizes, ...around, free: [] }) ?? {
           ...sizes[0],

@@ -55,7 +55,7 @@ export const PALETTE = {
   l2: '#ffe27a',
   l3: '#fff6cc',
   ew: '#f4f2ff',
-  // Things that change colour in the evening (see EVENING): sky, stars, sun → moon, clouds, far peaks, window glass, fog.
+  // Things that change colour in the evening (see EVENING): sky, stars, sun → moon, clouds, far peaks and hills, window glass, fog.
   sk0: '#3492d8',
   sk1: '#50ade3',
   sk2: '#6cc8ee',
@@ -77,6 +77,9 @@ export const PALETTE = {
   gs: '#fcf8ed',
   is1: '#4cc8b3',
   is2: '#1e8f8d',
+  h1: '#7fbfc6',
+  h2: '#4a9f7c',
+  h3: '#c3d3ea',
   fg: '#fcf8ee',
   // The pupil: hair, skin, glasses, two shirt colours with their shades. Replaced per player (toCanvas({ colors })).
   ha: '#6f3b36',
@@ -116,6 +119,9 @@ const EVENING = {
   gs: '#fff6cc',
   is1: '#6e4796',
   is2: '#3b2d72',
+  h1: '#5b3f8a',
+  h2: '#33356f',
+  h3: '#7a62a6',
   fg: '#b7649e',
 };
 /** Evening colours under a lamp where a warm tint alone would look dirty. @type {Record<string, string>} */
@@ -273,16 +279,27 @@ export class Pixels {
 
   dot(x, y, color) {
     const i = this.at(x, y);
-    if (i < 0) return;
+    if (i < 0) return this;
     this.ink[i] = INDEX[color];
     if (this.lighting) this.lamp[i] = 1;
+    return this;
   }
 
   rect(x, y, w, h, color) {
     const [x0, y0, x1, y1] = this.area(x, y, w, h);
     if (x1 <= x0) return this;
+    const ink = INDEX[color];
+    if (x1 - x0 < 6) {
+      // columns and small things: fill() costs more than the few pixels
+      for (let y = y0; y < y1; y++)
+        for (let i = y * this.width + x0; i < y * this.width + x1; i++) {
+          this.ink[i] = ink;
+          if (this.lighting) this.lamp[i] = 1;
+        }
+      return this;
+    }
     for (let row = y0 * this.width; row < y1 * this.width; row += this.width) {
-      this.ink.fill(INDEX[color], row + x0, row + x1);
+      this.ink.fill(ink, row + x0, row + x1);
       if (this.lighting) this.lamp.fill(1, row + x0, row + x1);
     }
     return this;
@@ -338,6 +355,15 @@ export class Pixels {
   /** A filled ellipse; `fill` null = the outline only. @param {number} cx @param {number} cy @param {number} rx @param {number} ry @param {string | null} fill @param {string} [outline] */
   ellipse(cx, cy, rx, ry, fill, outline) {
     const inside = (x, y) => (x * x) / (rx + 0.3) ** 2 + (y * y) / (ry + 0.3) ** 2 <= 1;
+    if (!outline) {
+      // whole rows at once: most of the trees, hills and clouds are made of these
+      for (let y = -Math.ceil(ry); y <= ry; y++) {
+        let half = Math.ceil(rx);
+        while (half >= 0 && !inside(half, y)) half--;
+        if (half >= 0) this.rect(Math.round(cx) - half, cy + y, half + Math.min(half, Math.floor(rx)) + 1, 1, fill);
+      }
+      return this;
+    }
     for (let y = -Math.ceil(ry); y <= ry; y++)
       for (let x = -Math.ceil(rx); x <= rx; x++) {
         if (!inside(x, y)) continue;
@@ -370,8 +396,9 @@ export class Pixels {
 
   /** Ordered dither: `level` of every 16 pixels get the colour. */
   dither(x, y, w, h, color, level = 8) {
+    const ink = INDEX[color];
     this.scatter(x, y, w, h, level, (i) => {
-      this.ink[i] = INDEX[color];
+      this.ink[i] = ink;
       if (this.lighting) this.lamp[i] = 1;
     });
     return this;

@@ -74,7 +74,7 @@ test.describe('touch', () => {
     await school(page, { spot: 'ark' });
     const fingers = await fingersOf(page);
     await fingers.down(1, arrow(page, 'right')); // the pier is the last place of the quay
-    await page.clock.runFor(3000);
+    await page.clock.runFor(5000); // the quay is about 440 scene px long (KG-18), he walks 118 in a second
     await fingers.up(1);
     await page.clock.runFor(200);
     await fingers.down(2, goIn(page));
@@ -346,61 +346,50 @@ test.describe('touch', () => {
 
   // ---------- 5. nothing is covered ----------
 
-  /** Everything the arrows and «Зайти» lie on; also what does not fit or scrolls. */
-  const problems = (page) =>
-    page.evaluate(async () => {
-      const { layout, roomsFor } = await import('/home/places.js');
-      const root = document.getElementById('school');
-      const view = document.querySelector('.school-view').getBoundingClientRect();
-      const canvas = document.querySelector('.school-scene > canvas');
-      const { x: left, y: top } = canvas.getBoundingClientRect();
-      const plan = layout({ width: root.clientWidth, height: root.clientHeight, dpr: devicePixelRatio, rooms: roomsFor({}), pad: true });
-      const rect = (name, r) => ({ name, l: r.left ?? r.x, t: r.top ?? r.y, r: r.right ?? r.x + r.w, b: r.bottom ?? r.y + r.h });
-      const inScene = (name, x, y, w, h) => {
-        const s = plan.scale;
-        const box = rect(name, { x: left + x * s, y: top + y * s, w: w * s, h: h * s });
-        // a scene that scrolls is cut by its window
-        return { ...box, t: Math.max(box.t, view.top), b: Math.min(box.b, view.bottom) };
+  /**
+   * What is wrong with the arrows and «Зайти»: they cover each other or another button, or do not fit. The map may go on under them
+   * (KG-18), but not the place where he stands, its sign (inside the box of its door) and himself: `here` = that place.
+   */
+  const problems = (page, here = null) =>
+    page.evaluate((id) => {
+      const rect = (name, el) => {
+        const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect();
+        return { el, name, l, t, r, b };
       };
-      const things = [
-        ...[...document.querySelectorAll('.school-door')].map((d) => {
-          const r = d.getBoundingClientRect();
-          return { ...rect(`the door ${d.dataset.place}`, r), t: Math.max(r.top, view.top), b: Math.min(r.bottom, view.bottom) };
-        }),
-        // the pupil on his way: 9 to each side of his feet, 43 up, 3 down
-        ...plan.lines.map(({ id, x0, x1, y }) => inScene(`the way ${id}`, x0 - 9, y - 43, x1 - x0 + 18, 46)),
-        ...plan.links.map(({ a, b, points }) => {
-          const xs = points.map(([x]) => x);
-          const ys = points.map(([, y]) => y);
-          const [x, y] = [Math.min(...xs) - 9, Math.min(...ys)];
-          return inScene(`the way ${a}–${b}`, x, y, Math.max(...xs) + 9 - x, Math.max(...ys) + 3 - y);
-        }),
-        ...[...document.querySelectorAll('#school [data-hud], #school .school-choose')].map((el) =>
-          rect(el.dataset.hud || 'choose', el.getBoundingClientRect()),
-        ),
-      ];
+      const covers = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
       const action = document.querySelector('#school .kf-pad-action');
-      const arrows = [...document.querySelectorAll('#school [data-pad]')];
+      const buttons = [...document.querySelectorAll('#school [data-pad]'), action].map((el) => rect(el.dataset.pad || 'go in', el));
+      const hud = [...document.querySelectorAll('#school [data-hud], #school .school-choose')].map((el) =>
+        rect(el.dataset.hud || 'choose', el),
+      );
       const bad = [];
-      const buttons = [...arrows, action].map((el) => ({ el, ...rect(el.dataset.pad || 'go in', el.getBoundingClientRect()) }));
-      for (const { el, name, l, t, r, b } of buttons) {
+      for (const button of buttons) {
+        const { el, name, l, t, r, b } = button;
         const least = el === action ? 48 : 44;
         if (r - l < least || b - t < least) bad.push(`${name} is ${r - l} × ${b - t}`);
         if (l < 0 || t < 0 || r > innerWidth || b > innerHeight) bad.push(`${name} is off the screen`);
-        for (const o of [...things, ...buttons.filter((other) => other.el !== el)])
-          if (l < o.r - 0.5 && o.l < r - 0.5 && t < o.b - 0.5 && o.t < b - 0.5) bad.push(`${name} covers ${o.name}`);
+        for (const other of [...hud, ...buttons]) if (other.el !== el && covers(button, other)) bad.push(`${name} covers ${other.name}`);
         const hit = document.elementFromPoint((l + r) / 2, (t + b) / 2);
         if (getComputedStyle(el).visibility === 'visible' && !el.contains(hit)) bad.push(`${name} is under ${hit?.outerHTML.slice(0, 60)}`);
       }
       const { scrollHeight, clientHeight, scrollWidth, clientWidth } = document.documentElement;
       if (scrollHeight > clientHeight || scrollWidth > clientWidth) bad.push('the page scrolls');
-      const box = document.querySelector('.school-view');
-      const mayScroll = innerHeight > innerWidth && innerWidth < 560;
-      if (/auto|scroll/.test(getComputedStyle(box).overflowY) && box.scrollHeight > box.clientHeight && !mayScroll)
-        bad.push('the scene scrolls');
       if (action.scrollWidth > action.clientWidth) bad.push(`the word ${action.textContent} does not fit`);
-      return { bad, things: things.length };
-    });
+      if (!id) return bad;
+
+      const canvas = document.querySelector('.school-scene > canvas');
+      const { x, y, width } = canvas.getBoundingClientRect();
+      const scale = width / canvas.width;
+      const view = rect('view', document.querySelector('.school-view'));
+      const [feetX, feetY] = [x + window.__seen.feet[0] * scale, y + window.__seen.feet[1] * scale];
+      const him = { name: 'the pupil', l: feetX - 9 * scale, t: feetY - 43 * scale, r: feetX + 9 * scale, b: feetY + 3 * scale };
+      if (him.l < view.l || him.r > view.r || him.t < view.t || him.b > view.b) bad.push('the pupil is off the screen');
+      const door = rect(`the place ${id}`, document.querySelector(`.school-door[data-place="${id}"]`));
+      // a scene that is higher than the screen ends above the buttons
+      for (const thing of [him, { ...door, t: Math.max(door.t, view.t), b: Math.min(door.b, view.b) }])
+        for (const button of [...buttons, ...hud]) if (covers(button, thing)) bad.push(`${button.name} covers ${thing.name}`);
+      return bad;
+    }, here);
 
   for (const [width, height] of [
     [360, 640],
@@ -415,13 +404,13 @@ test.describe('touch', () => {
     [1280, 800],
   ])
     for (const lang of ['uk', 'es'])
-      test(`5: ${width}x${height} (${lang}): the buttons cover no door, no sign, no way and no other button`, async ({ page }) => {
+      test(`5: ${width}x${height} (${lang}): the buttons cover no other button, and wherever he stands not him, his place and its sign`, async ({
+        page,
+      }) => {
         await page.setViewportSize({ width, height });
         await school(page, { lang, stop: false, motion: false });
         await expect(goIn(page)).toBeVisible();
-        const first = await problems(page);
-        expect(first.bad).toEqual([]);
-        expect(first.things).toBeGreaterThan(18);
+        expect(await problems(page)).toEqual([]);
         // as full as it gets: the longest name, a last game, 🔁 everywhere
         await page.evaluate(async () => {
           await KF.auth.login(1, '1234');
@@ -435,29 +424,16 @@ test.describe('touch', () => {
         await page.evaluate(() => {
           for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close(); // notes of the exchanger
         });
-        expect((await problems(page)).bad).toEqual([]);
-        // wherever he stands he is on the screen, not under the buttons
+        expect(await problems(page)).toEqual([]);
         const dismiss = () => page.evaluate(() => document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close()));
-        for (const id of ['ark', 'stadium', 'globe']) {
+        for (const id of ['ark', 'pier', 'horreo', 'stadium', 'globe', 'english']) {
           await dismiss();
           await door(page, id).tap();
           await expect(room(page)).toBeVisible();
           await page.keyboard.press('Escape');
           await expect(room(page)).toHaveCount(0);
-          const where = await page.evaluate(() => {
-            const box = document.querySelector('.school-scene > canvas');
-            const { x, y, width: w } = box.getBoundingClientRect();
-            const scale = w / box.width;
-            const [fx, fy] = window.__seen.feet;
-            const view = document.querySelector('.school-view').getBoundingClientRect();
-            const point = [x + fx * scale, y + fy * scale - 2];
-            const over = document.elementFromPoint(...point);
-            return {
-              inView: point[1] > view.top && point[1] <= view.bottom,
-              under: !!over?.closest('.kf-pad, .kf-pad-action, [data-hud]'),
-            };
-          });
-          expect(where, id).toEqual({ inView: true, under: false });
+          await dismiss();
+          expect(await problems(page, id), id).toEqual([]);
         }
       });
 

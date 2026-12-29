@@ -1,7 +1,8 @@
 // The buttons and plates around the scene. They are fixed to the edges of the screen and know nothing about the scene behind them:
 //   top left     who plays (one button: portrait, name, ▾) and the coins
 //   top right    where to go: album, awards; the sound
-//   bottom left  how to walk: the walking buttons (shared/pad.js) or a line about the arrow keys
+//   bottom left  how to get about: the map, and the walking buttons (shared/pad.js; the map is in their empty corner) or a line about
+//                the arrow keys
 //   bottom right what to do: «continue», «go in»
 // Two kinds of things only. A button is light, raised and has a picture (.school-frame). Everything that only tells something is
 // flat light text on a dark plate (.school-plate) and cannot be pressed. The sizes are in school.css; places.js keeps their rows free.
@@ -9,16 +10,20 @@ import { crisp, el, icon, portrait, smallPicture } from './ui.js';
 
 /** From this width «album» and «awards» have words beside their pictures. */
 const WORDS_FROM = 800;
+/** From this width there is room for the word «map» beside the line about the arrow keys. */
+const MAP_WORD_FROM = 900;
+/** From this width there is room for that line beside the map and «continue». */
+const HINT_FROM = { regular: 800, compact: 640 };
 
 /**
  * @typedef {{ name: string, isGuest: boolean, kit: KFKit, look: SchoolLook }} HudPlayer
  * @param {{
  *   compact: boolean, width: number, text: any, lang: SchoolLang, handlers: Partial<SchoolHandlers>,
  *   state: HudPlayer & { coins: number, albumNews: number, sound: boolean, last: SchoolGame | null },
- *   hint: boolean, action?: HTMLElement | null,
- * }} options width: of the screen; hint: show «walk with the arrows»; action: the «go in» button of the walking buttons
+ *   hint: boolean, action?: HTMLElement | null, onMap: () => void,
+ * }} options width: of the screen; hint: show «walk with the arrows»; action: the «go in» button of the walking buttons, null = there are none
  */
-export const createHud = ({ compact, width, text, lang, handlers, state, hint, action = null }) => {
+export const createHud = ({ compact, width, text, lang, handlers, state, hint, action = null, onMap }) => {
   const iconPx = crisp(compact ? 2 : 3);
   const picturePx = crisp(2);
   /** Height of every button without its outline, as in school.css. */
@@ -99,15 +104,22 @@ export const createHud = ({ compact, width, text, lang, handlers, state, hint, a
 
   /** @type {HTMLElement | null} */
   let walkHint = null;
-  if (hint) {
+  if (hint && width >= HINT_FROM[compact ? 'compact' : 'regular']) {
     const key = (/** @type {string} */ sign) => el('kbd', '', sign);
     walkHint = el('p', 'school-plate school-hint', el('span', 'school-keys', key('←'), key('→'), key('↑'), key('↓')), text.walk);
   }
-  const footer = el('footer', 'school-foot', walkHint, next, action);
+  // beside the walking buttons (school.js puts it there), else the first one in the corner
+  const map = button('map', 'map', text.map, !action && !compact && width >= MAP_WORD_FROM, onMap);
+  map.classList.add('is-map', 'is-sand');
+  map.setAttribute('aria-keyshortcuts', 'm');
+  if (!action) map.title = `${text.map} (M)`;
+  const footer = el('footer', 'school-foot', action ? null : map, walkHint, next, action);
 
   const hud = {
     header,
     footer,
+    /** The button of the map: in the footer, or free to be placed when there are walking buttons. */
+    map,
     setPlayer(/** @type {HudPlayer} */ player) {
       const side = Math.ceil(rowHeight / picturePx);
       face.replaceChildren(portrait(player.kit, player.look, picturePx, side));

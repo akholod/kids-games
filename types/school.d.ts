@@ -66,7 +66,7 @@ interface SchoolHandlers {
   onAlbum(): void;
   onAwards(): void;
   onProfile(): void;
-  /** A room was opened (its id) or closed (null) by the player or by openPlace(). */
+  /** A room or the map ('map') was opened, or closed (null), by the player or by openPlace(). A room chosen on the map: only its id. */
   onRoom(id: string | null): void;
   /** The new state the player asked for; the school shows it after update({ sound }). Without this handler there is no sound button. */
   onSound(on: boolean): void;
@@ -85,9 +85,9 @@ type SchoolOptions = Partial<SchoolData> &
 interface SchoolHandle {
   /** Only the given fields change. Focus, the open room and the pupil stay where they are. */
   update(data: Partial<SchoolData>): void;
-  /** Opens a place at once, without walking. False when there is no such place. */
+  /** Opens a place at once, without walking; 'map' = the map. False when there is no such place. */
   openPlace(id: string): boolean;
-  /** Closes the open room, if there is one. */
+  /** Closes the open room or the map, if there is one. */
   closePlace(): void;
   destroy(): void;
 }
@@ -166,15 +166,20 @@ interface SchoolPad extends KFPadSize {
 
 interface SchoolPlan {
   shape: SchoolShape;
-  /** CSS px per scene pixel: a whole number of device pixels. */
+  /** CSS px per scene pixel: a whole number of device pixels. It does not depend on the number of rooms. */
   scale: number;
+  /** The whole scene; it is wider than the screen. */
   width: number;
   height: number;
+  /** What the screen shows of it at once. */
+  view: { w: number; h: number };
+  /** The edges of the view that belong to buttons. */
+  margin: { left: number; top: number; bottom: number };
   /** Small screens: icons without words, two-pixel frames. */
   compact: boolean;
   /** Scene px at the top edge that belong to the buttons: no room and no clock tower there. */
   bar: number;
-  /** The scene is higher than the screen: the page scrolls inside the school. */
+  /** The scene is higher than the screen: the camera goes up and down, too. */
   scrolls: boolean;
   columns: number;
   floors: number;
@@ -190,6 +195,23 @@ interface SchoolPlan {
   empty: { x: number; y: number; w: number; h: number }[];
   lines: SchoolLine[];
   links: SchoolLink[];
+  /** Free stretches of the yard for things without a name; y = the ground. */
+  meadows: { x0: number; x1: number; y: number }[];
+}
+
+/** Where the camera is (home/camera.js), scene px. */
+interface SchoolCamera {
+  /** The upper left corner of the view. */
+  x: number;
+  y: number;
+  /** Where it should be. */
+  goal: [number, number];
+  /** How far it is from there; goes to 0. */
+  rest: [number, number];
+  /** He is in the building (or he was at the last step). */
+  inside: boolean;
+  /** Across, down: he has been on the screen since somebody else moved the picture. */
+  held: [boolean, boolean];
 }
 
 /** Where the pupil is, independent of the screen: a place and how far across it (0–1). */

@@ -5,7 +5,7 @@
 export const WALK_SPEED = 118;
 /** A run after a tap is never slower than this and never longer than RUN_TIME seconds. */
 const RUN_SPEED = 170;
-const RUN_TIME = 1.05;
+const RUN_TIME = 1.3;
 
 /** @returns {SchoolLine} */
 export const lineOf = (/** @type {SchoolPlan} */ plan, /** @type {string} */ id) => plan.lines.find((line) => line.id === id);

@@ -391,9 +391,8 @@ export const residentBox = (plan, id) => {
   const [w, h] = [rows[0].length, rows.length];
   const ground = plan.lines.find((line) => line.id === spot.line).y;
   if (id === 'ark') {
-    // over the elephant and the red tag, left of the path where the quay is short
-    const path = plan.links.find(({ kind }) => kind === 'path').points[0][0];
-    return { x: Math.min(spot.stand + PUPIL_HALF + 1, path - 10 - w), y: spot.y + 2, w, h };
+    // over the elephant and the red tag; both paths to the quay are farther away
+    return { x: spot.stand + PUPIL_HALF + 1, y: spot.y + 2, w, h };
   }
   // the board of the hórreo hangs between its legs where the yard is beside the school: the cow looks out of the gallery there
   const up = id === 'horreo' && plan.shape !== 'tall' ? 18 : 0;

@@ -83,11 +83,10 @@
 }
 
 /* ---- The scene and its doors ---- */
-.school-view { position: absolute; inset: 0; overflow: clip; }
-/* Only a small standing phone has a scene higher than the screen */
-.school.is-scrolling .school-view { overflow: hidden auto; scrollbar-width: none; overscroll-behavior: contain; }
+/* The scene is wider than the screen: the camera (home/camera.js) scrolls it, a finger may too */
+.school-view { position: absolute; inset: 0; display: grid; grid-template: minmax(100%, max-content) / minmax(100%, max-content); overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
 .school-view::-webkit-scrollbar { display: none; }
-.school-scene { position: relative; min-height: 100%; }
+.school-scene { position: relative; grid-area: 1 / 1; overflow: hidden; }
 .school .school-scene:focus { outline: 0; box-shadow: none; }
 .school-door { position: absolute; padding: 0; border: 0; background: none; }
 .school .school-door:focus-visible { outline: 4px solid #fff6cc; outline-offset: -4px; box-shadow: inset 0 0 0 7px var(--ink); }
@@ -116,6 +115,20 @@
 .school.is-compact .school-bubble:not(.is-row) { gap: 7px; }
 .school.is-compact .school-bubble { padding: 8px 12px; font-size: 17px; }
 .school kbd { padding: 3px 8px 5px; background: var(--ink); box-shadow: inset 0 -3px 0 #504e78; color: #ffeb90; font: inherit; font-size: 0.94em; font-weight: 900; }
+
+/* ---- Pointers: buttons at the edges of the screen to the places outside of it (home/pointers.js has their size and place) ---- */
+/* it lies over the scene and stays where it is while the scene scrolls under it */
+.school-pointers { position: sticky; left: 0; top: 0; z-index: 1; grid-area: 1 / 1; width: 0; height: 0; }
+.school .school-pointer { --u: var(--line); position: absolute; gap: 7px; justify-content: space-between; margin: 0; padding: 0 9px 2px; border: var(--line) solid var(--ink); font-size: 17px; font-weight: 850; line-height: 1; white-space: nowrap; animation: school-bubble 0.15s ease-out; }
+/* the outline is the border: the box is what home/pointers.js counts with */
+.school .school-pointer:not(:focus-visible) { box-shadow: inset 0 var(--u) 0 var(--hi), inset 0 calc(var(--u) * -2) 0 var(--lo); }
+.school .school-pointer:active { box-shadow: inset 0 calc(var(--u) * 2) 0 var(--lo); }
+.school-pointer-name { flex: 1; text-align: left; }
+.school.is-compact .school-pointer { gap: 5px; padding: 0 6px 1px; font-size: 15px; }
+/* The red tag «🔁 3» of the pointers and the map */
+.school-due { position: absolute; display: flex; gap: 4px; align-items: center; height: 24px; padding: 0 6px; background: #d63f45; box-shadow: 0 0 0 var(--line) var(--ink); color: #fff; font-size: 15px; font-weight: 900; line-height: 24px; font-variant-numeric: tabular-nums; }
+.school-pointer .school-due { top: -11px; right: -8px; height: 21px; padding: 0 5px; font-size: 14px; line-height: 21px; }
+.school-pointer[data-edge='right'] .school-due { right: auto; left: -8px; }
 
 /* No canvas: the doors become plain cards */
 .school.is-plain .school-view { background: #6cc8ee; }
@@ -164,6 +177,12 @@
 /* The exchanger's news on the album button */
 .school-news { position: absolute; top: -8px; right: -8px; z-index: 1; min-width: 26px; height: 26px; padding: 0 7px; background: #d63f45; box-shadow: 0 0 0 var(--line) var(--ink); color: #fff; font-size: 16px; font-weight: 900; line-height: 26px; text-align: center; font-variant-numeric: tabular-nums; }
 
+/* the map: in the corner at the bottom left; with walking buttons in their empty corner, as big as an arrow */
+.school-foot .is-map { min-width: var(--row); }
+.school-foot .is-map:not(:has(+ .school-hint)) { margin-right: auto; }
+.school-foot .is-map + .school-hint { margin-left: calc(var(--line) * -1); }
+.school > .is-map { --u: var(--pad-l); position: absolute; left: calc(var(--pad-m) + var(--pad-l)); bottom: calc(var(--pad-m) + var(--pad-l) * 2 + var(--pad-a)); z-index: 2; width: var(--pad-a); min-width: 0; height: var(--pad-a); margin: 0; }
+
 /* what to do: «continue» is the main one */
 .school .school-continue { gap: 0; width: 356px; padding: 0 14px 0 0; }
 .school-thumb { width: 76px; }
@@ -203,9 +222,8 @@
    that scrolls ends above them */
 .school.is-compact.is-tall.has-pad .school-foot { left: calc(var(--pad-m) * 2 + var(--pad-w) + var(--line) + 2px); display: grid; grid-template: var(--row) var(--row) / minmax(0, 1fr); gap: 6px; height: calc(var(--pad-h) - var(--line) * 2); }
 .school.is-compact.is-tall.has-pad :is(.school-continue, .kf-pad-action) { width: 100%; }
-.school.has-pad.is-scrolling { background: #28508f; box-shadow: none; }
-.school.has-pad.is-scrolling .school-scene { overflow: hidden; }
-.school.has-pad.is-scrolling .school-view { bottom: var(--pad-deck); box-shadow: 0 var(--u) 0 var(--ink); }
+.school.is-compact.is-tall.has-pad.is-scrolling { background: #28508f; box-shadow: none; }
+.school.is-compact.is-tall.has-pad.is-scrolling .school-view { bottom: var(--pad-deck); box-shadow: 0 var(--u) 0 var(--ink); }
 
 /* ---- An opened room ----
    --px = one scene pixel; --walk = from the cards down to the ground he walks on (WALK in home/room.js); --low = the strip of the walking
@@ -250,9 +268,45 @@
 .school-room:is([data-fit='short'], [data-fit='shortest']) .school-card p,
 .school-room[data-fit='shortest'] .school-record { display: none; }
 
+/* ---- The map (home/map.js) ---- */
+.school-map { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; overflow: hidden; background: #1b1830e6; animation: school-bubble 0.15s ease-out; }
+.school-map-table { flex: 1; display: grid; place-items: center; min-height: 0; padding-bottom: 4px; }
+.school-map-paper { padding: 10px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px #eaba78; }
+.school-map-sheet { position: relative; }
+.school-map-picture { display: block; }
+.school-map.is-picture > .school-map-table .school-map-sheet > .school-map-picture { position: absolute; left: 0; top: 0; }
+.school-map-place { position: absolute; padding: 0; border: 0; background: none; }
+.school .school-map-place:focus-visible { outline: 4px solid #fff6cc; outline-offset: -1px; box-shadow: 0 0 0 7px var(--ink); z-index: 2; }
+.school:has(> .school-map) > .school-head { visibility: hidden; }
+.school-map .school-title { background: none; }
+/* the name is the raised button, the picture around it can be pressed, too */
+.school-map-name { --u: 2px; --face: var(--paper); --hi: #fff; --lo: #ccd4e0; display: flex; gap: 6px; justify-content: center; align-items: center; padding: 3px 8px 5px; background: var(--face); box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 var(--hi), inset 0 -3px 0 var(--lo); font-size: 15px; line-height: 1.1; white-space: nowrap; }
+.school-map.is-picture .school-map-name { position: absolute; translate: -50% 0; }
+.school-map-words { display: grid; gap: 1px; justify-items: center; }
+.school-map-words b { font-weight: 850; }
+.school-map-words small { display: flex; gap: 4px; align-items: center; font-size: 14px; font-weight: 750; }
+.school-map-place.is-last .school-map-name { --face: #f8dfaa; --lo: #eaba78; }
+.school-map-place.is-here .school-map-name { --face: #ffc63e; --hi: #ffeb90; --lo: #f38c36; }
+.school-map-place.is-here { z-index: 1; box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffc63e, 0 0 0 7px var(--ink); }
+.school-map-name > .school-px:first-child { margin: -1px 0 -3px -4px; }
+/* under the name, as on the signs */
+.school-map-name .school-due { right: 0; top: calc(100% + 2px); }
+@media (hover: hover) {
+  .school-map-place:hover .school-map-name { background-image: linear-gradient(#ffffff40 0 0); }
+  .school-map.is-tiles .school-map-place:hover .school-map-picture { filter: brightness(1.08); }
+}
+.school-map-place:active .school-map-name { box-shadow: 0 0 0 2px var(--ink), inset 0 3px 0 var(--lo); }
+/* tiles: the picture, the name under it; the school has a roof, the yard is a meadow */
+.school-map-block { position: absolute; margin: -4px; padding: 0; box-sizing: content-box !important; border: 4px solid transparent; }
+.school-map.is-tiles .school-map-place { display: grid; grid-template-rows: 1fr 38px; background: var(--paper); }
+.school-map.is-tiles .school-map-place:not(.is-here, :focus-visible) { box-shadow: 0 0 0 2px var(--ink); }
+.school-map.is-tiles .school-map-name { min-width: 0; padding: 2px 5px 4px; box-shadow: 0 -2px 0 var(--ink), inset 0 2px 0 var(--hi), inset 0 -3px 0 var(--lo); }
+.school.is-plain .school-map .school-map-place { grid-template-rows: 1fr; }
+.school-map.is-tiles .school-map-place > .school-due { right: 0; top: 0; }
+
 /* The game he stands at: a thick golden frame in the outlines, a golden title, a little higher than the others. Shadows, no sizes:
    nothing moves. The focus ring of the button lies inside the white part of the card. */
-.is-here { translate: 0 calc(var(--u) * -1); }
+.school-game.is-here { translate: 0 calc(var(--u) * -1); }
 .is-here .school-card {
   box-shadow:
     inset 0 calc(var(--u) * -1) 0 var(--lo),
@@ -260,7 +314,7 @@
     0 0 0 calc(var(--u) + var(--ring)) #ffc63e,
     0 0 0 calc(var(--u) * 2 + var(--ring)) var(--ink);
 }
-.is-here > .school-px { box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) + var(--ring)) #ffc63e, 0 0 0 calc(var(--u) * 2 + var(--ring)) var(--ink); }
+.school-game.is-here > .school-px { box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) + var(--ring)) #ffc63e, 0 0 0 calc(var(--u) * 2 + var(--ring)) var(--ink); }
 .is-here .school-card h3 { background: #ffc63e; box-shadow: inset 0 var(--u) 0 #ffeb90; }
 .school-games a:focus { outline: 3px solid #fff6cc; outline-offset: calc(var(--u) + 1px); box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) + 7px) var(--ink), inset 0 var(--u) 0 var(--hi), inset 0 calc(var(--u) * -1) 0 var(--lo); }
 
@@ -282,6 +336,7 @@
 .school.is-compact.is-tall.has-pad .school-room { --low: calc(var(--pad-h) + var(--pad-m) * 2); }
 .school.is-compact.has-pad:not(.is-tall) .school-room { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
 .school.is-compact.has-pad:not(.is-tall) .school-games { margin-left: calc(var(--pad-w) + var(--pad-m) * 2); }
+.school.is-compact .school-map-paper { padding: 6px; }
 .school.is-compact .school-room-head { gap: 6px; padding: 4px 5px 0; }
 .school.is-compact .school-title { height: 48px; padding: 0 12px; font-size: 19px; line-height: 48px; }
 .school.is-compact .school-title small { display: none; }
@@ -291,8 +346,8 @@
 .school.is-compact.is-tall .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 240px); }
 .school.is-compact .school-game { justify-items: stretch; }
 .school.is-compact .school-game > .school-px { justify-self: start; margin: 2px 2px calc(var(--px) * 4 + 4px); box-shadow: 0 0 0 2px var(--ink); }
-.school.is-compact .is-here { translate: none; }
-.school.is-compact .is-here > .school-px { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffc63e, 0 0 0 7px var(--ink); }
+.school.is-compact .school-game.is-here { translate: none; }
+.school.is-compact .school-game.is-here > .school-px { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffc63e, 0 0 0 7px var(--ink); }
 .school.is-compact .school-card { gap: 1px; padding-bottom: 7px; }
 .school.is-compact .school-card h3 { display: -webkit-box; padding-bottom: 1px; overflow: hidden; font-size: 15.5px; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .school.is-compact .school-card p { font-size: 13.5px; line-height: 1.15; }

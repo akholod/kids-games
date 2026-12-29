@@ -99,11 +99,11 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
     }
   }
 
-  // Snow falls outside only.
+  // Snow falls outside only: at the right of the school, and on a standing screen above and below it, too.
   const { building, shape } = plan;
+  const beside = building.x + building.width + (shape === 'tall' ? 5 : 16);
   const outdoors = (/** @type {number} */ x, /** @type {number} */ y) =>
-    y < plan.height - 4 &&
-    (shape === 'tall' ? y > 40 && (y < building.top - 14 || y > building.ground) : x > building.x + building.width + 16);
+    y < plan.height - 4 && (x > beside || (shape === 'tall' && y > 40 && (y < building.top - 14 || y > building.ground)));
   const flakes = !winter
     ? []
     : Array.from({ length: Math.round((plan.width * plan.height) / 1500) }, (_, i) => ({
@@ -113,18 +113,17 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
         h: i % 4 ? 1 : 2,
         speed: 1 + (i % 3),
       })).filter(({ x, y }) => outdoors(x, y));
-  const dropFlake = (/** @type {typeof flakes[number]} */ flake) => {
+  /** A flake falls; one that leaves the seen part of the sky comes back at its top, or it would stop snowing there. */
+  const dropFlake = (/** @type {typeof flakes[number]} */ flake, /** @type {Box} */ seen) => {
     flake.y += flake.speed;
     if (flake.y & 4) flake.x += 1;
-    if (outdoors(flake.x, flake.y)) return;
-    if (shape === 'tall') {
-      flake.y = flake.y > building.ground ? building.ground + 1 : 41;
-      flake.x %= plan.width;
-    } else {
-      const left = building.x + building.width + 17;
-      flake.y = 0;
-      flake.x = left + ((flake.x * 7 + 13) % (plan.width - left - 2));
-    }
+    if (outdoors(flake.x, flake.y) && touches(flake, seen)) return;
+    const [left, top] = [Math.ceil(seen.x), Math.ceil(seen.y)];
+    // a lying school has no sky over it: the part beside it
+    const from = shape === 'tall' ? left : Math.max(left, beside + 1);
+    flake.x = from + ((flake.x * 7 + 13) % Math.max(1, Math.min(plan.width, Math.floor(seen.x + seen.w)) - from - 2));
+    // under the open sky, over the roof, or in the yard under the school
+    flake.y = [top, Math.max(top, 41), Math.max(top, building.ground + 1)].find((y) => outdoors(flake.x, y)) ?? top;
   };
 
   const pupilBox = (/** @type {View} */ view) => ({
@@ -184,18 +183,19 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
       ctx.restore();
     },
 
-    /** One tick of the small movements; returns the rectangles to repaint. @returns {Box[]} */
-    tick(/** @type {number} */ n) {
+    /** One tick of the small movements in the part of the scene that is seen; returns the rectangles to repaint. @returns {Box[]} */
+    tick(/** @type {number} */ n, /** @type {Box} */ seen) {
       /** @type {Box[]} */
       const boxes = [];
       scene.movers.forEach((mover, i) => {
-        if (n % mover.every) return;
+        if (n % mover.every || !touches(mover, seen)) return;
         shownPicture[i] = (shownPicture[i] + 1) % mover.count;
         boxes.push(mover);
       });
       for (const flake of flakes) {
+        if (!touches(flake, seen)) continue;
         boxes.push({ x: flake.x, y: flake.y, w: flake.w, h: flake.h });
-        dropFlake(flake);
+        dropFlake(flake, seen);
         boxes.push(flake);
       }
       return boxes;

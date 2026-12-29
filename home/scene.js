@@ -1,28 +1,25 @@
 // The picture of the school, drawn from its plan (home/places.js). It is painted once per screen size, language and season;
 // what moves by itself comes back as small patches. Room interiors use the same furniture, spread wider.
 import { clearOf, FURNITURE, spreadProps } from './furniture.js';
+import { farShore, glitter, sunX, valley } from './landscape.js';
 import { drawPier, farIsland, ISLAND } from './pier.js';
 import { noise, Pixels } from './pixel.js';
+import { beach, beachDepth, besideSchool, kite, playground, pondside, quayside, yardEnd } from './playground.js';
 import {
   ark,
   boat,
   bush,
   clock,
-  cloud,
   earth,
   fir,
   fog,
   grass,
   groundTiles,
-  hills,
   horreo,
   island,
-  peaks,
-  sky,
   snowcap,
   snowman,
   stadium,
-  sunMoon,
   tree,
   water,
 } from './yard.js';
@@ -499,18 +496,15 @@ const drawQuay = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan) => {
 /** @typedef {{ x: number, y: number, size: 'tiny' | 'small' }} Isle */
 
 /**
- * Where the island of the pier's game shows on the sea: between the ark and the pier, on a standing tablet left of the ark (and right of
- * the upper walking button); null = no room (a standing phone). Until there is a game a misty one lies behind the sign.
+ * Where the island of the pier's game shows on the sea: between the ark and the pier, on standing screens left of the path to the pier,
+ * where the beach ends; null = no room. Until there is a game a misty one lies behind the sign.
  * @param {SchoolPlan} plan @param {number} signW @returns {Isle | null}
  */
-const isleOf = ({ shape, scale, width, places, yard, pad }, signW) => {
+const isleOf = ({ shape, width, places, yard, meadows }, signW) => {
   const { ark: ship, pier } = places;
   const between = (/** @type {number} */ from, /** @type {number} */ to, /** @type {number} */ y, /** @type {Isle['size']} */ size) =>
     to - from >= ISLAND[size].half * 2 ? { x: Math.round((from + to) / 2), y, size } : null;
-  if (shape === 'tall') {
-    const from = pad?.side ? Math.ceil((pad.margin + (pad.width * 2) / 3) / scale) + 2 : 0;
-    return between(from, ship.x - 2, yard.sea + 2, 'small') ?? between(from, ship.x - 2, yard.sea - 2, 'tiny');
-  }
+  if (shape === 'tall') return { x: meadows[1].x1 + 64 - ISLAND.small.half, y: yard.sea + 7, size: 'small' };
   const from = ship.x + ship.w;
   // the small one is as high as the sign, the tiny one lies lower, beside the boat
   const sign = Math.min(width - signW - 3, pier.stand - (signW >> 1));
@@ -526,6 +520,7 @@ const drawYardBeside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan,
   const { top, hi, mid } = groundTiles(g);
   if (!isle) island(g, width - 26, yard.sea + 4, 0.8);
   water(g, yard.x, yard.sea, yard.w, yard.y - yard.sea + 12);
+  glitter(g, sunX(plan), yard.sea + 2, yard.y - yard.sea - 3);
   if (isle) farIsland(g, isle.x, isle.y, isle.size);
   else fog(g, width - 62, yard.sea - 18, 64, 22);
   grass(g, yard.x, yard.y + 10, yard.w, ground - yard.y);
@@ -544,9 +539,13 @@ const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, 
   grass(g, 0, yard.y, width, line - yard.y + 20);
   g.dither(0, line - 22, width, 26, groundTiles(g).mid, 4);
   water(g, 0, shore, width, height - shore);
+  const cove = beachDepth(...coveOf(plan));
   for (let x = 0; x < width; x++) {
     const wave = Math.round(Math.sin(x / 9));
-    g.col(x, shore - 3 + wave, 3, g.winter ? 'sn' : 'n5').dot(x, shore + wave, 'w');
+    const deep = cove(x);
+    const sand = 3 + deep + Math.min(deep, 8);
+    g.col(x, shore + deep + wave - sand, sand, g.winter ? 'sn' : 'n5').dot(x, shore + deep + wave, 'w');
+    if (deep) g.dither(x, shore + deep + wave - 3, 1, 3, g.winter ? 'sm' : 'n4', 6).dot(x, shore + deep + wave + 2, 'b4');
   }
   if (isle) farIsland(g, isle.x, isle.y, isle.size);
   else {
@@ -556,37 +555,45 @@ const drawYardBelow = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, 
   bush(g, 9, building.ground + 12, 12);
   if (width > 250) {
     tree(g, 14, building.ground + 50, 0.9);
-    tree(g, width - 12, building.ground + 44, 0.8);
   }
   if (g.winter) snowman(g, width > 250 ? 30 : width - 12, building.ground + (width > 250 ? 60 : 72));
 };
 
-const drawOutside = (/** @type {Pixels} */ g, /** @type {SchoolPlan} */ plan, /** @type {Isle | null} */ isle) => {
-  const { width, height, building, yard } = plan;
-  const { ground, top } = building;
+/** The beach of a standing screen: from the first path to the island. @returns {[number, number]} */
+const coveOf = (/** @type {SchoolPlan} */ { meadows }) => [meadows[0].x0 - 2, meadows[1].x1 - 14];
+
+const drawOutside = (
+  /** @type {Pixels} */ g,
+  /** @type {SchoolPlan} */ plan,
+  /** @type {Isle | null} */ isle,
+  /** @type {import('./landscape.js').Animate} */ animate,
+) => {
+  const { width, height, building, yard, meadows } = plan;
+  const { ground } = building;
   const tall = plan.shape === 'tall';
-  sky(g, width, tall ? ground - 20 : yard.sea);
-  sunMoon(g, width - (tall ? 52 : 22), 50);
   if (tall) {
-    cloud(g, width > 250 ? 176 : 110, 44, 0.7);
-    hills(g, width, ground - 30, 4, 2, g.winter ? 'sm' : 'g2', g.winter ? 'w' : 'g3', ground + 4);
+    valley(g, plan, ground, animate);
     drawYardBelow(g, plan, isle);
   } else {
-    cloud(g, width - Math.round(yard.w * 0.7), Math.min(78, Math.max(46, top + 40)), 0.7);
-    peaks(
-      g,
-      [
-        [width - 118, yard.sea - 42, 40, 36],
-        [width - 66, yard.sea - 60, 46, 40],
-        [width - 16, yard.sea - 36, 34, 34],
-      ],
-      yard.sea,
-    );
-    hills(g, width, yard.sea - 7, 3, 2, 'g1', g.winter ? 'w' : 'g2', yard.sea + 1);
+    farShore(g, plan, animate);
     drawYardBeside(g, plan, isle);
   }
   drawQuay(g, plan);
   for (const link of plan.links) if (link.kind !== 'stairs') drawPath(g, plan, link);
+  const [first, second] = meadows;
+  const quay = plan.lines.at(-1).y;
+  playground(g, first, animate);
+  pondside(g, second, animate);
+  if (tall) {
+    beach(g, first.x0, first.y + 22);
+    quayside(g, quay, { buoy: first.x0 + 14, rod: first.x0 + 46, crates: first.x0 + 174 });
+    kite(g, Math.max(first.x1 + 14, building.x + building.width + 30), ground - 74, [second.x0 + 58, first.y - 43], animate);
+  } else {
+    quayside(g, quay, { buoy: first.x1 - 12, rod: first.x1 + 16, crates: second.x1 + 22 });
+    kite(g, first.x1 + 14, Math.max(plan.margin.top + 14, yard.sea - 44), [first.x1 - 12, quay - 18], animate);
+  }
+  yardEnd(g, width, first.y);
+  if (!tall && building.x > 60) besideSchool(g, building.x, first.y);
   drawLandmark(g, plan, 'stadium');
   drawLandmark(g, plan, 'horreo');
   if (tall) return;
@@ -722,7 +729,8 @@ export const drawInFront = (
 const makeMover = (/** @type {Pixels} */ g, { x, y, w, h, count, every }, /** @type {(g: Pixels, k: number) => void} */ draw) => {
   const left = Math.max(0, Math.round(x));
   const top = Math.max(0, Math.round(y));
-  const box = { x: left, y: top, w: Math.min(w, g.width - left), h: Math.min(h, g.height - top) };
+  // one that is outside of the scene has nothing to show, and must not break the school
+  const box = { x: left, y: top, w: Math.max(0, Math.min(w, g.width - left)), h: Math.max(0, Math.min(h, g.height - top)) };
   const behind = g.cut(box.x, box.y, box.w, box.h);
   const picture = (/** @type {number} */ k) => {
     const patch = behind.cut(0, 0, box.w, box.h);
@@ -744,7 +752,12 @@ export const drawSchool = (plan, { titleOf, winter, tree: festive, pierOpen }) =
   const { building, places } = plan;
   const rooms = Object.values(places).filter(({ kind }) => kind === 'room' || kind === 'hall');
   const isle = pierOpen ? isleOf(plan, g.textWidth(titleOf('pier')) + 9) : null;
-  drawOutside(g, plan, isle);
+  /** @type {Mover[]} */
+  const movers = [];
+  drawOutside(g, plan, isle, (box, draw) => {
+    movers.push(makeMover(g, box, draw));
+    draw(g, 0);
+  });
 
   drawRoof(g, plan);
   const wallH = building.ground - building.top;
@@ -777,7 +790,7 @@ export const drawSchool = (plan, { titleOf, winter, tree: festive, pierOpen }) =
   const signs = {};
   for (const spot of Object.values(places))
     if (spot.id !== 'hall') signs[spot.id] = drawSign(g, plan, spot, titleOf(spot.id), spot.id === 'pier' ? tone : 'plain');
-  return { pixels: g, movers: [boatMover, ...moversOf(g, plan, festive, !!isle)], signs };
+  return { pixels: g, movers: [boatMover, ...movers, ...moversOf(g, plan, festive, !!isle)], signs };
 };
 
 /** The crowd, the lizard in the lab, the sea, the lights of the tree. @returns {Mover[]} */

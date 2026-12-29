@@ -18,6 +18,7 @@ import {
   school,
   seen,
   steps,
+  turnTo,
 } from './school-helpers.mjs';
 
 test.use({ home: 'school', timezoneId: 'Europe/Madrid' });
@@ -108,16 +109,6 @@ const opens = (page) => page.evaluate(() => window.__opens);
 const mistakes = async (page, slug, count) => {
   await page.evaluate(([s, n]) => Array.from({ length: n }, (_, i) => KF.mistake(s, `t/${i}`, 'w')), [slug, count]);
   await page.clock.runFor(50);
-};
-
-/** Another size of the screen; ends when the school has been built for it. */
-const turnTo = async (page, width, height) => {
-  const map = page.locator('.school-scene > canvas');
-  await page.setViewportSize({ width, height });
-  await expect(async () => {
-    await page.clock.runFor(100); // the school waits a moment after a new size
-    expect(Math.abs((await map.evaluate((canvas) => Number.parseFloat(canvas.style.width))) - width)).toBeLessThan(6);
-  }).toPass({ timeout: 5000 });
 };
 
 // ---------- 1–3. walking ----------

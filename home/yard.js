@@ -85,16 +85,6 @@ export const peaks = (g, list, base) => {
   }
 };
 
-/** Rolling far hills with a dithered crest. */
-export const hills = (g, W, y0, amp, seed, c, c2, H) => {
-  for (let x = 0; x < W; x++) {
-    const y = Math.round(y0 + Math.sin(x / 31 + seed) * amp + Math.sin(x / 13 + seed * 2) * amp * 0.35);
-    g.col(x, y, H - y, c);
-    g.dot(x, y, c2);
-    if (x & 1) g.dot(x, y + 1, c2);
-  }
-};
-
 /** `longest` = of the white lines, which get longer towards the viewer. */
 export const water = (g, x, y, w, h, longest = 99) => {
   const [a, b, c] = ['b2', 'b1', 'b3'];

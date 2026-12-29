@@ -18,7 +18,7 @@ html,body{height:100%;margin:0}body{display:flex;flex-direction:column;backgroun
   pad nopad    walking buttons, whatever the device says
   rooms=5…8    rooms besides the hall;  games=N  games in the library (0…12);  pier=N  games at the pier (0…8, usually 1);  kit=k:<pattern>:<c1>:<c2>:<mark>
   long         long titles;  locked  a room with announced games only;  lost  a game of an unknown place
-  at=<place>   where the pupil starts;  open=<place>  opens it at once
+  at=<place>   where the pupil starts;  open=<place>  opens it at once;  open=map  opens the map
   In the console: school (the handle), log (events), setState({ … }).
 -->
 <form id="bar" hidden></form>
@@ -102,6 +102,7 @@ const mount = () => {
     ...(words.get('at') ? { spot: { place: words.get('at'), across: 0.5 } } : {}),
     onAlbum: () => log.push('album'),
     onAwards: () => log.push('awards'),
+    onRoom: (id) => log.push(`room ${id}`),
     onProfile: () => log.push('profile'),
     onSound: words.has('nosound') ? undefined : (on) => {
       log.push(`sound ${on}`);

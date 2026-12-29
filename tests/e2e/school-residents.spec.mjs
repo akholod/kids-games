@@ -92,9 +92,11 @@ test('nobody calls after a pupil who walks past', async ({ page, isMobile }) => 
   test.skip(isMobile, 'a standing phone has no place to walk past on one line with an end behind it');
   await start(page, { spot: 'hall' });
   await page.keyboard.down('ArrowRight');
-  await page.clock.runFor(5000); // past the stadium to the end of the yard
+  await page.clock.runFor(8000); // past the stadium and the hórreo to the end of the yard, where nobody lives (KG-18)
   await page.keyboard.up('ArrowRight');
   await page.clock.runFor(300);
+  expect(await spoken(page)).toEqual([]);
+  await walk(page, false, 'left', 800); // back to the last place, and he stops there
   expect(await spoken(page)).toEqual(['horreo']);
 });
 
@@ -458,6 +460,7 @@ const problems = (page, id, lang) =>
       };
       const prompt = document.querySelector('.school-prompt');
       if (prompt?.checkVisibility()) things['«Enter»'] = rect(prompt);
+      for (const el of document.querySelectorAll('#school .school-pointer')) things[`the pointer ${el.dataset.to}`] = rect(el);
       for (const [name, thing] of Object.entries(things))
         if (overlap(me, thing)) bad.push(`the bubble ${round(me)} covers ${name} ${round(thing)}`);
       const hit = (el) => {
@@ -550,24 +553,53 @@ for (const [width, height] of [
     await page.setViewportSize({ width, height });
     await start(page);
     await expect(page.locator('#school .school-resident')).toHaveCount(ALL.length);
-    const bad = await page.evaluate(() => {
-      const wrong = [];
-      for (const button of document.querySelectorAll('.school-resident')) {
-        const { resident: id } = button.dataset;
-        if (button.tabIndex !== -1) wrong.push(`${id} is in the way of Tab`);
-        button.scrollIntoView({ block: 'nearest' });
-        const r = button.getBoundingClientRect();
-        if (!button.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))) wrong.push(`${id} is covered`);
-        for (const other of document.querySelectorAll('.school-door')) {
-          const d = other.getBoundingClientRect();
-          if (other.dataset.place !== id && r.left < d.right - 1 && d.left < r.right - 1 && r.top < d.bottom - 1 && d.top < r.bottom - 1)
-            wrong.push(`${id} lies over the door ${other.dataset.place}`);
-        }
-      }
-      return wrong;
-    });
+    const bad = [];
+    for (const id of ALL) {
+      // the yard is wider than the screen (KG-18): the view goes there first, then what lies at its edges comes to rest
+      await resident(page, id).evaluate((button) => button.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' }));
+      await page.waitForTimeout(60); // the scroll event comes with a real frame, the clock of the page is stopped
+      await page.clock.runFor(500);
+      bad.push(
+        ...(await resident(page, id).evaluate((button) => {
+          const { resident: own } = button.dataset;
+          const wrong = [];
+          if (button.tabIndex !== -1) wrong.push(`${own} is in the way of Tab`);
+          const r = button.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+          if (!button.contains(hit)) wrong.push(`${own} is covered by ${hit?.outerHTML.slice(0, 80)}`);
+          for (const other of document.querySelectorAll('.school-door')) {
+            const d = other.getBoundingClientRect();
+            if (other.dataset.place !== own && r.left < d.right - 1 && d.left < r.right - 1 && r.top < d.bottom - 1 && d.top < r.bottom - 1)
+              wrong.push(`${own} lies over the door ${other.dataset.place}`);
+          }
+          return wrong;
+        })),
+      );
+    }
     expect(bad).toEqual([]);
   });
+
+test('a line said from afar: the pointers make room for the bubble', async ({ page, tap, isMobile }) => {
+  test.skip(!isMobile, 'a low lying phone has the least room');
+  await page.setViewportSize({ width: 740, height: 360 });
+  await start(page, { lang: 'es', spot: 'hall', motion: false });
+  await expect(page.locator('#school .school-pointer').first()).toBeVisible();
+  for (let i = 0; i < 4; i++) {
+    const line = await speaks(page, tap, 'stadium');
+    const over = await page.evaluate(() => {
+      const box = document.querySelector('.school-bubble').getBoundingClientRect();
+      return [...document.querySelectorAll('#school .school-pointer')]
+        .filter((el) => {
+          const r = el.getBoundingClientRect();
+          return r.left < box.right - 1 && r.right > box.left + 1 && r.top < box.bottom - 1 && r.bottom > box.top + 1;
+        })
+        .map((el) => el.dataset.to);
+    });
+    expect(over, line).toEqual([]);
+    await page.keyboard.press('Escape');
+    await expect(bubble(page)).toHaveCount(0);
+  }
+});
 
 // ---------- sounds ----------
 

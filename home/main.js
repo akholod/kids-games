@@ -126,10 +126,12 @@ export const start = async (wanted = () => true) => {
   /** The address is being followed: rooms open and close without new history entries. */
   let following = false;
 
-  /** History entries made here: { home: 'view' } for album and awards, { home: 'room', room } for an open room. */
+  /** History entries made here: { home: 'view' } for album and awards, { home: 'room', room } for an open room or the map ('map'). */
   const openView = (/** @type {string} */ name) => {
     playSound('page');
-    history.pushState({ home: 'view' }, '', `#${name}`);
+    // the hall chosen on the map leads to the awards: they take the entry of the map
+    const isFromMap = history.state?.home === 'room' && history.state.room === 'map';
+    history[isFromMap ? 'replaceState' : 'pushState']({ home: 'view' }, '', `#${name}`);
     follow();
   };
   /** The entry of a closed room is on its way out; a room opened meanwhile waits for that. */
@@ -139,6 +141,8 @@ export const start = async (wanted = () => true) => {
   const onRoom = (/** @type {string | null} */ id) => {
     if (following) return;
     if (closing) nextRoom = id;
+    // a place chosen on the map takes the entry of the map
+    else if (id && history.state?.home === 'room') history.replaceState({ home: 'room', room: id }, '');
     else if (id) history.pushState({ home: 'room', room: id }, '');
     else if (history.state?.home === 'room') {
       closing = true;

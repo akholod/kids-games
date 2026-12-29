@@ -475,18 +475,20 @@ test.describe('c: keyboard and mouse', () => {
     await walkTo(page, 'ArrowRight', 'pier');
     await page.keyboard.press('Enter');
     await isFocused(card(page, 'island').locator('a.school-play'));
+    const { feet } = await seen(page); // on a busy computer he may have come to the very end of the quay
     await page.keyboard.press('Escape');
     await expect(room(page)).toHaveCount(0);
-    expect(await pupilAt(page)).toBe('pier');
+    await isFocused(door(page, 'pier'));
+    expect((await seen(page)).feet).toEqual(feet);
   });
 
   test('reduced motion: one press of an arrow = the next place', async ({ page }) => {
     await school(page);
     await page.keyboard.press('ArrowRight');
     expect(await pupilAt(page)).toBe('stadium');
-    await page.keyboard.press('ArrowUp'); // the path to the quay
-    expect(['ark', 'pier', null]).toContain(await pupilAt(page));
-    await page.keyboard.press('ArrowLeft');
+    await page.keyboard.press('ArrowUp'); // the first path to the quay; on a lying screen the ark is right of it (KG-18)
+    expect(['ark', null]).toContain(await pupilAt(page));
+    await page.keyboard.press('ArrowRight');
     await expect.poll(() => pupilAt(page)).toBe('ark');
     await page.keyboard.press('Enter');
     await expect(card(page, 'religion')).toBeVisible();
@@ -1130,12 +1132,18 @@ test('k: no canvas: the doors, the rooms, the album and «continue» still work'
 
 // ---------- l. sizes, names, language ----------
 
-/** What is wrong with the controls that are on the screen: too small, covered, nameless. */
+/** What is wrong with the controls: too small, covered, nameless. What is on the map is looked at after the view has moved to it. */
 const badControls = (page) =>
-  page.evaluate(() => {
+  page.evaluate(async () => {
     const inside = document.querySelector('.school-room') || document.getElementById('school');
+    const view = document.querySelector('.school-view');
+    const { scrollLeft, scrollTop } = view;
     const bad = [];
-    for (const el of inside.querySelectorAll('a, button')) {
+    // the pointers at the edges come and go with the view: they have their own tests
+    for (const el of inside.querySelectorAll('a, button:not(.school-pointer)')) {
+      const [x, y] = [view.scrollLeft, view.scrollTop];
+      if (view.contains(el)) el.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'instant' });
+      if (view.scrollLeft !== x || view.scrollTop !== y) await new Promise((resolve) => setTimeout(resolve, 400));
       const { left, top, width, height } = el.getBoundingClientRect();
       const name = (el.getAttribute('aria-label') || el.textContent).trim();
       const which = name || el.outerHTML.slice(0, 80);
@@ -1144,19 +1152,21 @@ const badControls = (page) =>
       const hit = document.elementFromPoint(left + width / 2, top + height / 2);
       if (!hit || !el.contains(hit)) bad.push(`${which}: covered by ${hit?.outerHTML.slice(0, 60)}`);
     }
+    view.scrollTo({ left: scrollLeft, top: scrollTop, behavior: 'instant' });
     return bad;
   });
-/** Nothing can be scrolled: not the page, not the scene, not the games of a room. */
+/** Nothing can be scrolled: not the page, not the games of a room. Only the map is wider than the screen (KG-18), but not higher. */
 const expectNoScroll = async (page, name) => {
   const extra = await page.evaluate(() =>
     [document.documentElement, ...document.querySelectorAll('.school-view, .school-games')].map((el) => {
       const { overflowX, overflowY } = getComputedStyle(el);
-      // a hidden rest cannot be scrolled: the scene ends with a part of its last pixel (< 6 px)
-      const rest = (overflow, px) => (/hidden|clip/.test(overflow) && px < 6 ? 0 : px);
+      const isMap = el.matches('.school-view');
+      // the scene ends with a part of its last pixel (< 6 px)
+      const rest = (overflow, px) => ((isMap || /hidden|clip/.test(overflow)) && px < 6 ? 0 : px);
       return {
         what: el.className || 'page',
         down: rest(overflowY, el.scrollHeight - el.clientHeight),
-        aside: rest(overflowX, el.scrollWidth - el.clientWidth),
+        aside: isMap ? 0 : rest(overflowX, el.scrollWidth - el.clientWidth),
       };
     }),
   );
@@ -1282,16 +1292,18 @@ test('m: standing still: no animation frames, at most 8 small repaints a second,
   await school(page, { motion: true });
   await stopClock(page);
   await page.clock.runFor(1000);
-  const scene = await page.evaluate(() => {
-    const { width, height } = document.querySelector('.school-scene > canvas');
-    return width * height;
+  // scene px of what is seen: the world is much bigger, and only what is seen is painted (KG-18)
+  const view = await page.evaluate(() => {
+    const canvas = document.querySelector('.school-scene > canvas');
+    const { clientWidth, clientHeight } = document.querySelector('.school-view');
+    return (clientWidth * clientHeight) / (Number.parseFloat(canvas.style.width) / canvas.width) ** 2;
   });
   await page.locator('#school .school-next').dispatchEvent('pointerdown'); // the player is here
   const still = await during(page, 2000);
   expect(still.frames).toBe(0);
   expect(still.paints).toBeGreaterThan(0);
   expect(still.paints).toBeLessThanOrEqual(16);
-  expect(still.pixels / still.paints).toBeLessThan(scene * 0.15);
+  expect(still.pixels / still.paints).toBeLessThan(view * 0.15);
   await page.clock.runFor(20_000);
   expect(await during(page, 5000)).toMatchObject({ frames: 0, paints: 0 });
 
@@ -1302,7 +1314,7 @@ test('m: standing still: no animation frames, at most 8 small repaints a second,
   const walk = await seen(page);
   expect(walk.frames).toBeGreaterThan(5);
   expect(walk.paints).toBeLessThanOrEqual(walk.frames + 4); // + the small movements
-  expect(walk.pixels / walk.paints).toBeLessThan(scene * 0.25);
+  expect(walk.pixels / walk.paints).toBeLessThan(view * 0.25);
   await page.clock.runFor(1300);
   await expect(room(page)).toBeVisible();
   expect(await during(page, 3000), 'behind an open room').toMatchObject({ frames: 0, paints: 0 });
