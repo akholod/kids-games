@@ -60,9 +60,10 @@ export default defineConfig({
       grepInvert: /@laptop/,
     },
     // Cross-browser checks of the «what's new» dialog only (iPad/iPhone Safari, Android Chrome, desktop Safari).
+    // It draws in software, in docker: a click may have to wait long.
     // WebKit = Playwright's own build (`pnpm exec playwright install webkit`); channel '' = no system Chrome (undefined would not override the top-level 'chrome').
-    { name: 'ipad', testMatch: /news\.spec/, use: { ...devices['iPad (gen 7)'], channel: '' } },
-    { name: 'iphone', testMatch: /news\.spec/, use: { ...devices['iPhone 13'], channel: '' } },
+    { name: 'ipad', testMatch: /news\.spec/, use: { ...devices['iPad (gen 7)'], channel: '', actionTimeout: 20_000 } },
+    { name: 'iphone', testMatch: /news\.spec/, use: { ...devices['iPhone 13'], channel: '', actionTimeout: 20_000 } },
     {
       name: 'android',
       testMatch: /news\.spec/,
@@ -71,7 +72,7 @@ export default defineConfig({
     {
       name: 'safari',
       testMatch: /news\.spec/,
-      use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 }, channel: '' },
+      use: { ...devices['Desktop Safari'], viewport: { width: 1280, height: 800 }, channel: '', actionTimeout: 20_000 },
     },
   ].filter((p) => WEBKIT === ['ipad', 'iphone', 'safari'].includes(p.name)),
 });

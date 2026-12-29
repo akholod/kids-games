@@ -434,6 +434,8 @@ test('a scene fits the height that the page leaves for it', { tag: '@laptop' }, 
       document.querySelector('main').insertAdjacentHTML('beforebegin', `<div id="header" style="height:${px}px"></div>`);
     }, header);
     await show(page, { ...TYPES.label[1], type: 'label' });
+    // the size is worked out by a ResizeObserver: before the next frame is painted, not at once
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     const got = await page.evaluate(() => ({
       over: document.documentElement.scrollHeight - innerHeight,
       height: document.querySelector('.scene').getBoundingClientRect().height,

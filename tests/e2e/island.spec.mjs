@@ -412,7 +412,7 @@ const slowFrames = (page) =>
 for (const kind of ['2d', '3d']) {
   test(`the speed test in ${kind}: report, copy, the own island is back`, async ({ page, tap, hasTouch }) => {
     test.skip(kind === '3d' && hasTouch, 'software WebGL: once is enough');
-    test.slow(); // 13 s alone, much longer when other workers draw too
+    test.setTimeout(300_000); // 13 s alone, minutes when other workers draw too
     await slowFrames(page);
     await page.addInitScript(() => {
       window.__copied = [];
@@ -441,7 +441,7 @@ for (const kind of ['2d', '3d']) {
 
     await tap(button(page, 'test'));
     const result = page.locator('#isl-result');
-    await expect(result).toBeVisible({ timeout: 80_000 });
+    await expect(result).toBeVisible({ timeout: 240_000 });
     await expect(isl(page)).not.toHaveClass(/is-testing/);
     await expectNoCyrillic(page, 'result');
     const report = await result.getAttribute('data-report');
