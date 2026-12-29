@@ -212,6 +212,11 @@
       for (const [i, m] of [79, 84, 88].entries()) bell(d, i * 0.09, m, 0.4, 0.1);
       for (const m of [91, 84]) bell(d, 0.29, m, 0.9, 0.09);
     },
+    // a resident of the school opens his mouth: two soft syllables, the second one a little higher, like «hey there»
+    talk(d) {
+      tone(d, 0, 330, 0.075, 0.13, { type: 'triangle', to: 392, a: 0.01 });
+      tone(d, 0.09, 415, 0.11, 0.12, { type: 'triangle', to: 494, a: 0.01 });
+    },
     // ---- The island (games/island): a house lands on the grass, wood on earth, and two sparks fly up
     build(d) {
       tone(d, 0, 165, 0.17, 0.26, { to: 72, a: 0.004 });

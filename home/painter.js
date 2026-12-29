@@ -2,6 +2,8 @@
 // the pupil, a room that lights up, a tag, the patches that move by themselves, snowflakes.
 import { noise, Pixels } from './pixel.js';
 import { drawPupil, playerColors } from './pupil.js';
+import { drawResident, residentBox } from './residents-art.js';
+import { RESIDENTS } from './residents.js';
 import { badgePoint, drawBadge, drawChoice, drawInFront, drawSchool } from './scene.js';
 
 /** Scene pixels around the pupil's feet that belong to him. */
@@ -74,6 +76,29 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
       .filter((id) => due[id] > 0)
       .map(badge);
 
+  /** Who speaks and shows his second picture now: a place. @type {string | null} */
+  let speaker = null;
+  /** The residents of the plan. A drawing that fails leaves its place empty, the school goes on. @type {Record<string, Box>} */
+  const residents = {};
+  const residentCanvas = (/** @type {string} */ id, /** @type {boolean} */ isSpeaking) =>
+    cached(`resident ${id} ${isSpeaking}`, () => {
+      const g = new Pixels(residents[id].w, residents[id].h);
+      drawResident(g, RESIDENTS[id], 0, 0, isSpeaking);
+      return bake(g);
+    });
+  for (const id of Object.keys(plan.places)) {
+    try {
+      const box = residentBox(plan, id);
+      if (!box) continue;
+      residents[id] = box;
+      residentCanvas(id, false);
+      residentCanvas(id, true);
+    } catch (error) {
+      delete residents[id];
+      console.warn(`No resident at ${id}:`, error);
+    }
+  }
+
   // Snow falls outside only.
   const { building, shape } = plan;
   const outdoors = (/** @type {number} */ x, /** @type {number} */ y) =>
@@ -113,6 +138,12 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
     /** The whole scene. @type {Box} */
     all: { x: 0, y: 0, w: plan.width, h: plan.height },
     pupilBox,
+    /** Where the residents are, by place. */
+    residents,
+    /** The boards with the names, by place; the hall has none. @type {Record<string, Box>} */
+    signs: scene.signs,
+    /** The red tags that hang now. @returns {Box[]} */
+    tags: () => badges().map(({ box }) => box),
     /** The part of the scene that changes when a place lights up. @returns {Box} */
     choiceBox: (/** @type {string} */ id) => choice(id).box,
 
@@ -132,11 +163,19 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
         const { box, canvas } = choice(view.chosen);
         if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
       }
+      const drawResidents = (/** @type {string[]} */ ids) => {
+        for (const id of ids)
+          if (residents[id] && changed(residents[id])) ctx.drawImage(residentCanvas(id, id === speaker), residents[id].x, residents[id].y);
+      };
+      drawResidents(Object.keys(residents));
       for (const { box, canvas } of badges()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
       const pupil = pupilBox(view);
       if (changed(pupil)) {
         ctx.drawImage(pupilCanvas(view.dir, view.phase, view.dir === 'side' && view.flip), pupil.x, pupil.y);
-        if (view.onPath) for (const { box, canvas } of inFront()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+        if (view.onPath) {
+          for (const { box, canvas } of inFront()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+          drawResidents(['stadium', 'horreo']); // they stand before the things in front of the path
+        }
       }
       if (flakes.length) {
         ctx.fillStyle = SNOW;
@@ -160,6 +199,13 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
         boxes.push(flake);
       }
       return boxes;
+    },
+
+    /** The second picture of the resident who speaks; null = everybody is silent. Returns the rectangles to repaint. @returns {Box[]} */
+    setSpeaker(/** @type {string | null} */ id) {
+      const changed = speaker === id ? [] : [speaker, id].filter((place) => place && residents[place]);
+      speaker = id;
+      return changed.map((place) => residents[place]);
     },
 
     /** Day ↔ evening: the same drawing through another colour table. */

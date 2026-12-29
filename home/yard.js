@@ -400,9 +400,6 @@ export const ark = (g, x, y) => {
   g.row(X + 29, y - 32, 13, 'r2');
   g.row(X + 32, y - 35, 7, 'r2');
   snowcap(g, X + 28, y - 34, 15);
-  // dove
-  g.sprite(['..WW...', 'WWWW.W.', '.WWWWWO', '..WWW..'], X + 36, y - 46, { W: 'w', O: 'o1' });
-  g.dot(X + 43, y - 43, 'g2');
   // hull
   g.poly(
     [

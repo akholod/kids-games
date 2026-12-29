@@ -17,6 +17,8 @@ type KFSfxName =
   | 'page'
   | 'tap'
   | 'unlock'
+  // home: a resident of the school says something
+  | 'talk'
   // games/island
   | 'build'
   | 'road'

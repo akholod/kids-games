@@ -42,6 +42,14 @@ const flask = (g, x, y, c, k = 'round') => {
   else g.sprite(['KKKK', 'KWWK', 'KWWK', 'KCCK', 'KCCK', 'KCCK', '.KK.'], x, y - 7, { K: 'k0', W: 'b4', C: c });
 };
 
+const microscope = (g, x, y) =>
+  g.sprite(
+    ['...KKK...', '..KSSK...', '.KSSK....', 'KSSKKK...', '.KK..KK..', '......KK.', '..KKK.KK.', '.....KK..', '.KKKKKKK.', 'KSSSSSSSK'],
+    x,
+    y,
+    { K: 'k0', S: 's2' },
+  );
+
 /** A lamp on a post, `h` high. */
 const lantern = (g, x, y, h) => {
   const top = y - h;
@@ -81,6 +89,18 @@ export const FURNITURE = {
       flask(g, x + 24, y + 8, 'p2', 't');
     },
   ],
+  /** The microscope and the flasks on one shelf: the floor of the lab is for the terrarium and the lion. */
+  labshelf: [
+    32,
+    13,
+    (g, x, y) => {
+      g.box(x, y + 10, 32, 3, 'n3');
+      microscope(g, x + 1, y);
+      flask(g, x + 12, y + 10, 'r2');
+      flask(g, x + 20, y + 10, 'y1', 't');
+      flask(g, x + 25, y + 10, 'g3');
+    },
+  ],
   window: [
     18,
     18,
@@ -103,12 +123,7 @@ export const FURNITURE = {
     22,
     (g, x, y) => {
       desk(g, x, y - 12, 24, 's3');
-      g.sprite(
-        ['...KKK...', '..KSSK...', '.KSSK....', 'KSSKKK...', '.KK..KK..', '......KK.', '..KKK.KK.', '.....KK..', '.KKKKKKK.', 'KSSSSSSSK'],
-        x + 7,
-        y - 22,
-        { K: 'k0', S: 's2' },
-      );
+      microscope(g, x + 7, y - 22);
     },
   ],
   terrarium: [
@@ -286,6 +301,16 @@ export const FURNITURE = {
       g.dot(x + 7, y + 13, 'k0');
     },
   ],
+  /** «HI!» on a poster: on the map a bubble would look like the frog's words. */
+  greeting: [
+    24,
+    15,
+    (g, x, y) =>
+      g
+        .box(x, y, 24, 15, 'w', 'b0')
+        .box(x + 1, y + 1, 22, 13, null, 'b3')
+        .textCenter('HI!', x + 12, y + 4, 'b1'),
+  ],
   phonebox: [
     23,
     41,
@@ -322,6 +347,25 @@ export const FURNITURE = {
       g.text('3×4=12', x + 6, y + 4, 'w');
       g.text('7+8=?', x + 6, y + 14, 'y2');
       g.rect(x + 37, y + 23, 5, 1, 'w');
+    },
+  ],
+  /** For low rooms: it hangs between the resident and the red tag. */
+  smallboard: [
+    27,
+    26,
+    (g, x, y) => {
+      g.box(x, y, 27, 25, 'g1', 'n1');
+      g.row(x, y + 25, 27, 'n3');
+      g.text('3×4', x + 5, y + 4, 'w');
+      g.text('7+8', x + 5, y + 14, 'y2');
+    },
+  ],
+  tinyboard: [
+    27,
+    15,
+    (g, x, y) => {
+      g.box(x, y, 27, 14, 'g1', 'n1').row(x, y + 14, 27, 'n3');
+      g.text('3×4', x + 5, y + 4, 'w');
     },
   ],
   abacus: [

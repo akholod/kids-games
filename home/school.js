@@ -8,7 +8,10 @@ import { createHud } from './hud.js';
 import { createPainter } from './painter.js';
 import { layout, PLACES, roomsFor } from './places.js';
 import { usableKit, usableLook } from './pupil.js';
+import { nothingSaid, RESIDENTS, speak } from './residents.js';
+import { residentTapBox } from './residents-art.js';
 import { createRoom } from './room.js';
+import { createTalk } from './talk.js';
 import { TEXT } from './text.js';
 import { crisp, el, icon, playSound } from './ui.js';
 import {
@@ -30,11 +33,15 @@ import {
 const SPOT_KEY = 'kf-home-spot';
 const WALKED_KEY = 'kf-home-walked';
 const STARTED_KEY = 'kf-home-started';
+/** What the residents have said in this tab. */
+const SAID_KEY = 'kf-home-said';
 /** Small movements: 7 pictures a second, only for this long after the last touch. */
 const TICK_MS = 140;
 const AWAKE_MS = 20_000;
 /** A door opens this long after he has arrived. */
 const DOOR_MS = 160;
+/** Buttons are at least this big, CSS px. */
+const TAP_PX = 48;
 /** If the browser gives no animation frames, the room opens anyway. */
 const RUN_LIMIT_MS = 1300;
 
@@ -69,6 +76,19 @@ const recall = (/** @type {string} */ key) => {
   } catch {
     return null;
   }
+};
+
+/** What was said before, unless somebody broke it. @returns {SchoolSaid} */
+const recallSaid = () => {
+  const kept = recall(SAID_KEY);
+  const isObject = (/** @type {unknown} */ value) => !!value && typeof value === 'object' && !Array.isArray(value);
+  const isWhole =
+    isObject(kept) &&
+    isObject(kept.used) &&
+    Object.values(kept.used).every((list) => Array.isArray(list) && list.every(Number.isInteger)) &&
+    typeof kept.hint === 'string' &&
+    typeof kept.hinted === 'boolean';
+  return isWhole ? kept : nothingSaid();
 };
 
 /**
@@ -263,6 +283,130 @@ export const mountSchool = (root, options = {}) => {
   let doorTimer = 0;
   let runGuard = 0;
 
+  // ---- The residents ----
+
+  let said = recallSaid();
+  /** The place he has been at since he came there: its resident speaks once per arrival, not again after a few steps inside. */
+  let visited = /** @type {string | null} */ (null);
+  /** The words of the bubble for screen readers. */
+  const heard = el('span', 'school-door-name');
+  const talk = createTalk({
+    onGo: (to) => go(to),
+    onSpeaker: (place) => paint(painter.setSpeaker(place)),
+    onOver: () => endTalk(),
+  });
+  /** The bubble goes; what it had displaced comes back. */
+  const endTalk = () => {
+    if (hideTalk()) showPrompt();
+  };
+  const hideTalk = () => {
+    heard.remove();
+    return talk.hide();
+  };
+
+  /** What a bubble may not cover, CSS px of the scene. */
+  const aroundSpeaker = (/** @type {string} */ id, /** @type {string | null} */ to) => {
+    const { scale } = plan;
+    const css = (/** @type {import('./painter.js').Box} */ { x, y, w, h }) => ({ x: x * scale, y: y * scale, w: w * scale, h: h * scale });
+    const origin = scene.getBoundingClientRect();
+    const onScene = (/** @type {Element} */ part, /** @type {number} */ margin) => {
+      const { left, top, width, height } = part.getBoundingClientRect();
+      return { x: left - origin.left - margin, y: top - origin.top - margin, w: width + margin * 2, h: height + margin * 2 };
+    };
+    const [x, y] = positionOf(walker);
+    const speaker = css(painter.residents[id]);
+    const buttons = [...hud.header.querySelectorAll('a, button, .school-coins'), ...hud.footer.children, ...(pad ? [pad.element] : [])];
+    const { [id]: sign, ...signs } = painter.signs;
+    return {
+      speaker,
+      free: [
+        css(tapBoxes[id]),
+        css({ x: x - 11, y: y - 31, w: 22, h: 33 }),
+        ...(sign ? [css(sign)] : []),
+        ...(prompt.hidden || prompt.classList.contains('is-speech') ? [] : [onScene(prompt, 5)]),
+        ...buttons.map((button) => onScene(button, 9)),
+      ],
+      better: [
+        ...Object.values(signs),
+        ...painter.tags(), // he may be talking about one
+        ...Object.keys(tapBoxes)
+          .filter((other) => other !== id)
+          .map((other) => tapBoxes[other]),
+        ...(to && to !== id ? [painter.signs[to] ?? plan.places[to]] : []), // where the hint leads counts twice
+      ].map(css),
+      screen: onScene(view, -8),
+    };
+  };
+
+  /** The resident of a place says his next line. The school goes on without him if anything is wrong. */
+  const letSpeak = (/** @type {string} */ id) => {
+    if (room || covered() || !painter.residents[id]) return;
+    try {
+      const places = Object.fromEntries(Object.keys(plan.places).map((place) => [place, gamesOf(place)]));
+      const next = speak(id, { lang: data.lang, places, said });
+      if (!next) return;
+      const { line } = next;
+      said = next.said;
+      remember(SAID_KEY, said);
+      const isHere = line.to === id;
+      const box = talk.show(scene, id, line, `${isHere ? text().go : titleOf(line.to ?? id)} →`, aroundSpeaker(id, line.to), calm());
+      if (prompt.classList.contains('is-speech')) prompt.hidden = true; // one bubble at a time
+      if (plan.scrolls) {
+        const bottom = box.y + box.h + 8 - view.clientHeight;
+        if (view.scrollTop < bottom) view.scrollTop = bottom;
+      }
+      heard.lang = line.lang;
+      heard.textContent = line.text;
+      status.append(heard);
+      playSound('talk');
+    } catch (error) {
+      hideTalk();
+      console.warn('The resident is silent:', error);
+    }
+  };
+
+  /** After a walk with the arrows: he stands at a place now. */
+  const lookAround = () => {
+    const here = placeAt(walker);
+    if (!here || here === visited || room || held.size || walker.run || doorTimer) return;
+    visited = here;
+    letSpeak(here);
+  };
+
+  /** Their tap areas, scene px. @type {Record<string, import('./painter.js').Box>} */
+  let tapBoxes = {};
+  /** Before the first painting: a resident without a tap area is not there at all. */
+  const measureResidents = () => {
+    tapBoxes = {};
+    for (const id of Object.keys(painter.residents)) {
+      try {
+        tapBoxes[id] = residentTapBox(plan, id, Math.ceil(TAP_PX / plan.scale));
+      } catch (error) {
+        delete painter.residents[id];
+        console.warn(`No resident at ${id}:`, error);
+      }
+    }
+  };
+
+  /** Real buttons over the residents. The keyboard does not need them: they speak when the pupil comes. */
+  const makeResidents = () =>
+    Object.entries(tapBoxes).map(([id, { x, y, w, h }]) => {
+      const { scale } = plan;
+      const resident = el('button', 'school-resident');
+      resident.setAttribute('type', 'button');
+      resident.setAttribute('aria-label', text().residents[RESIDENTS[id]]);
+      resident.tabIndex = -1;
+      resident.dataset.resident = id;
+      Object.assign(resident.style, { left: `${x * scale}px`, top: `${y * scale}px`, width: `${w * scale}px`, height: `${h * scale}px` });
+      // the focus stays where it is: Enter goes on meaning the place the pupil is at
+      resident.addEventListener('mousedown', (event) => event.preventDefault());
+      resident.addEventListener('click', () => {
+        stayAwake();
+        if (!moving) letSpeak(id);
+      });
+      return resident;
+    });
+
   /** One frame of walking, on the map and in an open room. */
   const frame = (/** @type {number} */ now) => {
     frameId = 0;
@@ -283,6 +427,7 @@ export const mountSchool = (root, options = {}) => {
     if (room) moving = !!across && (key ? room.view.walk(across.key, seconds) : room.view.rest(across.key, across.base, seconds));
     else moving = !!walker.run || (!!key && stepWithKey(walker, key, seconds));
     if (moving) {
+      hideTalk();
       // a foot comes down at every even number; he starts with a foot in the air, so the first step is heard soon
       if (!wasMoving) stride = walker.run ? 3 : 1;
       const step = Math.floor(stride / 2);
@@ -294,6 +439,7 @@ export const mountSchool = (root, options = {}) => {
     else {
       redraw();
       follow();
+      if (placeAt(walker) !== visited) visited = null;
     }
     // a key held against a wall moves nothing: no frames until another key (two frames of the same time are not a wall)
     if (moving || (key && seconds <= 0)) frameId = requestAnimationFrame(frame);
@@ -314,6 +460,7 @@ export const mountSchool = (root, options = {}) => {
   const standStill = () => {
     frameTime = 0;
     showPrompt();
+    lookAround();
   };
   /** Stops everything that moves him. */
   const halt = () => {
@@ -322,6 +469,7 @@ export const mountSchool = (root, options = {}) => {
     clearTimeout(runGuard);
     frameId = frameTime = doorTimer = runGuard = 0;
     letGo();
+    hideTalk();
     across = null;
     moving = false;
     prompt.hidden = true;
@@ -332,6 +480,7 @@ export const mountSchool = (root, options = {}) => {
   const reach = (/** @type {string} */ id, /** @type {number} */ delay) => {
     halt();
     arriveAt(walker, id);
+    visited = id;
     redraw();
     follow();
     if (delay) doorTimer = window.setTimeout(() => enter(id), delay);
@@ -494,7 +643,8 @@ export const mountSchool = (root, options = {}) => {
   const showPrompt = () => {
     const id = placeAt(walker);
     if (id === 'hall' && !started && !data.last && !room) {
-      showAdvice();
+      if (talk.place()) prompt.hidden = true;
+      else showAdvice();
       return;
     }
     if (!id || room || held.size || walker.run || doorTimer || plan.compact || !walked) {
@@ -514,8 +664,15 @@ export const mountSchool = (root, options = {}) => {
     const above = !isRoom || spot.h >= 70;
     let left = above ? Math.max(spot.x + 2, Math.min(spot.x + spot.w - w - 2, x - w / 2)) : x + 12;
     if (!above && left + w > spot.x + spot.w && x - 12 - w > 2) left = x - 12 - w;
-    prompt.style.left = `${Math.max(2, Math.min(plan.width - w - 3, left)) * plan.scale}px`;
-    prompt.style.top = `${(y - (above ? 48 : 25)) * plan.scale}px`;
+    left = Math.max(2, Math.min(plan.width - w - 3, left));
+    let top = y - (above ? 48 : 25);
+    // not over the resident: over his head
+    const h = prompt.offsetHeight / plan.scale;
+    const resident = painter.residents[id];
+    if (resident && left < resident.x + resident.w && left + w > resident.x && top < resident.y + resident.h && top + h > resident.y)
+      top = resident.y - h - 1;
+    prompt.style.left = `${left * plan.scale}px`;
+    prompt.style.top = `${top * plan.scale}px`;
   };
 
   const nameDoors = () => {
@@ -599,10 +756,14 @@ export const mountSchool = (root, options = {}) => {
     halt();
     plan = layout({ width, height, dpr: devicePixelRatio, rooms: roomsFor(data.places), pad: padWanted() });
     if (walker) settle(walker, plan, keep);
-    else walker = createWalker(plan, keep);
+    else {
+      walker = createWalker(plan, keep);
+      visited = placeAt(walker);
+    }
 
     const { kit, look } = player();
     painter = createPainter({ plan, titleOf: signOf, ...light(), pierOpen: !isClosed('pier'), kit, look, due: dueByPlace() });
+    measureResidents();
     element.className = `school is-${plan.shape}${plan.compact ? ' is-compact' : ''}${plan.scrolls ? ' is-scrolling' : ''}${plan.pad ? ' has-pad' : ''}${ctx ? '' : ' is-plain'}`;
     element.style.setProperty('--u', `${Math.max(2, Math.round(plan.scale))}px`);
     canvas.width = plan.width;
@@ -612,7 +773,7 @@ export const mountSchool = (root, options = {}) => {
     // a scene that scrolls ends above the walking buttons: the water painted behind them is not needed
     scene.style.height = `${plan.height * plan.scale - (plan.scrolls && plan.pad ? plan.pad.deck : 0)}px`;
     scene.style.marginLeft = `${Math.floor((width - plan.width * plan.scale) / 2)}px`;
-    scene.replaceChildren(canvas, ...makeDoors(), prompt);
+    scene.replaceChildren(canvas, ...makeDoors(), ...(ctx ? makeResidents() : []), prompt);
     nameDoors();
 
     placePad();
@@ -696,6 +857,11 @@ export const mountSchool = (root, options = {}) => {
         roomKey(event);
         return;
       }
+      if (event.key === 'Escape' && talk.place()) {
+        event.preventDefault();
+        endTalk();
+        return;
+      }
       if ((event.key !== 'Enter' && event.key !== ' ') || event.repeat || !nothingFocused()) return;
       if (enterHere()) event.preventDefault();
       return;
@@ -736,10 +902,15 @@ export const mountSchool = (root, options = {}) => {
     // he walks now, so Enter must mean the place he is at, not the button that had the focus
     if (!nothingFocused()) scene.focus({ preventScroll: true });
     if (calm()) {
-      if (hopWithKey(walker, key)) stepSound();
+      if (hopWithKey(walker, key)) {
+        hideTalk();
+        stepSound();
+      }
+      if (placeAt(walker) !== visited) visited = null;
       redraw();
       follow();
       showPrompt();
+      lookAround();
       return;
     }
     if (walker.run) {
@@ -778,7 +949,10 @@ export const mountSchool = (root, options = {}) => {
       if (across && (other === 'left' || other === 'right') && other !== across.key) across = { key: other, base: room.view.spot().id };
       walkOn();
     } else if (held.size) walkOn();
-    else if (!frameId) showPrompt();
+    else if (!frameId) {
+      showPrompt();
+      lookAround();
+    }
   };
 
   /** The arrow of the pad that is held. @type {KFPadDirection | null} */
@@ -802,6 +976,14 @@ export const mountSchool = (root, options = {}) => {
   listen(window, 'blur', () => held.clear());
   listen(element, 'pointerdown', stayAwake);
   listen(element, 'focusin', stayAwake);
+  // a tap elsewhere ends the talk; so does a dialog, which takes the focus when it opens
+  listen(view, 'pointerdown', (/** @type {PointerEvent} */ { target }) => {
+    const part = /** @type {Element} */ (target);
+    if (!talk.contains(part) && !part.closest('.school-resident')) endTalk();
+  });
+  listen(document, 'focusin', (/** @type {FocusEvent} */ { target }) => {
+    if (/** @type {Element} */ (target).closest?.('dialog')) hideTalk();
+  });
   listen(window, 'pagehide', () => walker && remember(SPOT_KEY, keepPlace(walker)));
 
   /** Leaving in the middle of a run: he is simply there when the player comes back. */

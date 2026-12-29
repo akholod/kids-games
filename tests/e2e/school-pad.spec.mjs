@@ -601,7 +601,8 @@ for (const [season, time, ground] of [
 
 test('7: reduced motion: at most one step for a press, none for a press that leads nowhere, only the door for a room', async ({ page }) => {
   await school(page, { motion: false });
-  expect((await holdKey(page, 'ArrowLeft', 1000)).sounds.map(({ name }) => name)).toEqual(['step']);
+  // one step, and the frog who lives there says hello (KG-20)
+  expect((await holdKey(page, 'ArrowLeft', 1000)).sounds.map(({ name }) => name)).toEqual(['step', 'talk']);
   for (let i = 0; i < 4; i++) await holdKey(page, 'ArrowLeft', 50); // to the end of the floor
   expect((await holdKey(page, 'ArrowLeft', 1000)).sounds).toEqual([]);
   await during(page, 0);

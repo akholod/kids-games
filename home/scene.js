@@ -36,7 +36,8 @@ const LIGHTS = ['l1', 'r2', 'l3', 't2', 'q1'];
 
 /**
  * wall, dot: wallpaper and its pattern; panel: the lower wall and its boards; floor: colour, joints, front edge;
- * hang: [prop, place 0–1 across the room, lower by px]; stand: [prop, place 0–1, only in rooms at least this high];
+ * hang: [prop, place 0–1 across the room, lower by px, only in rooms at least … and at most … high];
+ * stand: [prop, place 0–1]. The left third belongs to the resident (home/residents-art.js); BY_RESIDENT = right behind him;
  * inside: furniture of the opened room, left to right.
  * @typedef {object} RoomStyle
  * @property {string} wall
@@ -45,10 +46,13 @@ const LIGHTS = ['l1', 'r2', 'l3', 't2', 'q1'];
  * @property {[string, string, string]} floor
  * @property {boolean} [tiles]
  * @property {boolean} [bunting]
- * @property {[string, number, number][]} [hang]
- * @property {[string, number, number?][]} [stand]
+ * @property {[string, number, number, number?, number?][]} [hang]
+ * @property {[string, number][]} [stand]
  * @property {{ hang: string[], stand: string[] }} inside
  */
+
+/** @see RoomStyle */
+const BY_RESIDENT = -1;
 
 /** @type {Record<string, RoomStyle>} */
 const STYLES = {
@@ -59,23 +63,20 @@ const STYLES = {
     floor: ['s3', 's2', 'w'],
     tiles: true,
     hang: [
-      ['flower', 0.03, 2],
-      ['flasks', 0.44, 3],
+      ['flower', 0.03, 1, 70],
+      ['labshelf', 0.46, 2],
     ],
-    stand: [
-      ['micro', 0.04],
-      ['terrarium', 1],
-    ],
+    stand: [['terrarium', 1]],
     inside: { hang: ['window', 'flasks', 'flower', 'flasks', 'window'], stand: ['skeleton', 'micro', 'terrarium', 'skeleton'] },
   },
   library: {
     wall: 'n4',
     dot: 'n3',
     floor: ['r1', 'r0', 'r2'],
-    hang: [['abc', 0.62, 1]],
+    hang: [['abc', 0.4, 1, 70]],
     stand: [
-      ['shelfA', 0],
-      ['armchair', 1],
+      ['shelfA', 1],
+      ['armchair', BY_RESIDENT],
     ],
     inside: { hang: ['window', 'abc', 'clockp', 'abc', 'window'], stand: ['shelfA', 'armchair', 'shelfB', 'shelfA'] },
   },
@@ -88,10 +89,7 @@ const STYLES = {
       ['map', 0.05, 1],
       ['balloon', 0.97, 0],
     ],
-    stand: [
-      ['bigglobe', 0.12],
-      ['compass', 0.97],
-    ],
+    stand: [['bigglobe', 0.75]],
     inside: { hang: ['balloon', 'map', 'window', 'map', 'balloon'], stand: ['bigglobe', 'compass', 'lowshelf', 'bigglobe'] },
   },
   english: {
@@ -100,11 +98,8 @@ const STYLES = {
     panel: ['q1', 'r2'],
     floor: ['b2', 'b1', 'b3'],
     bunting: true,
-    hang: [['hi', 0.62, 8]],
-    stand: [
-      ['phonebox', 0.05],
-      ['bus', 1],
-    ],
+    hang: [['greeting', 0.5, 9, 60]],
+    stand: [['phonebox', 0.97]],
     inside: { hang: ['abc', 'hi', 'window', 'abc', 'hi'], stand: ['phonebox', 'bus', 'lowshelf', 'phonebox'] },
   },
   math: {
@@ -112,11 +107,12 @@ const STYLES = {
     dot: 'w',
     panel: ['o1', 'y1'],
     floor: ['n3', 'n2', 'n4'],
-    hang: [['board', 0.05, 1]],
-    stand: [
-      ['pencils', 0.04, 70],
-      ['blocks', 0.97],
+    hang: [
+      ['board', 0.05, 1, 70],
+      ['smallboard', 0.53, 1, 56, 69],
+      ['tinyboard', 0.53, 1, 0, 55],
     ],
+    stand: [['blocks', 0.97]],
     inside: { hang: ['window', 'board', 'abacus', 'board', 'window'], stand: ['blocks', 'pencils', 'lowshelf', 'blocks'] },
   },
   art: {
@@ -259,13 +255,14 @@ const drawRoom = (
   g.clip(x, y, w, h, () => {
     drawShell(g, x, y, w, h, style, FLOOR);
     if (style.bunting) drawBunting(g, x + 2, y + 17, w - 4);
-    for (const [name, share, lower] of /** @type {[string, number, number][]} */ (hang)) {
+    for (const [name, share, lower, minH = 0, maxH = 99] of /** @type {RoomStyle['hang']} */ (hang)) {
       const [propW, , draw] = FURNITURE[name];
-      draw(g, x + 2 + Math.round((w - 4 - propW) * share), under + lower);
+      if (h >= minH && h <= maxH) draw(g, x + 2 + Math.round((w - 4 - propW) * share), under + lower);
     }
-    for (const [name, share, minH] of /** @type {[string, number, number?][]} */ (stand)) {
+    for (const [name, share] of /** @type {RoomStyle['stand']} */ (stand)) {
       const [propW, , draw] = FURNITURE[name];
-      if (h >= (minH ?? 0)) draw(g, x + 1 + Math.round((w - 2 - propW) * share), y + h - FLOOR);
+      const left = share === BY_RESIDENT ? Math.floor(w / 4 - 14) : 1 + Math.round((w - 2 - propW) * share);
+      draw(g, x + left, y + h - FLOOR);
     }
     if (festive) drawGarland(g, x + 1, y, w - 2);
     // walls and ceiling throw a soft shadow into the room

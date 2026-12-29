@@ -220,3 +220,23 @@ interface SchoolWalker {
   /** Looks to the left. */
   flip: boolean;
 }
+
+// ---- The residents (home/residents.js) ----
+
+type SchoolResident = 'coach' | 'frog' | 'alien' | 'lion' | 'midas' | 'penguin' | 'cow' | 'dove';
+
+/** What has been said in this tab: the greetings used at each place, the last hint, and whether the last line was a hint. */
+interface SchoolSaid {
+  used: Record<string, number[]>;
+  hint: string;
+  hinted: boolean;
+}
+
+interface SchoolLineSaid {
+  who: SchoolResident;
+  kind: 'chat' | 'due' | 'fresh';
+  text: string;
+  lang: SchoolLang | 'en';
+  /** The place a hint leads to (may be the resident's own one); null for a greeting. */
+  to: string | null;
+}

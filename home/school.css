@@ -61,7 +61,7 @@
 .school-btn.is-icon { width: 54px; padding: 0; }
 .school :is(a, button).school-frame:active { background-image: linear-gradient(#0000001f 0 0); }
 /* pressed: the thick edge moves to the top */
-.school :is(.school-head, .school-foot, .school-room-head) :is(a, button).school-frame:active {
+.school :is(.school-head, .school-foot, .school-room-head, .school-bubble) :is(a, button).school-frame:active {
   box-shadow:
     0 calc(var(--u) * -1) 0 var(--ink),
     0 var(--u) 0 var(--ink),
@@ -96,6 +96,25 @@
 /* The pupil says it: a bubble with a tail, flat, so nobody takes it for a button */
 .school-prompt.is-speech { justify-content: center; height: auto; min-height: 40px; margin-top: -8px; padding: 7px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); color: var(--ink); font-size: 17px; line-height: 1.15; text-align: center; white-space: normal; }
 .school-prompt.is-speech::after { content: ''; position: absolute; left: var(--tail); top: 100%; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--paper); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); }
+/* A resident says it: the same paper, wherever there is room for it (home/talk.js). The button of a hint is raised like every button */
+.school-resident { position: absolute; padding: 0; border: 0; background: none; }
+.school-bubble { position: absolute; z-index: 1; display: grid; gap: 9px; padding: 10px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); color: var(--ink); font-size: 18px; font-weight: 750; line-height: 1.22; text-align: center; animation: school-bubble 0.12s ease-out; }
+@keyframes school-bubble { from { opacity: 0; } }
+/* a low screen: the button beside the words */
+.school-bubble.is-row { grid-auto-flow: column; gap: 14px; align-items: center; }
+.school-bubble-text { text-wrap: balance; }
+.school-bubble-word { white-space: nowrap; }
+.school .school-bubble-go { --u: 3px; height: 48px; margin: 3px 0; padding: 0 12px; }
+/* the tail: an ink triangle, on it a paper one; the middle of its square lies on the edge of the bubble */
+.school-tail { position: absolute; z-index: 1; width: 28px; height: 28px; margin: -14px; pointer-events: none; animation: school-bubble 0.12s ease-out; }
+.school-tail::before,
+.school-tail::after { content: ''; position: absolute; inset: 0; background: var(--ink); clip-path: polygon(1px 14px, 27px 14px, 14px 28px); }
+.school-tail::after { background: var(--paper); clip-path: polygon(5px 13px, 23px 13px, 14px 23px); }
+.school-tail[data-side='below'] { rotate: 180deg; }
+.school-tail[data-side='left'] { rotate: -90deg; }
+.school-tail[data-side='right'] { rotate: 90deg; }
+.school.is-compact .school-bubble:not(.is-row) { gap: 7px; }
+.school.is-compact .school-bubble { padding: 8px 12px; font-size: 17px; }
 .school kbd { padding: 3px 8px 5px; background: var(--ink); box-shadow: inset 0 -3px 0 #504e78; color: #ffeb90; font: inherit; font-size: 0.94em; font-weight: 900; }
 
 /* No canvas: the doors become plain cards */
