@@ -36,7 +36,7 @@ const eachSize = (title, run) => {
 const pointer = (page, to) => page.locator(`#school button.school-pointer${to ? `[data-to="${to}"]` : ''}`);
 const map = (page) => page.locator('#school .school-map');
 const onMap = (page, id) => map(page).locator(`button.school-map-place[data-place="${id}"]`);
-const inRoom = (page, slug) => room(page).locator(`.school-game[data-slug="${slug}"] a.school-play`);
+const inRoom = (page, slug) => room(page).locator(`.school-game[data-slug="${slug}"] a[data-focus="play"]`);
 const placeOf = (page) =>
   page.evaluate(() => {
     const [x, y] = window.__seen.feet;

@@ -1,6 +1,6 @@
 // The way to «Острів знань» / «La isla del saber»: the island far away on the sea, and the room «pier» — the end of a wooden jetty with
 // a sailing boat at it. No walls here: the cards of the games hang over the sea, the pupil walks on the boards.
-import { clearOf, FURNITURE, spreadProps } from './furniture.js';
+import { clearOf, drawLadder, spreadProps } from './furniture.js';
 import { noise } from './pixel.js';
 import { cloud, groundTiles, sky, snowcap, sunMoon, water } from './yard.js';
 
@@ -320,10 +320,10 @@ const gull = (/** @type {Pixels} */ g, x, y, flip = false) =>
  */
 export const drawPier = (g, { compact, festive, evening, walk }) => {
   const { width, height } = g;
-  const { lines, stops, left, head, top, bottom, foot, from, to } = walk;
-  const deck = compact ? height : lines.at(-1) - 6;
+  const { lines, ladder, stops, wall, head, top, from, to } = walk;
+  const deck = lines[0] - 6;
   /** The sea must begin above this. */
-  const base = compact ? lines[0] - 12 : deck - 34;
+  const base = deck - 34;
   const above = top - head;
   const beside = width - to;
 
@@ -338,9 +338,7 @@ export const drawPier = (g, { compact, festive, evening, walk }) => {
 
   // the boat lies at the right of the cards; a small one sails near the island when there is no room
   const boatX = Math.round((to + width) / 2) - (compact ? 0 : 4);
-  const boatSize = compact
-    ? Math.min(2, (beside - 8) / 32, (lines[0] - head - 2) / 28)
-    : Math.min(2.4, (beside - 24) / 33, (deck - head - 6) / 29);
+  const boatSize = Math.min(2.4, (beside - (compact ? 8 : 24)) / 33, (deck - head - 6) / 29);
 
   sky(g, width, horizon);
   const sunX = isOver ? width - 26 : beside > 60 ? Math.round(compact ? to + 18 : boatX + beside * 0.22) : from - 18;
@@ -360,37 +358,23 @@ export const drawPier = (g, { compact, festive, evening, walk }) => {
     gull(g, islandX - ISLAND[size].half - 6, horizon - 20, true);
   }
 
-  if (compact) {
-    const under = height - foot - bottom;
-    if (under > 44) {
-      const k = Math.min(2.2, (under - 12) / 28);
-      const y = height - foot - 8;
-      sailBoat(g, width >> 1, y, k, festive);
-      foam(g, (width >> 1) - Math.round(15 * k), (width >> 1) + Math.round(16 * k), y + Math.round(2 * k));
-    } else if (boatSize >= 1) sailBoat(g, boatX, lines[0] - Math.round(3 * boatSize), boatSize, festive); // behind the walkway
-    for (const y of lines) {
-      posts(g, everyPost(left + 10, width), y + 5, 14);
-      drawWalkway(g, left, y, width - left);
-    }
-    if (from - left > 22 && (isOver || beside > 60)) FURNITURE.lowLantern[2](g, from - 21, lines[0]);
-    return g;
-  }
-
   if (boatSize >= 1.3) {
     sailBoat(g, boatX, deck - 4, boatSize, festive);
     foam(g, boatX - Math.round(14 * boatSize), boatX + Math.round(15 * boatSize), deck - 4 + Math.round(1.4 * boatSize));
   } else sailBoat(g, Math.min(width - 20, islandX + ISLAND[size].half + 34), horizon + 4, 1, festive);
-  // the upper rows of a tablet
-  for (const y of lines.slice(0, -1)) {
+  // the upper floor of a standing screen
+  for (const y of lines.slice(1)) {
     posts(g, [8, (width >> 1) - 2, width - 13], y + 5, deck - y - 5, false);
     drawWalkway(g, 0, y, width);
   }
   drawDeck(g, deck, width, height);
+  if (ladder !== null) drawLadder(g, ladder, lines[1], lines[0]);
   const step = width / Math.max(3, Math.round(width / 90));
   const ends = Array.from({ length: Math.round(width / step) + 1 }, (_, i) => clearOf(stops, Math.round(i * step) - 2, 5, width) + 2);
   drawRopes(g, ends, deck);
   const lamp = Math.min(from, beside) < 26 ? 'lowLantern' : 'lantern';
-  spreadProps(width > 250 ? [lamp, 'bricks', 'rod', lamp] : [lamp, 'bricks', lamp], 8, width - 8, (draw, x, w) => {
+  const things = width > 250 ? ['bricks', 'rod'] : ladder === null ? ['bricks'] : []; // a narrow jetty has the ladder in its middle
+  spreadProps([lamp, ...things, lamp], wall[0] - 4, wall[1] + 4, (draw, x, w) => {
     const free = clearOf(stops, x, w, width);
     g.shadow(Math.round(free + w / 2) + 2, deck + 2, w >> 1, 2);
     draw(g, free, deck + 2);

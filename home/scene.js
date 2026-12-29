@@ -1,6 +1,6 @@
 // The picture of the school, drawn from its plan (home/places.js). It is painted once per screen size, language and season;
 // what moves by itself comes back as small patches. Room interiors use the same furniture, spread wider.
-import { clearOf, FURNITURE, spreadProps } from './furniture.js';
+import { clearOf, drawLadder, FURNITURE, spreadProps } from './furniture.js';
 import { farShore, glitter, sunX, valley } from './landscape.js';
 import { drawPier, farIsland, ISLAND } from './pier.js';
 import { noise, Pixels } from './pixel.js';
@@ -844,15 +844,13 @@ const moversOf = (
 
 /**
  * The inside of an opened room, behind its games. `walk` = where the pupil walks, measured from the cards (home/room.js):
- *   lines   the ground under his feet, one per row of games, from top to bottom
- *   shelf   phones: he walks on wooden shelves the pictures stand on; else on floors: the lowest is the room's own, the others are
- *           upper floors
- *   stops   where he stands at the games of the lowest row: no furniture there
- *   left    where a shelf begins; top, bottom = the games; head = the end of the header; foot = height of the strip of the buttons at the bottom edge
- *   from, to = the left and the right edge of the games
+ *   lines   the ground under his feet, one per floor, the lowest first: that is the room's own, the others are upper floors
+ *   ladder  the middle of the ladder between two floors; null = there is one floor
+ *   stops   where he stands at the games of the lowest floor: no furniture there
+ *   wall    furniture stands between these two
+ *   top, bottom = the games; from, to = their left and right edge; head = the end of the header
  * @typedef {{
- *   lines: number[], stops: number[], shelf: boolean, left: number, from: number, to: number, head: number, top: number, bottom: number,
- *   foot: number,
+ *   lines: number[], ladder: number | null, stops: number[], wall: number[], from: number, to: number, head: number, top: number, bottom: number,
  * }} RoomGround
  * @param {string} id @param {number} width @param {number} height
  * @param {{ compact: boolean, winter: boolean, tree: boolean, evening: boolean, walk: RoomGround }} options
@@ -862,9 +860,9 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
   if (id === 'pier') return drawPier(g, { compact, festive, evening, walk });
   const style = styleOf(id);
   const { hang, stand } = style.inside;
-  const { lines, stops, shelf, left, head, top, bottom, foot } = walk;
+  const { lines, ladder, stops, wall, head, top, bottom } = walk;
   // the wall ends a little behind his heels
-  const f = shelf ? Math.max(bottom + 6, height - Math.max(foot + 4, 12)) : lines.at(-1) - 6;
+  const f = lines[0] - 6;
   drawShell(g, 0, 0, width, height, style, height - f);
   if (style.panel && f - bottom < 60) drawPanel(g, 0, f - 52, width, 50, style.panel);
   if (style.bunting) drawBunting(g, 0, 27, width);
@@ -880,29 +878,20 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
   if (festive) drawGarland(g, 0, compact ? 29 : 25, width);
 
   // the furniture stands along the back wall, he walks in front of it; it leaves the places where he stops
-  if (!shelf || f - bottom > 40)
-    spreadProps(width > 250 ? stand : stand.slice(0, 3), (shelf ? left : 0) + 12, width - 12, (draw, from, w) => {
-      const x = shelf ? from : clearOf(stops, from, w, width);
-      g.shadow(Math.round(x + w / 2) + 2, f + 2, w >> 1, 2);
-      draw(g, x, f + 2);
-    });
+  // on a narrow screen the ladder stands in the middle
+  const things = width > 250 ? stand : stand.slice(0, 3).filter((_, i) => i !== 1 || ladder === null);
+  spreadProps(things, wall[0], wall[1], (draw, from, w) => {
+    const x = clearOf(stops, from, w, width);
+    g.shadow(Math.round(x + w / 2) + 2, f + 2, w >> 1, 2);
+    draw(g, x, f + 2);
+  });
   g.darken(0, f, width, 3, 5);
 
-  if (shelf) for (const y of lines) drawPlank(g, left, y, width - left);
-  else for (const y of lines.slice(0, -1)) drawUpperFloor(g, y, width, style);
+  for (const y of lines.slice(1)) drawUpperFloor(g, y, width, style);
+  if (ladder !== null) drawLadder(g, ladder, lines[1], lines[0]);
 
   g.darken(0, 0, width, 24, 8).darken(0, 24, width, 3, 4);
   return g.light(0, 0, width, height);
-};
-
-/** A shelf 4 px thick with its shadow on the wall. */
-const drawPlank = (/** @type {Pixels} */ g, x, y, w) => {
-  g.darken(x, y + 5, w, 3, 8);
-  g.rect(x, y, w, 5, 'k0')
-    .rect(x, y, w, 4, 'n3')
-    .row(x, y, w, 'n5')
-    .row(x, y + 3, w, 'n1');
-  for (let i = x + 9; i < x + w; i += 26) g.col(i, y + 1, 2, 'n2');
 };
 
 /** The floor between two storeys: boards, a beam under them, a shadow on the wall below. */

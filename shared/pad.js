@@ -13,6 +13,25 @@
 /** Touch is the main way to point here. A laptop with a touch screen and a mouse is not such a device. */
 export const wantsPad = () => matchMedia('(pointer: coarse)');
 
+/**
+ * Browsers make no click while another finger holds an arrow, so a touch on a button beside the pad acts by itself, on release.
+ * @param {HTMLElement} button @param {() => void} run @param {AbortSignal} [signal]
+ */
+export const onTap = (button, run, signal) => {
+  button.addEventListener('touchstart', (event) => event.cancelable && event.preventDefault(), { passive: false, signal });
+  button.addEventListener(
+    'touchend',
+    (event) => {
+      if (event.cancelable) event.preventDefault(); // no click after it on whatever has opened under the finger
+      const [{ clientX, clientY }] = event.changedTouches;
+      const { left, top, right, bottom } = button.getBoundingClientRect();
+      if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom) run();
+    },
+    { signal },
+  );
+  for (const type of ['contextmenu', 'selectstart']) button.addEventListener(type, (event) => event.preventDefault(), { signal });
+};
+
 /** @type {KFPadSize} */
 const DEFAULTS = { shape: 'cross', arrow: 56, line: 3 };
 
@@ -184,16 +203,8 @@ export const createPad = (options) => {
     button.tabIndex = -1;
     button.className = 'kf-pad-action is-off';
     button.append(word);
-    // Browsers make no click while another finger holds an arrow, so a touch acts by itself, on release.
-    on(button, 'touchstart', (event) => event.cancelable && event.preventDefault(), { passive: false });
-    on(button, 'touchend', (/** @type {TouchEvent} */ event) => {
-      if (event.cancelable) event.preventDefault(); // no click after it on whatever has opened under the finger
-      const [{ clientX, clientY }] = event.changedTouches;
-      const { left, top, right, bottom } = button.getBoundingClientRect();
-      if (clientX >= left && clientX <= right && clientY >= top && clientY <= bottom) options.onAction?.();
-    });
+    onTap(button, () => options.onAction?.(), signal);
     on(button, 'click', () => options.onAction?.());
-    on(button, 'contextmenu selectstart', (event) => event.preventDefault());
     action = button;
   }
 

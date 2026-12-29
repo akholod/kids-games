@@ -252,7 +252,7 @@ for (const lang of ['uk', 'es'])
             .evaluateAll((cards) =>
               cards.map((c) => ({
                 slug: c.dataset.slug,
-                href: c.querySelector('a.school-play')?.getAttribute('href'),
+                href: c.querySelector('a[data-focus="play"]')?.getAttribute('href'),
                 title: c.querySelector('h3')?.textContent,
               })),
             )),
@@ -281,7 +281,7 @@ test('b: a room with one game opens as a room; the game starts from its card', a
   await expect(room(page)).toBeVisible();
   await expect(page).toHaveURL(/\/\?parent$/);
   await expect(room(page).locator('.school-game')).toHaveCount(1);
-  await tap(card(page, 'religion').locator('a.school-play'));
+  await tap(card(page, 'religion').locator('a[data-focus="play"]'));
   await expect(page).toHaveURL(/\/games\/religion\/$/);
 });
 
@@ -318,7 +318,7 @@ test('b: test mode: a «soon» game has no link, a beta game is marked', { tag: 
   await tap(door(page, 'lab'));
   await expect(card(page, 'naturales-entorno')).toContainText('Скоро');
   await expect(card(page, 'naturales-entorno').locator('a, button')).toHaveCount(0);
-  await expect(card(page, 'naturales-animales').locator('a.school-play')).toHaveCount(1);
+  await expect(card(page, 'naturales-animales').locator('a[data-focus="play"]')).toHaveCount(1);
   await page.keyboard.press('Escape');
   await tap(door(page, 'math'));
   await expect(card(page, 'column-math').locator('.school-beta')).toHaveText('Проба');
@@ -370,7 +370,7 @@ for (const [lang, sign, title] of [
     await page.keyboard.press('Escape');
     await expect(room(page)).toHaveCount(0);
     await tap(door(page, 'pier'));
-    await tap(card(page, 'island').locator('a.school-play'));
+    await tap(card(page, 'island').locator('a[data-focus="play"]'));
     await expect(page).toHaveURL(/\/games\/island\/$/);
     await expect(page.locator('#isl')).toHaveAttribute('data-ready', 'true', { timeout: 20_000 });
     await tap(page.locator('#isl-back'));
@@ -481,7 +481,7 @@ test.describe('c: keyboard and mouse', () => {
     await school(page, { motion: true });
     await walkTo(page, 'ArrowRight', 'pier');
     await page.keyboard.press('Enter');
-    await isFocused(card(page, 'island').locator('a.school-play'));
+    await isFocused(card(page, 'island').locator('a[data-focus="play"]'));
     const { feet } = await seen(page); // on a busy computer he may have come to the very end of the quay
     await page.keyboard.press('Escape');
     await expect(room(page)).toHaveCount(0);
@@ -505,9 +505,9 @@ test.describe('c: keyboard and mouse', () => {
     await school(page);
     await door(page, 'math').focus();
     await page.keyboard.press('Enter');
-    await isFocused(card(page, 'math-exam').locator('a.school-play'));
+    await isFocused(card(page, 'math-exam').locator('a[data-focus="play"]'));
     await page.keyboard.press('ArrowRight');
-    await isFocused(card(page, 'column-math').locator('a.school-play'));
+    await isFocused(card(page, 'column-math').locator('a[data-focus="play"]'));
     for (let i = 0; i < 5; i++) {
       await page.keyboard.press('Tab');
       expect(await page.evaluate(() => !!document.activeElement.closest('.school-room'))).toBe(true);
@@ -522,7 +522,7 @@ test.describe('c: keyboard and mouse', () => {
       await school(page);
       await door(page, 'globe').click();
       const opened = context.waitForEvent('page');
-      await card(page, 'sociales-clima').locator('a.school-play').click(press);
+      await card(page, 'sociales-clima').locator('a[data-focus="play"]').click(press);
       const tab = await opened;
       await expect(tab).toHaveURL(/\/games\/sociales-clima\/$/);
       await tab.close();
@@ -556,7 +556,7 @@ for (const [how, close] of [
 test('c: back from a game he stands in the same room', async ({ page, tap }) => {
   await school(page);
   await tap(door(page, 'globe'));
-  await tap(card(page, 'sociales-planeta').locator('a.school-play'));
+  await tap(card(page, 'sociales-planeta').locator('a[data-focus="play"]'));
   await expect(page).toHaveURL(/\/games\/sociales-planeta\/$/);
   await page.goBack();
   await ready(page);
@@ -566,7 +566,7 @@ test('c: back from a game he stands in the same room', async ({ page, tap }) => 
   expect(await pupilAt(page)).toBe('globe');
 
   await tap(door(page, 'horreo'));
-  await tap(card(page, 'cultura-asturiana').locator('a.school-play'));
+  await tap(card(page, 'cultura-asturiana').locator('a[data-focus="play"]'));
   await expect(page).toHaveURL(/\/games\/cultura-asturiana\/$/);
   await page.evaluate(() => {
     location.href = '../../'; // the «back to catalog» link of every game
@@ -657,7 +657,7 @@ test('d: a game this site does not have, or one that cannot be played now, is pa
 
 /** Mistakes of today: unfixed ones wait for a review. */
 const mistakes = (page, slug, keys) => page.evaluate(([s, all]) => all.forEach((key) => KF.mistake(s, key, 'w')), [slug, keys]);
-const review = (page, slug) => card(page, slug).locator('a.school-review');
+const review = (page, slug) => card(page, slug).locator('a[data-focus="review"]');
 
 test('e: 🔁 on the doors and the cards = the tasks to review, the link leads to ?fallos', async ({ page, tap }) => {
   await school(page);
@@ -726,7 +726,7 @@ test('e: new progress updates the open room in place: same room, same focus', { 
   await school(page);
   await tap(door(page, 'lab'));
   await expect(room(page)).toBeVisible();
-  const play = card(page, 'naturales-entorno').locator('a.school-play');
+  const play = card(page, 'naturales-entorno').locator('a[data-focus="play"]');
   await play.focus();
   await room(page).evaluate((el) => {
     el.dataset.same = 'yes';
@@ -1029,11 +1029,11 @@ test('i: a turned tablet keeps the pupil in his room and an open room open', asy
     expect(await pupilAt(page), 'standing again').toBe(id);
   }
   await tap(door(page, 'library'));
-  await card(page, 'dictado').locator('a.school-play').focus();
+  await card(page, 'dictado').locator('a[data-focus="play"]').focus();
   await page.setViewportSize(lie);
   await shape('mid');
   await expect(card(page, 'dictado')).toBeVisible();
-  await isFocused(card(page, 'dictado').locator('a.school-play'));
+  await isFocused(card(page, 'dictado').locator('a[data-focus="play"]'));
   await page.keyboard.press('Escape');
   await expect(room(page)).toHaveCount(0);
   expect(await pupilAt(page)).toBe('library');
@@ -1141,7 +1141,7 @@ test('k: no canvas: the doors, the rooms, the album and «continue» still work'
   await tap(back(page));
   await ready(page);
   await tap(door(page, 'math'));
-  await tap(card(page, 'column-math').locator('a.school-play'));
+  await tap(card(page, 'column-math').locator('a[data-focus="play"]'));
   await expect(page).toHaveURL(/\/games\/column-math\/$/);
 });
 

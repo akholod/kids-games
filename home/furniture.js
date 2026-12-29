@@ -860,6 +860,22 @@ export const spreadProps = (names, from, to, put) => {
   }
 };
 
+/** Half of a ladder, scene px. */
+export const LADDER_HALF = 8;
+/**
+ * A ladder from the ground at y1 through the floor at y0 and a little over it: red rails and steps like the stairs of the school.
+ * @param {any} g @param {number} x its middle @param {number} y0 @param {number} y1
+ */
+export const drawLadder = (g, x, y0, y1) => {
+  const top = y0 - 15;
+  // the way through the floor
+  g.rect(x - LADDER_HALF, y0 - 6, LADDER_HALF * 2 + 1, 14, 'k0');
+  g.darken(x - LADDER_HALF + 3, y0 + 8, LADDER_HALF * 2 + 1, y1 - y0 - 10, 7);
+  for (let y = y1 - 5; y > y0 - 8; y -= 7) g.box(x - 6, y - 1, 13, 4, 'n3').row(x - 5, y, 11, 'n5');
+  for (const side of [x - LADDER_HALF, x + LADDER_HALF - 3])
+    g.box(side, top, 4, y1 - top + 1, 'r1').col(side + 1, top + 1, y1 - top - 1, 'r2');
+};
+
 /** Where a thing `w` wide may stand near `x`: beside the places where the pupil stops. */
 export const clearOf = (/** @type {number[]} */ stops, /** @type {number} */ x, /** @type {number} */ w, /** @type {number} */ width) => {
   const stop = stops.find((at) => x < at + 13 && x + w > at - 13);

@@ -232,9 +232,9 @@
 .school.is-compact.is-tall.has-pad.is-scrolling .school-view { bottom: var(--pad-deck); box-shadow: 0 var(--u) 0 var(--ink); }
 
 /* ---- An opened room ----
-   --px = one scene pixel; --walk = from the cards down to the ground he walks on (WALK in home/room.js); --low = the strip of the walking
+   --px = one scene pixel; --walk = from the cards down to the ground he walks on (both from home/room.js); --low = the strip of the walking
    buttons, the action button and the page buttons at the bottom edge. home/room.js measures the cards and paints the room to them. */
-.school-room { --walk: calc(var(--px) * 34); --low: calc(var(--px) * 12); --ring: 6px; --y: 10px; --x: 14px; position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: var(--ink); }
+.school-room { --low: calc(var(--px) * 12); --ring: 6px; --y: 10px; --x: 14px; position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: var(--ink); }
 .school-room.is-paged { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
 .school.has-pad .school-room { --low: calc(var(--pad-h) + var(--pad-m) * 2); }
 .school.has-room > .kf-pad { z-index: 5; }
@@ -246,7 +246,7 @@
 .school-room-head .school-coins { height: 54px; padding: 0 14px 0 10px; }
 .school-me { position: absolute; left: 0; top: 0; pointer-events: none; }
 
-/* Laptops and tablets: one row (a standing tablet: two rows of two), the ground is under the cards */
+/* Laptops and tablets: one row, the ground is under the cards */
 .school-games { position: relative; flex: 1; display: grid; grid-template-columns: repeat(var(--n, 4), minmax(0, 290px)); gap: calc(var(--walk) + var(--px) * 13) 22px; align-content: safe end; justify-content: center; min-height: 0; margin-bottom: var(--low); padding: 12px 24px var(--walk); overflow: hidden auto; scrollbar-width: none; }
 .school-room[data-count='1'] { --n: 1; }
 .school-room[data-count='2'] { --n: 2; }
@@ -331,47 +331,84 @@
 .school-pager { display: flex; gap: calc(var(--gap) + var(--line) * 2); align-items: center; }
 .school-page { justify-content: center; height: var(--row); padding: 0 16px; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .school-pager .school-btn { min-width: var(--row); padding: 0 16px; }
-.school .kf-pad-action.is-review { --pad-act: #d63f45; --pad-act-light: #f3907f; --pad-act-shade: #97283c; --pad-sign: #fff; }
+/* 🔁 of his game: right above the action button, as big as that */
+.school .school-room-foot .school-room-review { position: absolute; right: 0; bottom: calc(100% + var(--gap) + var(--line) * 2); gap: 12px; width: 170px; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
 
 .school.is-mid:not(.is-compact) .school-games { column-gap: 16px; padding-inline: 18px; }
 .school.is-mid:not(.is-compact) .school-room[data-count='4'] h3 { font-size: 18.5px; }
 .school.is-tall:not(.is-compact) .school-room { --low: calc(var(--row) * 2 + var(--line) * 3 + var(--edge) * 2); }
-.school.is-tall:not(.is-compact) .school-games { grid-template-columns: repeat(2, minmax(0, 310px)); column-gap: 40px; }
+.school.is-tall:not(.is-compact) .school-games { grid-template-columns: repeat(2, minmax(0, 310px)); }
+/* A standing screen: two games on a floor, the first ones on the lower, a ladder between the cards. The rows are equal, so the grid is only
+   as high as they are, and it lies at the bottom. */
+.school.is-tall .school-games { flex: 0 1 auto; grid-auto-rows: 1fr; column-gap: calc(var(--px) * 17 + var(--ring) * 2 + var(--u) * 4); margin-top: auto; }
+.school-room[data-floors='2'] .school-game:nth-child(-n + 2) { grid-row: 2; }
 .school.is-tall:not(.is-compact) .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 330px); }
 
-/* Phones: the pictures stand on a shelf, the cards hang under it, he walks on the shelf beside the pictures. One row; standing: two rows */
-.school.is-compact .school-room { --ring: 3px; --y: 5px; --x: 8px; --low: 8px; }
-.school.is-compact .school-room.is-paged { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
+/* Phones: the whole card is one button, he walks on the floor under the cards.
+   Lying: one row of cards, he walks at the bottom edge between the walking buttons and the action button. */
+.school.is-compact .school-room { --ring: 3px; --low: 8px; }
+.school.is-compact.is-tall .school-room.is-paged { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
 .school.is-compact.is-tall.has-pad .school-room { --low: calc(var(--pad-h) + var(--pad-m) * 2); }
-.school.is-compact.has-pad:not(.is-tall) .school-room { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
-.school.is-compact.has-pad:not(.is-tall) .school-games { margin-left: calc(var(--pad-w) + var(--pad-m) * 2); }
+.school.is-compact:not(.is-tall) .school-room { --low: calc(var(--px) * 30 + 9px); --act: 92px; }
 .school.is-compact .school-map-paper { padding: 6px; }
 .school.is-compact .school-room-head { gap: 6px; padding: 4px 5px 0; }
 .school.is-compact .school-title { height: 48px; padding: 0 12px; font-size: 19px; line-height: 48px; }
 .school.is-compact .school-title small { display: none; }
 .school.is-compact .school-room-head .school-coins { height: 48px; }
-.school.is-compact .school-games { grid-template-columns: repeat(var(--n, 4), minmax(0, 220px)); gap: 8px; align-content: safe center; padding: 6px 8px 8px; }
-.school.is-compact.is-tall .school-games { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 12px; }
-.school.is-compact.is-tall .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 240px); }
-.school.is-compact .school-game { justify-items: stretch; }
-.school.is-compact .school-game > .school-px { justify-self: start; margin: 2px 2px calc(var(--px) * 4 + 4px); box-shadow: 0 0 0 2px var(--ink); }
-.school.is-compact .school-game.is-here { translate: none; }
-.school.is-compact .school-game.is-here > .school-px { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffc63e, 0 0 0 7px var(--ink); }
-.school.is-compact .school-gift-mark { left: calc(var(--px) * -2); top: calc(var(--px) * -2); }
-.school.is-compact .school-card { gap: 1px; padding-bottom: 7px; }
-.school.is-compact .school-card h3 { display: -webkit-box; padding-bottom: 1px; overflow: hidden; font-size: 15.5px; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.school.is-compact .school-card p { font-size: 13.5px; line-height: 1.15; }
-.school.is-compact .school-record { min-height: 18px; font-size: 14px; }
 .school.is-compact .school-room .school-btn { gap: 7px; height: 48px; min-width: 48px; padding: 0 9px 0 7px; font-size: 16px; }
-.school.is-compact .school-links { gap: 8px; margin-top: 5px; }
-/* a thinner ring: the record is close */
-.school.is-compact .school-games a:focus { outline-width: 2px; outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 6px var(--ink), inset 0 2px 0 var(--hi), inset 0 -2px 0 var(--lo); }
-/* two buttons in a narrow card: the word is enough */
-.school.is-compact .school-play:has(+ .school-review) { padding: 0 4px; }
-.school.is-compact .school-play:has(+ .school-review) .school-px { display: none; }
 .school.is-compact .school-page { padding: 0 9px; font-size: 15px; }
-.school.is-compact.is-tall.has-pad .school-room-foot .kf-pad-action { grid-row: 2; }
-.school.is-compact.is-tall.has-pad .school-page { flex: 1; }
+
+.school.is-compact .school-games { grid-template-columns: repeat(var(--n, 4), minmax(0, 220px)); gap: 12px; padding: 8px; }
+.school.is-compact.is-tall .school-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--walk) + var(--px) * 7 + 7px) calc(var(--px) * 17 + 14px); padding-bottom: var(--walk); }
+.school.is-compact.is-tall .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 240px); }
+.school.is-compact.has-pad:not(.is-tall) .school-games { margin-right: calc(var(--act) + var(--edge) + var(--line) * 2); margin-left: calc(var(--pad-w) + var(--pad-m) * 2); }
+
+.school.is-compact .school-game { justify-items: stretch; grid-template-rows: 1fr; }
+.school-tile { --u: var(--line); display: grid; grid-template-rows: auto auto 1fr; gap: 3px; align-content: start; justify-items: center; min-width: 0; margin: 0; padding: 4px 5px 7px; text-align: center; }
+.school.is-compact .school-room { --pic: var(--px); }
+.school.is-compact .school-room:is([data-fit='short'], [data-fit='shortest']) { --pic: var(--small); }
+.school .school-tile:not(.is-soon) { box-shadow: 0 0 0 2px var(--ink), inset 0 2px 0 var(--hi), inset 0 -4px 0 var(--lo); }
+.school .school-tile > .school-px { width: calc(var(--pic) * 50) !important; max-width: calc(100% - 4px); height: calc(var(--pic) * 38) !important; margin: 2px; object-fit: cover; box-shadow: 0 0 0 2px var(--ink); }
+.school .school-tile h3 { font-size: 15px; font-weight: 900; line-height: 1.1; overflow-wrap: anywhere; text-wrap: balance; }
+.school-tile .school-record { align-self: end; min-height: 17px; font-size: 14px; line-height: 1.1; }
+.school-room[data-fit='short'] .school-tile { gap: 2px; padding-bottom: 6px; }
+.school .school-room[data-fit='short'] .school-tile h3 { font-size: 14px; }
+.school.is-compact:not(.is-tall) .school-tile .school-record { display: none; }
+/* the last resort for a very long title */
+.school .school-room[data-fit='shortest'] .school-tile h3 { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+/* his game is golden; the ring around it is the focus */
+.school-game.is-here .school-tile:not(.is-soon) { --face: #ffc63e; --hi: #ffeb90; --lo: #f38c36; }
+/* golden stars need paper under them */
+.school-game.is-here .school-tile .school-record[role='img'] { padding: 0 5px; background: var(--paper); }
+.school .school-games .school-tile:focus { outline: 0; box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #fff6cc, 0 0 0 7px var(--ink), inset 0 2px 0 var(--hi), inset 0 -4px 0 var(--lo); }
+.school .school-games a.school-tile:active { padding: 6px 5px 5px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #fff6cc, 0 0 0 7px var(--ink), inset 0 4px 0 var(--lo); }
+/* 🔁 beside the picture, as high as that; the picture gives it room */
+.school-game:has(> .school-review) .school-tile > .school-px { justify-self: start; max-width: calc(100% - 56px); margin-bottom: max(2px, 50px - var(--pic) * 38); }
+.school.is-compact .school-room .school-game > .school-review { position: absolute; top: 6px; right: 7px; flex-direction: column; gap: 3px; justify-content: center; width: 48px; height: calc(var(--pic) * 38); min-height: 48px; margin: 0; padding: 0; }
+.school.is-compact .school-games .school-review:focus { outline: 2px solid #fff6cc; outline-offset: 2px; box-shadow: 0 0 0 2px var(--ink), 0 0 0 6px var(--ink), inset 0 2px 0 var(--hi), inset 0 -2px 0 var(--lo); }
+.school-game > .school-beta { position: absolute; left: 50%; top: calc(6px + var(--pic) * 38 - 19px); translate: -50% 0; pointer-events: none; }
+.school-game:has(> .school-review) > .school-beta { left: 7px; translate: none; }
+.school.is-compact .school-gift-mark { left: calc(var(--px) * -2); top: calc(var(--px) * -2); }
+
+/* the buttons at the bottom: standing as wide as the rest of the screen, 🔁 beside the parts of the room */
+.school.is-compact:not(.is-tall) .school-room :is(.kf-pad-action, .school-room-review) { width: var(--act); }
+.school.is-compact .school-room .school-room-review { gap: 8px; font-size: 18px; }
+.school.is-compact.is-tall.has-pad .school-room-foot { grid-template-columns: auto minmax(0, 1fr); column-gap: calc(var(--gap) + var(--line) * 2); }
+.school.is-compact.is-tall.has-pad .school-room-foot .kf-pad-action { grid-area: 2 / 1 / auto / -1; }
+.school.is-compact.is-tall.has-pad .school-room-foot .school-room-review { position: relative; bottom: 0; grid-area: 1 / 2; width: auto; min-width: 62px; }
+.school.is-compact.is-tall.has-pad .school-room:not(.is-paged) .school-room-review { grid-area: 1 / 1 / auto / -1; }
+.school.is-compact.is-tall.has-pad .school-room.is-paged .school-room-review { padding: 0; }
+/* no room for «2 / 3» between two arrows */
+.school.is-compact.is-tall.has-pad .school-room-foot:has(> .school-room-review:not([hidden])) .school-pager:has(.school-btn ~ .school-btn) .school-page { display: none; }
+@media (max-width: 340px) {
+  .school.is-compact.is-tall.has-pad .school-room-foot:has(> .school-room-review:not([hidden])) .school-page,
+  .school.is-compact.is-tall.has-pad .school-pager:has(.school-btn ~ .school-btn) .school-page { display: none; }
+}
+/* four cards on a very small lying phone: the last one reaches over the action button, all of them end above the second button */
+@media (max-width: 729px) and (min-height: 290px) {
+  .school.is-compact.has-pad:not(.is-tall) .school-room[data-count='4'] { --low: calc(var(--row) * 2 + var(--line) * 5 + var(--edge) + var(--gap)); }
+  .school.is-compact.has-pad:not(.is-tall) .school-room[data-count='4'] .school-games { margin-right: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .school *,

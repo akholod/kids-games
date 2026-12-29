@@ -159,24 +159,30 @@ interface SchoolLink {
 interface SchoolRoomStop {
   id: string;
   x: number;
-  /** It has 🔁 tasks to review. */
+  /** ↑ selects its 🔁: only in a room of one floor and without the walking buttons (they show 🔁 as a button of its own). */
   review: boolean;
 }
 
-/** One part (page) of a room: rows of games from top to bottom, at least one. Scene px of the room. */
+/** One part (page) of a room: floors with games from the lowest up, at least one; y = the ground under his feet. Scene px of the room. */
 interface SchoolRoomPart {
-  rows: { x0: number; x1: number; stops: SchoolRoomStop[] }[];
+  rows: { x0: number; x1: number; y: number; stops: SchoolRoomStop[] }[];
+  /** The middle of the ladder between two floors; null = there is one floor. */
+  ladder: number | null;
   hasPrevious: boolean;
   hasNext: boolean;
 }
 
 interface SchoolRoomWalker {
   part: SchoolRoomPart;
+  /** His floor; on the ladder the one he climbs to. */
   row: number;
   x: number;
+  y: number;
   /** He looks to the left. */
   flip: boolean;
-  /** What the action button and Enter open. */
+  /** He is on his way to another floor: the x of the game he goes to and of the one he has left, the corners of the way that are left. */
+  climb: { x: number; from: number; points: [number, number][] } | null;
+  /** Which link of his game has the focus: Enter opens it. The action button always opens «play». */
   control: 'play' | 'review';
 }
 
