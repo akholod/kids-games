@@ -52,6 +52,10 @@ export const placeAt = (/** @type {SchoolWalker} */ walker) => {
   return spot ? spot.id : null;
 };
 
+/** Where he can be sent: a place, or something that lies on the map (home/finds.js). @returns {SchoolSpot | SchoolFindSpot | undefined} */
+const targetOf = (/** @type {SchoolPlan} */ { places, finds }, /** @type {string} */ id) =>
+  Object.hasOwn(places, id) ? places[id] : Object.hasOwn(finds, id) ? finds[id] : undefined;
+
 /** Both ends of every link that touches a line: `end` 0 = its first point is here, 1 = its last one. */
 const linksAt = (/** @type {SchoolPlan} */ plan, /** @type {string} */ line) =>
   plan.links.flatMap((link) => [
@@ -65,7 +69,7 @@ const linksAt = (/** @type {SchoolPlan} */ plan, /** @type {string} */ line) =>
  * @returns {{ points: SchoolRun['points'], length: number } | null}
  */
 const wayFrom = (plan, line, x, id) => {
-  const goal = plan.places[id];
+  const goal = targetOf(plan, id);
   const search = (/** @type {string} */ here, /** @type {number} */ from, /** @type {SchoolLink[]} */ used) => {
     if (here === goal.line) {
       return { points: [{ x: goal.stand, y: lineOf(plan, here).y, link: null }], length: Math.abs(goal.stand - from) };
@@ -145,7 +149,7 @@ export const createWalker = (/** @type {SchoolPlan} */ plan, /** @type {SchoolKe
 
 /** Where he is, in words that survive another layout: the place (or the nearest one) and how far across it. @returns {SchoolKeep} */
 export const keepPlace = (/** @type {SchoolWalker} */ walker) => {
-  if (walker.goal) return { place: walker.goal, across: 0.5 };
+  if (Object.hasOwn(walker.plan.places, walker.goal ?? '')) return { place: walker.goal, across: 0.5 };
   const id = placeAt(walker);
   if (id) {
     const spot = walker.plan.places[id];
@@ -288,11 +292,13 @@ export const startRun = (/** @type {SchoolWalker} */ walker, /** @type {string} 
   return true;
 };
 
-/** Puts him at a place at once; an unknown place changes nothing. */
+/** Puts him at a place, or at a coin, at once; an unknown one changes nothing. */
 export const arriveAt = (/** @type {SchoolWalker} */ walker, /** @type {string} */ id) => {
-  if (!Object.hasOwn(walker.plan.places, id)) return;
-  settle(walker, walker.plan, { place: id, across: 0.5 });
-  walker.x = walker.plan.places[id].stand;
+  const target = targetOf(walker.plan, id);
+  if (!target) return;
+  walker.line = target.line;
+  walker.x = target.stand;
+  walker.link = walker.run = walker.goal = null;
 };
 
 /** The run goes on for `seconds`; returns the place when he has arrived. @returns {string | null} */

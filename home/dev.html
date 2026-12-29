@@ -19,6 +19,7 @@ html,body{height:100%;margin:0}body{display:flex;flex-direction:column;backgroun
   rooms=5…8    rooms besides the hall;  games=N  games in the library (0…12);  pier=N  games at the pier (0…8, usually 1);  kit=k:<pattern>:<c1>:<c2>:<mark>
   long         long titles;  locked  a room with announced games only;  lost  a game of an unknown place
   at=<place>   where the pupil starts;  open=<place>  opens it at once;  open=map  opens the map
+  finds=<place,…>  coins there (also swings, pond);  gift=<place>  a closed gift;  ready=<place>  one that can be opened
   In the console: school (the handle), log (events), setState({ … }).
 -->
 <form id="bar" hidden></form>
@@ -71,9 +72,15 @@ const places = () => {
   if (state.lost) out.kitchen = [make(G('cooking', 'Кухня', 'La cocina'))];
   return out;
 };
+const taken = new Set();
+const finds = (all) => ['finds', 'gift', 'ready'].flatMap((word) => (words.get(word) || '').split(',').filter(Boolean).map((place) => {
+  const game = word === 'finds' ? null : all[place]?.[0];
+  return { id: `${word}/${place}`, kind: game ? 'gift' : 'coin', place, slug: game?.slug || '', title: game?.title || '', ready: word === 'ready' };
+})).filter(({ id }) => !taken.has(id));
 const data = () => {
   const all = places();
   return {
+    finds: finds(all),
     lang: state.es ? 'es' : 'uk',
     places: all,
     last: state.nolast ? null : all.lab[0],
@@ -103,6 +110,13 @@ const mount = () => {
     onAlbum: () => log.push('album'),
     onAwards: () => log.push('awards'),
     onRoom: (id) => log.push(`room ${id}`),
+    onFind: (id) => {
+      log.push(`find ${id}`);
+      taken.add(id);
+      if (id.startsWith('finds')) setTimeout(() => setState({ coins: state.coins + 1 }));
+      return true;
+    },
+    onGift: (id) => log.push(`gift ${id}`),
     onProfile: () => log.push('profile'),
     onSound: words.has('nosound') ? undefined : (on) => {
       log.push(`sound ${on}`);

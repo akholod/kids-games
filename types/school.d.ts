@@ -42,6 +42,32 @@ interface SchoolPlayer {
   look: SchoolLook | null;
 }
 
+/** A coin or a gift on the map, not taken yet (KF.finds()). */
+interface SchoolFind {
+  id: string;
+  kind: 'coin' | 'gift';
+  /** A place of the school, or a meadow of the yard: swings, pond. */
+  place: string;
+  /** The game that opens the gift; '' for a coin. */
+  slug: string;
+  /** Its title. */
+  title: string;
+  /** The gift can be opened. */
+  ready: boolean;
+}
+
+/** The same on a plan (home/finds.js), scene px: x, y, w, h = its picture; line, stand = where he takes it. */
+interface SchoolFindSpot extends SchoolFind {
+  line: string;
+  stand: number;
+  x0: number;
+  x1: number;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 interface SchoolData {
   lang: SchoolLang;
   /** Games by place id. An extra room (art, music, computer) opens when its key is there, even with an empty list. */
@@ -51,6 +77,7 @@ interface SchoolData {
   /** null = a guest. */
   player: SchoolPlayer | null;
   coins: number;
+  finds: SchoolFind[];
   /** News waiting in the card exchanger: a red number on the album button. */
   albumNews: number;
   sound: boolean;
@@ -68,6 +95,10 @@ interface SchoolHandlers {
   onProfile(): void;
   /** A room or the map ('map') was opened, or closed (null), by the player or by openPlace(). A room chosen on the map: only its id. */
   onRoom(id: string | null): void;
+  /** He takes a coin or opens a gift that is ready. True = it is his now, false = somebody (another tab) was faster. */
+  onFind(id: string): boolean;
+  /** The gift he opened is open on the map: now its card may be shown. */
+  onGift(id: string): void;
   /** The new state the player asked for; the school shows it after update({ sound }). Without this handler there is no sound button. */
   onSound(on: boolean): void;
 }
@@ -197,6 +228,8 @@ interface SchoolPlan {
   links: SchoolLink[];
   /** Free stretches of the yard for things without a name; y = the ground. */
   meadows: { x0: number; x1: number; y: number }[];
+  /** What lies on the map now, by id. */
+  finds: Record<string, SchoolFindSpot>;
 }
 
 /** Where the camera is (home/camera.js), scene px. */
@@ -255,8 +288,9 @@ interface SchoolSaid {
 }
 
 interface SchoolLineSaid {
-  who: SchoolResident;
-  kind: 'chat' | 'due' | 'fresh';
+  /** null = nobody speaks: words about a gift. */
+  who: SchoolResident | null;
+  kind: 'chat' | 'due' | 'fresh' | 'gift';
   text: string;
   lang: SchoolLang | 'en';
   /** The place a hint leads to (may be the resident's own one); null for a greeting. */

@@ -1,5 +1,6 @@
 // Puts the school on a canvas. The scene is baked once into an offscreen canvas; after that only small rectangles are repainted:
 // the pupil, a room that lights up, a tag, the patches that move by themselves, snowflakes.
+import { drawFind, FIND_PICTURES } from './finds-art.js';
 import { noise, Pixels } from './pixel.js';
 import { drawPupil, playerColors } from './pupil.js';
 import { drawResident, residentBox } from './residents-art.js';
@@ -9,6 +10,8 @@ import { badgePoint, drawBadge, drawChoice, drawInFront, drawSchool } from './sc
 /** Scene pixels around the pupil's feet that belong to him. */
 export const PUPIL = { w: 34, h: 46, footX: 17, footY: 43 };
 const SNOW = '#f4f2ff';
+/** Coins and open gifts show another picture at every tick (140 ms): a coin rests and turns once in 1.5 s. */
+const FIND_EVERY = 1;
 
 /**
  * The pupil with his shadow on a small canvas (PUPIL), for the map and for the rooms.
@@ -99,6 +102,15 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
     }
   }
 
+  /** Coins and gifts that lie on the map now. @type {SchoolFindSpot[]} */
+  let finds = [];
+  let turn = 0;
+  const findCanvas = (/** @type {SchoolFindSpot} */ { kind, ready, x }) => {
+    // they do not turn all together: each one begins a little later
+    const picture = Math.max(0, turn - (x % 8)) % FIND_PICTURES[ready ? 'ready' : kind];
+    return cached(`find ${kind} ${ready} ${picture}`, () => bake(drawFind(kind, picture, ready)));
+  };
+
   // Snow falls outside only: at the right of the school, and on a standing screen above and below it, too.
   const { building, shape } = plan;
   const beside = building.x + building.width + (shape === 'tall' ? 5 : 16);
@@ -168,6 +180,10 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
       };
       drawResidents(Object.keys(residents));
       for (const { box, canvas } of badges()) if (changed(box)) ctx.drawImage(canvas, box.x, box.y);
+      const drawFinds = (/** @type {'coin' | 'gift'} */ kind) => {
+        for (const find of finds) if (find.kind === kind && changed(find)) ctx.drawImage(findCanvas(find), find.x, find.y);
+      };
+      drawFinds('coin');
       const pupil = pupilBox(view);
       if (changed(pupil)) {
         ctx.drawImage(pupilCanvas(view.dir, view.phase, view.dir === 'side' && view.flip), pupil.x, pupil.y);
@@ -176,6 +192,7 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
           drawResidents(['stadium', 'horreo']); // they stand before the things in front of the path
         }
       }
+      drawFinds('gift'); // it stands on the ground before him
       if (flakes.length) {
         ctx.fillStyle = SNOW;
         for (const { x, y, w, h } of flakes) ctx.fillRect(x, y, w, h);
@@ -192,6 +209,10 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
         shownPicture[i] = (shownPicture[i] + 1) % mover.count;
         boxes.push(mover);
       });
+      if (n % FIND_EVERY === 0 && finds.length) {
+        turn++;
+        boxes.push(...finds.filter((find) => (find.kind === 'coin' || find.ready) && touches(find, seen)));
+      }
       for (const flake of flakes) {
         if (!touches(flake, seen)) continue;
         boxes.push({ x: flake.x, y: flake.y, w: flake.w, h: flake.h });
@@ -201,11 +222,25 @@ export const createPainter = ({ plan, titleOf, winter, tree, evening, pierOpen, 
       return boxes;
     },
 
+    /** The small movements end: no coin stops in the middle of its turn. Returns the rectangles to repaint. @returns {Box[]} */
+    rest() {
+      const boxes = turn ? finds : [];
+      turn = 0;
+      return boxes;
+    },
+
     /** The second picture of the resident who speaks; null = everybody is silent. Returns the rectangles to repaint. @returns {Box[]} */
     setSpeaker(/** @type {string | null} */ id) {
       const changed = speaker === id ? [] : [speaker, id].filter((place) => place && residents[place]);
       speaker = id;
       return changed.map((place) => residents[place]);
+    },
+
+    /** What lies on the map now; returns the rectangles to repaint. @returns {Box[]} */
+    setFinds(/** @type {Record<string, SchoolFindSpot>} */ next) {
+      const before = finds;
+      finds = Object.values(next);
+      return [...before, ...finds];
     },
 
     /** Day ↔ evening: the same drawing through another colour table. */

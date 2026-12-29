@@ -780,6 +780,7 @@
     gameData: {}, // slug -> game-specific saved data (KF.gameData)
     earned: {}, // day -> slug -> coin units a game gave that day, before the cap (only today is kept)
     mistakes: {}, // slug -> { days: { utcDay: { key: { r, s, w } } }, ex: { key: json } } (KF.mistake, last 30 days)
+    finds: {}, // utcDay -> { set, got, ready? }: coins and gifts on the map of the school (KF.finds), the last FIND_DAYS days
     newsSeen: [], // ids of the shared/news.js entries this player has seen
     clubShirts: [], // club shirts bought or taken free (KFKit.CLUBS ids); written by the server only
     freeClub: null, // the one shirt taken free; written by the server only
@@ -791,6 +792,7 @@
     const s = { ...base, ...data };
     s.stats = { ...base.stats, ...(data.stats || {}) };
     if (!plain(s.starwars)) s.starwars = {};
+    s.finds = tidyFinds(s.finds);
     s.clubShirts = Array.isArray(s.clubShirts) ? [...new Set(s.clubShirts.filter((id) => typeof id === 'string'))] : [];
     if (typeof s.freeClub !== 'string') s.freeClub = null;
     if (typeof s.look !== 'string') s.look = null;
@@ -864,6 +866,129 @@
     }
     st.mistakes = out;
     return st;
+  };
+
+  // ---- Coins and gifts on the map of the school (.pi/plan-finds.md) ----
+
+  /** A gift that is ready waits this long; what was taken is remembered longer, for a device that was offline. */
+  const GIFT_DAYS = 7;
+  const FIND_DAYS = 30;
+  /** The gift in `got`; coins have their numbers there. The two never mix, whatever another device had in its set. */
+  const GIFT = 'g';
+  const FIND_COLLECTIONS = ['cards', 'creatures', 'starwars'];
+  /** Places of the yard without games. */
+  const MEADOWS = ['swings', 'pond'];
+  const dayBefore = (/** @type {string} */ day, /** @type {number} */ n) =>
+    new Date(Date.parse(`${day}T00:00:00Z`) - n * 864e5).toISOString().slice(0, 10);
+
+  /** Only whole days of the right shape and not of the future, the newest FIND_DAYS of them. */
+  function tidyFinds(/** @type {unknown} */ finds) {
+    const days = Object.entries(plain(finds) ? finds : {}).filter(
+      ([day, f]) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(day) && Date.parse(day) <= Date.now() + 864e5 && plain(f) && typeof f.set === 'string' && plain(f.got),
+    );
+    const whole = days.map(([day, { set, got, ready }]) => {
+      const taken = Object.fromEntries(Object.entries(got).filter(([, what]) => typeof what === 'string'));
+      return [day, { set, got: taken, ...(typeof ready === 'string' ? { ready } : {}) }];
+    });
+    return Object.fromEntries(whole.sort(([a], [b]) => (a < b ? 1 : -1)).slice(0, FIND_DAYS));
+  }
+
+  /** The same numbers 0–1 for the same words, on every device (FNV-1a, then mulberry32). */
+  const seeded = (/** @type {string} */ words) => {
+    let h = 2166136261;
+    for (let i = 0; i < words.length; i++) h = Math.imul(h ^ words.charCodeAt(i), 16777619);
+    return () => {
+      h = (h + 0x6d2b79f5) | 0;
+      let t = Math.imul(h ^ (h >>> 15), 1 | h);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  };
+  const seedOf = (/** @type {string} */ day) => `${day} ${user ? user.id : 'guest'}`;
+
+  /** What a day hides: 'c@globe c@pond g@lab@naturales-animales'. Made from the day, the player and his records only. */
+  const makeFinds = (/** @type {string} */ day) => {
+    const rnd = seeded(seedOf(day));
+    const midnight = Date.parse(`${day}T00:00:00Z`);
+    /** Days since the last round; Infinity = never played. */
+    const rest = (/** @type {{ slug: string }} */ { slug }) => {
+      const at = Number(state.games[slug]?.lastPlayed);
+      return at > 0 ? Math.max(0, (midnight - at) / 864e5) : Number.POSITIVE_INFINITY;
+    };
+    const games = KF.siteGames().filter((game) => KF.isPlayable(game) && game.place);
+    /** @type {Record<string, number>} */
+    const weights = Object.fromEntries(MEADOWS.map((id) => [id, 1]));
+    for (const game of games) {
+      const days = rest(game);
+      const weight = days === Number.POSITIVE_INFINITY ? 5 : days >= 14 ? 3 : days >= 7 ? 2 : 1;
+      weights[game.place] = Math.max(weights[game.place] || 0, weight);
+    }
+    const count = 3 + Math.floor(rnd() * 3);
+    const wantsGift = rnd() < 1 / 3 || TEST_MODE;
+    const luck = rnd();
+    const never = games.filter((game) => rest(game) === Number.POSITIVE_INFINITY);
+    const waiting = never.length ? never : games.filter((game) => rest(game) >= 14);
+    const gift = wantsGift && waiting.length ? waiting[Math.floor(luck * waiting.length)] : null;
+    const set = gift ? [`g@${gift.place}@${gift.slug}`] : [];
+    if (gift) delete weights[gift.place];
+    while (set.length < count && Object.keys(weights).length) {
+      let left = rnd() * Object.values(weights).reduce((sum, weight) => sum + weight, 0);
+      const ids = Object.keys(weights).sort();
+      const id = ids.find((place) => (left -= weights[place]) < 0) ?? ids[ids.length - 1];
+      set.push(`c@${id}`);
+      delete weights[id];
+    }
+    return set.join(' ');
+  };
+  const findsOf = (/** @type {string} */ day) => state.finds[day] || { set: makeFinds(day), got: {} };
+  /** From now on the finds of today stay where they are, whatever is played. */
+  const keepFinds = (day = today()) => {
+    const finds = findsOf(day);
+    state.finds = tidyFinds({ ...state.finds, [day]: finds });
+    state.finds[day] ||= finds;
+    return state.finds[day];
+  };
+  const partsOf = (/** @type {{ set: string }} */ { set }) =>
+    set
+      .split(' ')
+      .filter(Boolean)
+      .map((part, i) => {
+        const [kind, place, slug = ''] = part.split('@');
+        return {
+          slot: kind === 'g' ? GIFT : String(i),
+          kind: kind === 'g' ? /** @type {const} */ ('gift') : /** @type {const} */ ('coin'),
+          place,
+          slug,
+        };
+      });
+  /** The round of its game is over: the gift of today can be opened. True = now. */
+  const openGift = (/** @type {string} */ slug) => {
+    const finds = keepFinds();
+    if (finds.ready || finds.got[GIFT] || !partsOf(finds).some((part) => part.kind === 'gift' && part.slug === slug)) return false;
+    finds.ready = slug;
+    return true;
+  };
+
+  /**
+   * Two devices of one player, before they met: what both have taken is paid once. The server says where things are, unless the gift is
+   * open only here: nobody loses what he has played for.
+   */
+  const mergeFinds = (b, l, s, /** @type {any} */ out) => {
+    /** @type {Record<string, KFDayFinds>} */
+    const days = {};
+    for (const day of new Set([...Object.keys(l.finds), ...Object.keys(s.finds)])) {
+      const [mine, theirs] = [l.finds[day], s.finds[day]];
+      const from = !theirs || (mine?.ready && !theirs.ready) ? mine : theirs;
+      days[day] = { ...from, got: { ...mine?.got, ...theirs?.got } };
+      for (const [slot, what] of Object.entries(mine?.got || {})) {
+        if (!theirs?.got[slot] || b.finds[day]?.got[slot]) continue;
+        const [collection, id] = what.split(':');
+        if (slot !== GIFT) out.coins -= 1;
+        else if (FIND_COLLECTIONS.includes(collection) && what === theirs.got[slot] && out[collection][id] > 1) out[collection][id] -= 1;
+      }
+    }
+    out.finds = tidyFinds(days);
   };
 
   const readJSON = (key) => {
@@ -1086,12 +1211,12 @@
   };
 
   // Pack draw from a collection: category by weight, then uniform inside it.
-  const pickItem = (coll) => {
+  const pickItem = (coll, rnd = Math.random) => {
     const byCat = {};
     for (const c of coll.items) (byCat[c.cat] ||= []).push(c);
     const cats = Object.keys(coll.cats).filter((k) => byCat[k]?.length);
     if (!cats.length) return null;
-    let r = Math.random() * cats.reduce((sum, k) => sum + coll.cats[k].weight, 0);
+    let r = rnd() * cats.reduce((sum, k) => sum + coll.cats[k].weight, 0);
     let cat = cats[cats.length - 1];
     for (const k of cats) {
       r -= coll.cats[k].weight;
@@ -1101,7 +1226,7 @@
       }
     }
     const list = byCat[cat];
-    return list[Math.floor(Math.random() * list.length)];
+    return list[Math.floor(rnd() * list.length)];
   };
 
   const addItem = (coll, c) => {
@@ -1181,6 +1306,7 @@
     const sd = s.stats.lastDay || '';
     const pick = ld > sd || (ld === sd && l.stats.streak >= s.stats.streak) ? l.stats : s.stats;
     for (const k of ['streak', 'dayStreak', 'lastDay']) out.stats[k] = pick[k];
+    mergeFinds(b, l, s, out);
     out.coins = Math.max(0, out.coins);
     // bought shirts and the free choice are the server's: a local copy never adds or drops one
     out.clubShirts = s.clubShirts;
@@ -2830,6 +2956,7 @@
     // walletBefore / coins = the wallet before / after, roundId = the round (null when no coins were involved).
     finishGame(slug, { score = 0, max = 0, bonus = 5, credit = true } = {}) {
       if (!purse && lastSettled && lastSettled.slug === slug) return { ...lastSettled.receipt };
+      const giftOpens = openGift(slug); // before the record changes: today's finds depend on it
       const st = state.stats;
       if (!state.games[slug]) state.games[slug] = { plays: 0, best: 0, max, lastPlayed: 0 };
       const g = state.games[slug];
@@ -2865,6 +2992,7 @@
         }
         emit('settle', receipt);
       }
+      if (giftOpens) emit('gift-ready', { slug });
       return receipt;
     },
 
@@ -2886,6 +3014,54 @@
       addCoins(-n);
       commit();
       return true;
+    },
+
+    // Coins and gifts that lie on the map of the school today, not taken yet; a gift that is ready waits for some days.
+    finds() {
+      const day = today();
+      const shown = new Set(
+        KF.siteGames()
+          .filter(KF.isPlayable)
+          .map(({ slug }) => slug),
+      );
+      const days = [day, ...Object.keys(state.finds).filter((d) => d < day && d > dayBefore(day, GIFT_DAYS) && state.finds[d].ready)];
+      return days.flatMap((d) => {
+        const { got, ready, ...finds } = findsOf(d);
+        return partsOf(finds)
+          .filter(({ slot, kind, slug }) => !got[slot] && (kind === 'coin' ? d === day : shown.has(slug)))
+          .map(({ slot, ...find }) => ({ id: `${d}/${slot}`, ...find, ready: find.kind === 'gift' && ready === find.slug }));
+      });
+    },
+
+    // Takes a find: a coin, or the card of a gift that is ready. null = nothing to take (taken already, also in another tab).
+    takeFind(id) {
+      const find = KF.finds().find((one) => one.id === id);
+      if (!find || (find.kind === 'gift' && !find.ready)) return null;
+      const [day, slot] = id.split('/');
+      keepFinds(day);
+      const { got } = state.finds[day];
+      /** @type {KFFindTaken} */
+      let taken;
+      if (find.kind === 'coin') {
+        got[slot] = 'c';
+        state.coins += 1;
+        taken = { id, kind: 'coin', coins: 1 };
+      } else {
+        // the same card on every device; one he does not have, as long as there is one
+        const rnd = seeded(`${seedOf(day)} gift`);
+        const open = FIND_COLLECTIONS.map(usableCollection).filter((coll) => coll?.items.length);
+        const unfinished = open.filter((coll) => coll.items.some((c) => !state[coll.key][c.id]));
+        const from = unfinished.length ? unfinished : open;
+        const coll = from[Math.floor(rnd() * from.length)];
+        if (!coll) return null; // no cards on this page
+        const missing = coll.items.filter((c) => !state[coll.key][c.id]);
+        const card = addItem(coll, pickItem({ ...coll, items: missing.length ? missing : coll.items }, rnd));
+        got[slot] = `${coll.key}:${card.id}`;
+        taken = { id, kind: 'gift', collection: /** @type {KFCollection} */ (coll.key), card };
+      }
+      commit();
+      emit('find', taken);
+      return taken;
     },
 
     // Give a specific card (e.g. a game reward). Returns { ...card, isNew } or null for an unknown id.

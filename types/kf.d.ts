@@ -80,6 +80,8 @@ interface KFState {
   earned: Record<string, Record<string, number>>;
   /** slug -> mistake log of the last 30 UTC days (see KF.mistake); `ex` = JSON of a KFMistakeExample per key */
   mistakes: Record<string, { days: Record<string, Record<string, KFMistakeCounts>>; ex: Record<string, string> }>;
+  /** utcDay -> what lay on the map of the school that day and what was taken (KF.finds); the last 30 days */
+  finds: Record<string, KFDayFinds>;
   /** ids of the window.KF_NEWS entries this player has seen (KF.seeNews) */
   newsSeen: string[];
   /** Club shirts bought or taken free (KFKit.CLUBS ids). Server-authoritative; prize shirts are not stored. */
@@ -90,6 +92,33 @@ interface KFState {
   look: string | null;
   stats: KFStats;
 }
+
+// ---- Coins and gifts on the map of the school (.pi/plan-finds.md) ----
+
+interface KFDayFinds {
+  /** 'c@<place> g@<place>@<slug>'; the position in it = the slot */
+  set: string;
+  /** number of a coin in `set` -> 'c'; 'g' (the gift) -> '<collection>:<card id>' */
+  got: Record<string, string>;
+  /** The game of the gift, once a round of it is over */
+  ready?: string;
+}
+
+interface KFFind {
+  /** '<utcDay>/<slot>' */
+  id: string;
+  kind: 'coin' | 'gift';
+  /** A place of the school (KFPlace) or a meadow of the yard: swings, pond */
+  place: string;
+  /** The game that opens the gift; '' for a coin */
+  slug: string;
+  /** The gift can be opened */
+  ready: boolean;
+}
+
+type KFFindTaken =
+  | { id: string; kind: 'coin'; coins: number }
+  | { id: string; kind: 'gift'; collection: KFCollection; card: KFCardGot | KFCreatureGot | KFStarWarsGot };
 
 /** Entry of window.KF_NEWS (shared/news.js). */
 interface KFNewsEntry {
@@ -477,6 +506,10 @@ interface KFEvents {
   achievement: KFAchievement;
   card: KFCardGot;
   pack: KFCardGot[] | KFCreatureGot[] | KFStarWarsGot[];
+  /** Something was taken on the map of the school (no 'coins' / 'card' event for it) */
+  find: KFFindTaken;
+  /** A finished round has opened the gift that waits in the school */
+  'gift-ready': { slug: string };
   /** slug of the game that reached its daily cap */
   'earn-cap': string;
   auth: { user: KFUser | null; status: KFAuthStatus };
@@ -598,6 +631,11 @@ interface KFAPI {
   /** Game-specific persistent data (plain JSON). Read returns {} when nothing is saved. */
   gameData<T = any>(slug: string): T;
   gameData<T = any>(slug: string, value: T): T;
+
+  /** What lies on the map of the school now: today's coins and gift, and gifts of the last days that are ready. */
+  finds(): KFFind[];
+  /** Takes one; null = taken already, not ready, unknown. */
+  takeFind(id: string): KFFindTaken | null;
 
   /** Logs one resolved task: 'r' right at once, 's' right with retries/help, 'w' wrong. `example` is kept only for 'w'.
    *  Invalid slug/key (non-empty, ≤ 64 chars) or outcome is ignored. */
@@ -792,6 +830,8 @@ interface KFCatalogAPI {
   onTrade: (() => void) | null;
   /** Builds the card albums now (they wait for their first view, so that the school appears first). */
   buildAlbums(): void;
+  /** Shows the card of a gift from the map in the big card window (`dialog[data-gift]`). */
+  showGift(gift: { collection: KFCollection; card: KFCardGot | KFCreatureGot | KFStarWarsGot }): void;
   /** Back from the album or the awards to the school; null while the school does not run. */
   toSchool: (() => void) | null;
 }

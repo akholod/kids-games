@@ -161,6 +161,7 @@ const loadDevice = (
     navigator = undefined, // { locks } for tabs; absent = no Web Locks (as in the older tests)
     src = code, // kf.js source (e.g. a copy with the Star Wars collection 'ready')
     starwars = false, // load the real shared/starwars.js manifest (the catalog page)
+    at = FakeDateBase, // the clock when the page is opened, ms
   } = {},
 ) => {
   const dev = { token, listeners: {}, docListeners: {}, timers: [], now: 0, nextId: 1, fetches: 0, localStorage, sessionStorage };
@@ -176,10 +177,10 @@ const loadDevice = (
     crypto: { randomUUID },
     Date: class extends Date {
       constructor(...a) {
-        super(...(a.length ? a : [FakeDateBase + dev.now]));
+        super(...(a.length ? a : [at + dev.now]));
       }
       static now() {
-        return FakeDateBase + dev.now;
+        return at + dev.now;
       }
     },
     URLSearchParams,
@@ -278,7 +279,7 @@ const makeLockManager = () => {
 
 // Tabs of one browser: one localStorage (writes fire 'storage' in the OTHER tabs, as browsers do), one cookie jar,
 // one Web Locks manager. browser.close(tab) = the page is gone (its pending requests never complete).
-const makeBrowser = (srv) => {
+const makeBrowser = (srv, { at } = {}) => {
   const map = new Map();
   const tabs = new Set();
   const jar = { token: null };
@@ -311,7 +312,7 @@ const makeBrowser = (srv) => {
     open() {
       const id = nextTab++;
       const ref = {};
-      const dev = loadDevice(srv, { localStorage: facade(ref), jar, navigator: { locks: locks.client(id) } });
+      const dev = loadDevice(srv, { localStorage: facade(ref), jar, navigator: { locks: locks.client(id) }, at });
       dev.tabId = id;
       ref.dev = dev;
       tabs.add(dev);
@@ -1502,4 +1503,443 @@ test('guest adoption keeps the guest Star Wars cards next to the account ones', 
   assert.deepEqual(plain(d.KF.get().starwars), { s001: 2, s002: 2 });
   await d.tick(2000);
   assert.deepEqual(srv.progress.get(1).state.starwars, { s001: 2, s002: 2 });
+});
+
+// ---- Coins and gifts on the map of the school (.pi/plan-finds.md, rules 5 and 6): what is taken is paid once, whoever took it ----
+
+const NOON = Date.parse('2026-12-03T12:00:00Z');
+const coinsOf = ({ KF }) => plain(KF.finds()).filter(({ kind }) => kind === 'coin');
+const giftOf = ({ KF }) => plain(KF.finds()).find(({ kind }) => kind === 'gift');
+/** Devices of player 1 at the same noon, all signed in and synced; `withGift` = the first day from 3 December that hides one for him. */
+const devicesOf = async (count, { withGift = false } = {}) => {
+  for (let day = 0; day < 60; day++) {
+    const srv = makeServer();
+    const devs = Array.from({ length: count }, () => loadDevice(srv, { at: NOON + day * 864e5 }));
+    for (const dev of devs) await dev.KF.auth.login(1, '1234');
+    if (!withGift || giftOf(devs[0])) return { srv, devs, at: NOON + day * 864e5 };
+  }
+  return assert.fail('no gift in 60 days');
+};
+/** Everybody pushes and pulls until nothing is left to say. */
+const meet = async (devs) => {
+  for (let round = 0; round < 3; round++)
+    for (const dev of devs) {
+      await dev.tick(5000);
+      dev.fire('focus');
+      await settle(40);
+    }
+};
+const coinsAt = (srv) => srv.progress.get(1).state.coins;
+const expectAll = (srv, devs, coins, why) => {
+  assert.equal(coinsAt(srv), coins, `${why}: on the server`);
+  for (const [i, { KF }] of devs.entries()) {
+    assert.equal(KF.get().coins, coins, `${why}: on device ${i + 1}`);
+    assert.equal(KF.auth.status, 'synced');
+  }
+};
+
+test('finds: every device of a player has the same ones, another player others', async () => {
+  const { srv, devs, at } = await devicesOf(2);
+  assert.deepEqual(plain(devs[0].KF.finds()), plain(devs[1].KF.finds()));
+  let differ = 0;
+  for (let day = 0; day < 10; day++) {
+    const [one, two] = [1, 2].map(() => loadDevice(srv, { at: at + day * 864e5 }));
+    await one.KF.auth.login(1, '1234');
+    await two.KF.auth.login(2, '0000');
+    if (JSON.stringify(one.KF.finds()) !== JSON.stringify(two.KF.finds())) differ++;
+  }
+  assert.ok(differ >= 8, `${differ} of 10 days`);
+});
+
+test('finds: the same coin taken on two devices that have not met is paid once', async () => {
+  const { srv, devs } = await devicesOf(3);
+  const [A, B, C] = devs;
+  const [coin] = coinsOf(A);
+  assert.equal(A.KF.takeFind(coin.id).coins, 1);
+  assert.equal(B.KF.takeFind(coin.id).coins, 1);
+  await meet(devs);
+  expectAll(srv, devs, 1, 'the same coin');
+  assert.equal(C.KF.takeFind(coin.id), null, 'a third device knows');
+  // and it stays so
+  A.KF.addCoins(10);
+  await meet(devs);
+  expectAll(srv, devs, 11, 'later');
+});
+
+test('finds: all coins of the day on three devices are paid once each', async () => {
+  const { srv, devs } = await devicesOf(3);
+  const all = coinsOf(devs[0]);
+  for (const dev of devs) for (const { id } of all) dev.KF.takeFind(id);
+  await meet(devs);
+  expectAll(srv, devs, all.length, 'every coin');
+});
+
+test('finds: different coins are both paid; one device alone is paid too', async () => {
+  const { srv, devs } = await devicesOf(2);
+  const [A, B] = devs;
+  const [first, second, third] = coinsOf(A);
+  A.KF.takeFind(first.id);
+  B.KF.takeFind(second.id);
+  await meet(devs);
+  expectAll(srv, devs, 2, 'different ones');
+  assert.deepEqual(
+    [first, second].map(({ id }) => [A, B].map(({ KF }) => KF.takeFind(id))),
+    [
+      [null, null],
+      [null, null],
+    ],
+  );
+  if (third) {
+    A.KF.takeFind(third.id);
+    await meet(devs);
+    expectAll(srv, devs, 3, 'only one of them');
+  }
+});
+
+for (const apply of [true, false])
+  test(`finds: a PUT whose answer is lost (${apply ? 'stored' : 'never arrived'}): the coin is paid once`, async () => {
+    const { srv, devs } = await devicesOf(2);
+    const [A, B] = devs;
+    const [coin, other] = coinsOf(A);
+    srv.fault({ match: isPut, apply, outcome: 'lose' });
+    A.KF.takeFind(coin.id);
+    await A.tick(2000);
+    assert.equal(A.KF.auth.status, 'offline');
+    B.KF.takeFind(coin.id); // meanwhile
+    B.KF.takeFind(other.id);
+    await B.tick(2000);
+    await A.tick(15_000);
+    await meet(devs);
+    expectAll(srv, devs, 2, 'two coins');
+  });
+
+test('finds: the wallet was spent meanwhile: never below 0', async () => {
+  const { srv, devs } = await devicesOf(2);
+  const [A, B] = devs;
+  const [coin] = coinsOf(A);
+  A.KF.takeFind(coin.id);
+  assert.equal(A.KF.spendCoins(1), true);
+  B.KF.takeFind(coin.id);
+  assert.equal(B.KF.spendCoins(1), true);
+  await meet(devs);
+  expectAll(srv, devs, 0, 'spent on both');
+});
+
+test('finds: the same gift opened on two devices gives one card', async () => {
+  const { srv, devs } = await devicesOf(2, { withGift: true });
+  const gift = giftOf(devs[0]);
+  const cards = [];
+  for (const { KF } of devs) {
+    KF.roundStart(gift.slug);
+    KF.finishGame(gift.slug, { score: 0, max: 5 });
+    cards.push(plain(KF.takeFind(gift.id)).card.id);
+  }
+  assert.equal(cards[0], cards[1], 'the same card on every device');
+  await meet(devs);
+  for (const { cards: his } of [srv.progress.get(1).state, ...devs.map(({ KF }) => KF.get())])
+    assert.deepEqual(plain(his), { [cards[0]]: 1 });
+  for (const { KF } of devs) assert.equal(KF.takeFind(gift.id), null);
+});
+
+test('finds: a round on one device opens the gift on the other', async () => {
+  const { srv, devs } = await devicesOf(2, { withGift: true });
+  const [A, B] = devs;
+  const gift = giftOf(A);
+  const [coin] = coinsOf(B);
+  B.KF.takeFind(coin.id);
+  A.KF.roundStart(gift.slug);
+  A.KF.finishGame(gift.slug, { score: 0, max: 5 });
+  await meet(devs);
+  assert.equal(giftOf(B).ready, true);
+  assert.equal(B.KF.takeFind(gift.id).kind, 'gift');
+  await meet(devs);
+  assert.equal(A.KF.takeFind(gift.id), null);
+  assert.equal(
+    Object.values(srv.progress.get(1).state.cards).reduce((sum, n) => sum + n, 0),
+    1,
+  );
+  expectAll(srv, devs, 1, 'one coin');
+});
+
+test('merge3: finds of one day from two different sets: the set of the server, everything taken, no slot paid twice', () => {
+  const { KF } = loadDevice(makeServer());
+  const day = '2026-12-03';
+  const state = (coins, set, got, more = {}) => ({ v: 1, coins, cards: {}, ...more, finds: { [day]: { set, got } } });
+  const base = { v: 1, coins: 10 };
+  const mine = state(12, 'c@globe c@pond c@lab', { 0: 'c', 1: 'c' });
+  const theirs = state(12, 'g@math@math-exam c@ark c@swings c@horreo', { 1: 'c', 3: 'c' });
+  const out = KF._merge3(base, mine, theirs);
+  assert.equal(out.coins, 13, 'coins 0, 1 and 3');
+  assert.deepEqual(plain(out.finds[day]), { set: 'g@math@math-exam c@ark c@swings c@horreo', got: { 0: 'c', 1: 'c', 3: 'c' } });
+
+  // met already: what both know is in the base and is not taken back again
+  const met = state(13, 'c@ark', { 0: 'c' });
+  assert.equal(KF._merge3(met, met, { ...met, coins: 20 }).coins, 20);
+  assert.equal(KF._merge3(met, { ...met, coins: 14 }, { ...met, coins: 20 }).coins, 21);
+
+  // a duplicate he had before stays, the card of the gift is counted once
+  const gift = { g: 'cards:pedri' };
+  const both = KF._merge3(
+    { v: 1, coins: 0, cards: { pedri: 1 } },
+    state(0, 'g@ark@religion', gift, { cards: { pedri: 2 } }),
+    state(0, 'g@ark@religion', gift, { cards: { pedri: 2 } }),
+  );
+  assert.equal(both.cards.pedri, 2);
+  // different cards for the same gift: nobody loses one
+  const two = KF._merge3(
+    { v: 1, coins: 0 },
+    state(0, 'g@ark@religion', { g: 'cards:pedri' }, { cards: { pedri: 1 } }),
+    state(0, 'g@ark@religion', { g: 'cards:harry-kane' }, { cards: { 'harry-kane': 1 } }),
+  );
+  assert.deepEqual(plain(two.cards), { pedri: 1, 'harry-kane': 1 });
+
+  for (const broken of ['x', [], null, 5, { [day]: null }, { [day]: { set: 'c@ark' } }]) {
+    const merged = KF._merge3(base, { ...mine, finds: broken }, theirs);
+    assert.equal(merged.coins, 14, JSON.stringify(broken));
+    assert.equal(KF._merge3({ ...base, finds: broken }, mine, { ...theirs, finds: broken }).coins, 14);
+  }
+  // what was taken is a word; the future of a device with a wrong clock does not push the present out
+  const odd = { 0: { a: 1 }, 1: 5, 2: null, g: ['cards:pedri'] };
+  assert.equal(KF._merge3(base, state(11, 'c@ark', odd), theirs).coins, 13);
+  assert.equal(KF._merge3(base, mine, state(12, 'c@ark', odd)).coins, 14);
+  assert.deepEqual(plain(KF._merge3(base, state(10, 'c@ark', odd), state(10, 'c@ark', odd)).finds[day].got), {});
+  for (const count of [7, 40]) {
+    const future = Object.fromEntries(
+      Array.from({ length: count }, (_, i) => [
+        new Date(NOON + (i + 1) * 864e5).toISOString().slice(0, 10),
+        { set: 'c@ark', got: { 0: 'c' } },
+      ]),
+    );
+    const merged = KF._merge3(base, { ...mine, finds: { ...future, ...mine.finds } }, { ...theirs, finds: { ...future, ...theirs.finds } });
+    assert.ok(Object.keys(merged.finds).length <= 30);
+  }
+});
+
+test('finds: a guest who took coins signs in and joins: a slot of the day is paid once', async () => {
+  for (const takesOnAccount of [0, 1, 2]) {
+    const srv = makeServer();
+    const other = loadDevice(srv, { at: NOON });
+    await other.KF.auth.login(1, '1234');
+    const his = coinsOf(other).slice(0, takesOnAccount);
+    for (const { id } of his) other.KF.takeFind(id);
+    await other.tick(3000);
+
+    const dev = loadDevice(srv, { at: NOON });
+    const guests = coinsOf(dev);
+    for (const { id } of guests) dev.KF.takeFind(id);
+    assert.equal(dev.KF.get().coins, guests.length);
+    await dev.KF.auth.login(1, '1234');
+    assert.equal(dev.KF.get().coins, his.length, 'not joined yet');
+    dev.KF.auth.adoptGuest();
+    const slots = new Set([...guests, ...his].map(({ id }) => id));
+    await meet([dev, other]);
+    expectAll(srv, [dev, other], slots.size, `${his.length} on the account, ${guests.length} as a guest`);
+    for (const id of slots) assert.equal(dev.KF.takeFind(id), null);
+  }
+});
+
+test('finds: two tabs of one browser: what one has taken the other cannot take', async () => {
+  const srv = makeServer();
+  const br = makeBrowser(srv);
+  const t1 = br.open();
+  await t1.KF.auth.login(1, '1234');
+  const t2 = br.open();
+  await tickAll([t1, t2], 5000);
+  const [coin, other] = coinsOf(t1);
+  t1.KF.takeFind(coin.id);
+  await settle(60);
+  assert.equal(t2.KF.takeFind(coin.id), null);
+  assert.equal(t2.KF.get().coins, 1);
+  t2.KF.takeFind(other.id);
+  await settle(60);
+  assert.equal(t1.KF.takeFind(other.id), null);
+  t1.KF.addCoins(1);
+  await tickAll([t1, t2], 10_000);
+  assert.equal(coinsAt(srv), 3);
+  assert.equal(t1.KF.get().coins, 3);
+  assert.equal(t2.KF.get().coins, 3);
+});
+
+// ---- Regressions of the review of KG-19: the gift has a slot of its own, days are kept for a month ----
+
+/** The server and all devices say the same, and nobody has anything more to send. */
+const expectPeace = async (srv, devs, why = '') => {
+  await meet(devs);
+  const puts = srv.puts.length;
+  await meet(devs);
+  assert.equal(srv.puts.length, puts, `${why}: somebody goes on pushing`);
+  const { state } = srv.progress.get(1);
+  for (const [i, { KF }] of devs.entries()) assert.deepEqual(plain(KF.get()), plain(state), `${why}: device ${i + 1}`);
+};
+const cardsIn = ({ cards }) => Object.values(cards).reduce((sum, n) => sum + n, 0);
+const playRound = ({ KF }, slug) => {
+  KF.roundStart(slug);
+  KF.finishGame(slug, { score: 0, max: 5 });
+};
+
+test('finds: a guest took the first coin, the account had its gift that day: the coin and the card both stay', async () => {
+  const { srv, devs, at } = await devicesOf(1, { withGift: true });
+  const [other] = devs;
+  const gift = giftOf(other);
+  playRound(other, gift.slug);
+  assert.equal(other.KF.takeFind(gift.id).kind, 'gift');
+  await other.tick(3000);
+
+  const dev = loadDevice(srv, { at });
+  const coins = coinsOf(dev);
+  for (const { id } of coins) dev.KF.takeFind(id); // whatever their numbers are, the first position is among them or is his gift
+  await dev.KF.auth.login(1, '1234');
+  dev.KF.auth.adoptGuest();
+  await expectPeace(srv, [dev, other], 'joined');
+  expectAll(srv, [dev, other], coins.length, 'the coins of the guest');
+  assert.equal(cardsIn(srv.progress.get(1).state), 1);
+
+  // the same by hand, in both orders: position 0 is a coin here and the gift there
+  const { KF } = dev;
+  const day = '2026-12-03';
+  const guest = { v: 1, coins: 1, cards: {}, finds: { [day]: { set: 'c@pond c@lab', got: { 0: 'c' } } } };
+  const account = {
+    v: 1,
+    coins: 0,
+    cards: { pedri: 1 },
+    finds: { [day]: { set: 'g@ark@religion c@lab', got: { g: 'cards:pedri' }, ready: 'religion' } },
+  };
+  for (const [local, server] of [
+    [guest, account],
+    [account, guest],
+  ]) {
+    const out = KF._merge3({ v: 1 }, local, server);
+    assert.equal(out.coins, 1);
+    assert.deepEqual(plain(out.cards), { pedri: 1 });
+    assert.deepEqual(plain(out.finds[day].got), { 0: 'c', g: 'cards:pedri' });
+  }
+});
+
+test('finds: a device that was offline for 10 days: a coin both had taken is still paid once', async () => {
+  const { srv, devs } = await devicesOf(2);
+  const [A, B] = devs;
+  const [coin] = coinsOf(A);
+  srv.down = true; // B takes it and hears nothing for ten days
+  B.KF.takeFind(coin.id);
+  await B.tick(1000);
+  srv.down = false;
+  A.KF.takeFind(coin.id);
+  await A.tick(3000);
+  let days = 0;
+  for (let n = 0; n < 10; n++) {
+    await A.tick(864e5);
+    playRound(A, A.KF.siteGames()[n].slug);
+    A.KF.takeFind(coinsOf(A)[0].id);
+    days++;
+    await A.tick(3000);
+  }
+  assert.equal(coinsAt(srv), 1 + days);
+  await B.tick(days * 864e5);
+  await expectPeace(srv, devs, 'back after ten days');
+  expectAll(srv, devs, 1 + days, 'back after ten days');
+});
+
+/** A device of the Ukrainian and one of the Spanish site on a day on which they hide different gifts for player 1. */
+const twoSites = async () => {
+  for (let day = 0; day < 200; day++) {
+    const srv = makeServer();
+    const at = NOON + day * 864e5;
+    const devs = [loadDevice(srv, { at }), loadDevice(srv, { at, search: '?lang=es' })];
+    for (const dev of devs) await dev.KF.auth.login(1, '1234');
+    const [one, two] = devs.map(giftOf);
+    if (one && two && one.slug !== two.slug) return { srv, devs, gifts: [one, two] };
+  }
+  return assert.fail('the two sites never differ');
+};
+
+for (const opener of [0, 1])
+  test(`finds: two sites hide different gifts: only the one that was played for opens, and it is not lost (${['uk', 'es'][opener]})`, async () => {
+    for (const first of [0, 1]) {
+      const { srv, devs, gifts } = await twoSites();
+      const [his, other] = [devs[opener], devs[1 - opener]];
+      const [gift, notHis] = [gifts[opener], gifts[1 - opener]];
+      // both have written their day down; one of them reaches the server first
+      his.KF.takeFind(coinsOf(his)[0].id);
+      other.KF.takeFind(coinsOf(other)[0].id);
+      playRound(his, gift.slug);
+      const order = first === opener ? [his, other] : [other, his];
+      for (const dev of order) await dev.tick(3000);
+      await expectPeace(srv, devs, 'after the round');
+      assert.equal(giftOf(his).slug, gift.slug, 'it is still there');
+      assert.equal(giftOf(his).ready, true);
+      for (const dev of devs)
+        assert.ok(!plain(dev.KF.finds()).some(({ slug, ready }) => slug === notHis.slug && ready), 'nobody played for the other');
+      assert.equal(his.KF.takeFind(gift.id).kind, 'gift');
+      await expectPeace(srv, devs, 'after the gift');
+      assert.equal(cardsIn(srv.progress.get(1).state), 1);
+      for (const dev of devs) assert.equal(dev.KF.takeFind(gift.id), null);
+    }
+  });
+
+test('finds: two sites, both gifts were played for: the one the server knew first opens', async () => {
+  const { srv, devs, gifts } = await twoSites();
+  devs.forEach((dev, i) => playRound(dev, gifts[i].slug));
+  await expectPeace(srv, devs, 'both rounds');
+  const day = Object.values(srv.progress.get(1).state.finds)[0];
+  // the first one that reached the server; the other set was open too, so it has no right of its own
+  assert.equal(day.ready, gifts[0].slug);
+  assert.ok(day.set.includes(`@${day.ready}`), day.set);
+});
+
+test('finds: three devices, two of them tabs, in any order, with lost answers and rounds between: every coin that was taken is paid once', async () => {
+  let seed = 19;
+  const rnd = (n) => {
+    seed = (seed * 1103515245 + 12345) % 2147483648;
+    return Math.floor((seed / 2147483648) * n);
+  };
+  const all = { coin: 0, gift: 0 };
+  for (let run = 0; run < 60; run++) {
+    const srv = makeServer();
+    const at = NOON + rnd(40) * 864e5;
+    const br = makeBrowser(srv, { at });
+    const t1 = br.open();
+    await t1.KF.auth.login(1, '1234');
+    const devs = [t1, br.open(), loadDevice(srv, { at }), loadDevice(srv, { at })];
+    for (const dev of devs.slice(2)) await dev.KF.auth.login(1, '1234');
+    await tickAll(devs, 5000, 1000);
+    const log = [];
+    /** What was really taken, on any device: the only source of what is expected. */
+    const taken = { coin: new Set(), gift: new Set() };
+    let gifts = 0;
+    for (let step = 0; step < 14; step++) {
+      const i = rnd(devs.length);
+      const { KF } = devs[i];
+      const what = rnd(6);
+      log.push(`${i}:${what}`);
+      if (what < 2) {
+        const finds = plain(KF.finds());
+        const got = finds.length ? KF.takeFind(finds[rnd(finds.length)].id) : null;
+        if (got) taken[got.kind].add(got.id);
+        if (got?.kind === 'gift') gifts++;
+      } else if (what === 2) {
+        const games = KF.siteGames();
+        const { slug } = giftOf(devs[i]) || games[rnd(games.length)];
+        KF.roundStart(slug);
+        KF.finishGame(slug, { score: 0, max: 5 });
+      } else if (what === 3) srv.fault({ match: isPut, apply: rnd(2) === 0, outcome: 'lose' });
+      else if (what === 4) await devs[i].tick(3000);
+      else {
+        devs[i].fire('focus');
+        await settle(30);
+      }
+      await settle(4); // the other tab hears of it: two tabs in the same millisecond are not a case
+    }
+    srv.faults.length = 0;
+    for (const dev of devs) await dev.tick(60_000);
+    await meet(devs);
+    const { coins, cards, finds } = srv.progress.get(1)?.state ?? { coins: 0, cards: {}, finds: {} };
+    const why = `run ${run}: ${log.join(' ')}, ${JSON.stringify(finds)}`;
+    all.coin += taken.coin.size;
+    all.gift += gifts;
+    assert.equal(coins, taken.coin.size, why);
+    const given = Object.values(cards).reduce((sum, n) => sum + n, 0);
+    assert.ok(given >= taken.gift.size && given <= gifts, `${why}: ${given} cards for ${gifts} openings of ${taken.gift.size} gifts`);
+    for (const { KF } of devs) assert.equal(KF.get().coins, coins, why);
+  }
+  assert.ok(all.coin > 60 && all.gift > 3, JSON.stringify(all));
 });

@@ -231,6 +231,7 @@ const arrange = (shape, scale, width, height, rooms, compact, pad) => {
     lines: [],
     links: [],
     meadows: [],
+    finds: {},
   };
 
   // Rooms fill the floors from the ground up; the hall is the last cell of the ground floor, next to the way out.

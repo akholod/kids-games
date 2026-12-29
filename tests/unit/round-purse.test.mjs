@@ -13,6 +13,7 @@ const STATE_KEYS = [
   'coins',
   'creatures',
   'earned',
+  'finds',
   'freeClub',
   'gameData',
   'games',

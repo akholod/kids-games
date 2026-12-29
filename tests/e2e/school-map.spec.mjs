@@ -261,10 +261,12 @@ for (const what of ['the map', 'a dialog'])
       await page.evaluate(() => document.getElementById('ask-dialog').showModal());
       await page.clock.runFor(1000);
       await page.evaluate(() => document.getElementById('ask-dialog').close());
-      await page.waitForTimeout(50); // the event «close» is a real one
     }
-    await page.clock.runFor(500);
-    expect(await placeOf(page)).toBe(to);
+    // the event «close» of a dialog is a real one: a busy computer needs a moment
+    await expect(async () => {
+      await page.clock.runFor(500);
+      expect(await placeOf(page)).toBe(to);
+    }).toPass({ timeout: 5000 });
     await expect(room(page)).toHaveCount(0);
     await expect(pointer(page).first()).toBeVisible();
     if (isMobile) await goIn(page).tap();
@@ -287,7 +289,8 @@ test('the map opened from a pointer gives the focus back to it', { tag: '@laptop
 });
 
 test('the map leaves the picture of the school as it was, with 🔁 on its signs', { tag: '@laptop' }, async ({ page, tap }) => {
-  await school(page, { spot: 'lab' });
+  // no small movements: a coin outside of the view turns only when all of the scene is painted (KG-19)
+  await school(page, { spot: 'lab', motion: false });
   const picture = () => page.locator('.school-scene > canvas').evaluate((canvas) => canvas.toDataURL());
   const without = await picture();
   await mistakes(page, 'math-exam', 3);

@@ -5,6 +5,7 @@
     uk: {
       achievement: '🏅 {title} — нове досягнення!',
       card: '🌟 Нова картка: {name}!',
+      giftReady: 'Сюрприз у школі відкрився! Забери його 🎁',
       earnCap: 'Сьогодні в цій грі монети вже йдуть повільніше. Спробуй іншу гру! 🎮',
       'sync.synced.short': 'Збережено ✓',
       'sync.synced.long': 'Усе збережено. Прогрес однаковий на всіх пристроях.',
@@ -34,6 +35,7 @@
     es: {
       achievement: '🏅 {title} — ¡nuevo logro!',
       card: '🌟 ¡Carta nueva: {name}!',
+      giftReady: '¡Tu sorpresa del cole está abierta! Ve a buscarla 🎁',
       earnCap: 'Hoy en este juego las monedas ya llegan más despacio. ¡Prueba otro juego! 🎮',
       'sync.synced.short': 'Guardado ✓',
       'sync.synced.long': 'Todo guardado. Tu progreso es el mismo en todos los dispositivos.',
@@ -283,6 +285,7 @@
     });
   });
   KF.on('earn-cap', () => toast(T('earnCap')));
+  KF.on('gift-ready', () => toast(T('giftReady')));
   KF.on('achievement', (a) => {
     toast(T('achievement', { title: a.title }));
     confetti();

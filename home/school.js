@@ -5,6 +5,7 @@
 // Nothing is painted while nothing moves, the tab is hidden, a dialog is open or the player has not touched anything for a while.
 import { createPad, wantsPad } from '../shared/pad.js';
 import { createCamera, moveCamera, startFrom } from './camera.js';
+import { findsOnWay, findTapBox, placeFinds } from './finds.js';
 import { createHud } from './hud.js';
 import { createMap } from './map.js';
 import { createPainter } from './painter.js';
@@ -14,6 +15,7 @@ import { usableKit, usableLook } from './pupil.js';
 import { nothingSaid, RESIDENTS, speak } from './residents.js';
 import { residentTapBox } from './residents-art.js';
 import { createRoom } from './room.js';
+import { GIFT_MS, showCoin, showGift } from './show.js';
 import { createTalk } from './talk.js';
 import { TEXT } from './text.js';
 import { crisp, el, icon, playSound, portrait } from './ui.js';
@@ -58,6 +60,7 @@ const NOTHING = {
   last: null,
   player: null,
   coins: 0,
+  finds: [],
   albumNews: 0,
   sound: true,
   season: 'none',
@@ -216,7 +219,7 @@ export const mountSchool = (root, options = {}) => {
     const box = painter.pupilBox(viewNow());
     const boxes = lastBox ? [lastBox, box] : [box];
     const here = placeAt(walker);
-    const want = walker.goal || here;
+    const want = plan.places[walker.goal] ? walker.goal : here;
     if (want !== chosen) {
       for (const id of [chosen, want]) if (id) boxes.push(painter.choiceBox(id));
       chosen = want;
@@ -254,7 +257,11 @@ export const mountSchool = (root, options = {}) => {
   let touched = 0;
   const tick = () => {
     ticking = 0;
-    if (covered() || room || map || calm() || performance.now() - touched > AWAKE_MS) return;
+    if (covered() || room || map) return;
+    if (calm() || performance.now() - touched > AWAKE_MS) {
+      paint(painter.rest());
+      return;
+    }
     paint(painter.tick(++ticks, seen()));
     ticking = window.setTimeout(tick, TICK_MS);
   };
@@ -319,7 +326,7 @@ export const mountSchool = (root, options = {}) => {
     return talk.hide();
   };
 
-  /** What a bubble may not cover, CSS px of the scene. */
+  /** What a bubble may not cover, CSS px of the scene; `id` = a resident's place or a gift. */
   const aroundSpeaker = (/** @type {string} */ id, /** @type {string | null} */ to) => {
     const { scale } = plan;
     const css = (/** @type {import('./painter.js').Box} */ { x, y, w, h }) => ({ x: x * scale, y: y * scale, w: w * scale, h: h * scale });
@@ -329,12 +336,13 @@ export const mountSchool = (root, options = {}) => {
       return { x: left - origin.left - margin, y: top - origin.top - margin, w: width + margin * 2, h: height + margin * 2 };
     };
     const [x, y] = positionOf(walker);
-    const speaker = css(painter.residents[id]);
+    const gift = plan.finds[id];
+    const speaker = css(gift ?? painter.residents[id]);
     const { [id]: sign, ...signs } = painter.signs;
     return {
       speaker,
       free: [
-        css(tapBoxes[id]),
+        css(gift ?? tapBoxes[id]),
         css({ x: x - 11, y: y - 31, w: 22, h: 33 }),
         ...(sign ? [css(sign)] : []),
         ...(prompt.hidden || prompt.classList.contains('is-speech') ? [] : [onScene(prompt, 5)]),
@@ -344,6 +352,7 @@ export const mountSchool = (root, options = {}) => {
       better: [
         ...Object.values(signs),
         ...painter.tags(), // he may be talking about one
+        ...Object.values(plan.finds).filter((find) => find.id !== id),
         ...Object.keys(tapBoxes)
           .filter((other) => other !== id)
           .map((other) => tapBoxes[other]),
@@ -366,33 +375,128 @@ export const mountSchool = (root, options = {}) => {
       const places = Object.fromEntries(Object.keys(plan.places).map((place) => [place, gamesOf(place)]));
       const next = speak(id, { lang: data.lang, places, said });
       if (!next) return;
-      const { line } = next;
       said = next.said;
       remember(SAID_KEY, said);
-      const isHere = line.to === id;
-      const { bottom: end } = view.getBoundingClientRect();
-      const box = talk.show(scene, id, line, `${isHere ? text().go : titleOf(line.to ?? id)} →`, aroundSpeaker(id, line.to), calm());
-      if (prompt.classList.contains('is-speech')) prompt.hidden = true; // one bubble at a time
-      const over = scene.getBoundingClientRect().top + box.y + box.h + 8 - end;
-      if (plan.scrolls && over > 0) view.scrollTop += over;
-      heard.lang = line.lang;
-      heard.textContent = line.text;
-      status.append(heard);
-      playSound('talk');
-      showPointers(); // the bubble may need the room of one
+      showBubble(id, next.line, next.line.to === id);
     } catch (error) {
       hideTalk();
       console.warn('The resident is silent:', error);
     }
   };
 
+  /** The words of a resident, or about a gift; `isHere` = the button leads in where he is. */
+  const showBubble = (/** @type {string} */ id, /** @type {SchoolLineSaid} */ line, /** @type {boolean} */ isHere) => {
+    const { bottom: end } = view.getBoundingClientRect();
+    const box = talk.show(scene, id, line, `${isHere ? text().go : titleOf(line.to ?? id)} →`, aroundSpeaker(id, line.to), calm());
+    if (prompt.classList.contains('is-speech')) prompt.hidden = true; // one bubble at a time
+    const over = scene.getBoundingClientRect().top + box.y + box.h + 8 - end;
+    if (plan.scrolls && over > 0) view.scrollTop += over;
+    heard.lang = line.lang;
+    heard.textContent = line.text;
+    status.append(heard);
+    playSound('talk');
+    showPointers(); // the bubble may need the room of one
+  };
+
   /** After a walk with the arrows: he stands at a place now. */
   const lookAround = () => {
     const here = placeAt(walker);
-    if (!here || here === visited || room || map || held.size || walker.run || doorTimer) return;
+    if (room || map || held.size || walker.run || doorTimer || opening) return;
+    const gift = giftHere();
+    if (gift && gift.id !== told) {
+      told = gift.id;
+      visited = here;
+      tellGift(gift);
+      return;
+    }
+    if (!here || here === visited) return;
     visited = here;
     letSpeak(here);
   };
+
+  // ---- Coins and gifts ----
+
+  /** The gift he stands at has been explained. @type {string | null} */
+  let told = null;
+  /** The closed gift he stands at. */
+  const giftHere = () => {
+    if (walker.link || walker.run) return undefined;
+    const isNear = (/** @type {SchoolFindSpot} */ { line, stand, place }) =>
+      line === walker.line && (Math.abs(stand - walker.x) <= 12 || (calm() && placeAt(walker) === place));
+    return Object.values(plan.finds).find((find) => find.kind === 'gift' && !find.ready && isNear(find));
+  };
+  /** Which game opens it, and the way there. */
+  const tellGift = (/** @type {SchoolFindSpot} */ { id, title, place }) => {
+    if (covered()) return;
+    showBubble(id, { who: null, kind: 'gift', text: text().giftWaits(title), lang: data.lang, to: place }, placeAt(walker) === place);
+  };
+
+  /** A gift is opening on the map: the card comes when this timer is over. */
+  let opening = 0;
+  /** The lid flies off, then the card is shown (home/main.js). He waits beside it. */
+  const openGift = (/** @type {SchoolFindSpot} */ find) => {
+    halt();
+    forgetKeys(); // an arrow that is still held does not lead him away
+    visited = placeAt(walker);
+    if (!calm() && ctx) showGift(scene, find, { scale: plan.scale, evening: data.evening });
+    clearTimeout(opening);
+    opening = window.setTimeout(
+      () => {
+        opening = 0;
+        options.onGift?.(find.id);
+        if (!covered()) settleDown();
+      },
+      calm() || !ctx ? 0 : GIFT_MS,
+    );
+  };
+
+  /** It is his: it leaves the map at once, whoever was faster. */
+  const take = (/** @type {string} */ id) => {
+    const find = plan.finds[id];
+    if (!find || (find.kind === 'gift' && (!find.ready || opening))) return; // one gift at a time
+    const isHis = options.onFind?.(id) ?? false;
+    data = { ...data, finds: data.finds.filter((other) => other.id !== id) };
+    showFinds();
+    if (!isHis) return;
+    playSound(find.kind === 'coin' ? 'coin' : 'unlock');
+    whisper(find.kind === 'coin' ? '+1 🪙' : text().gift);
+    if (find.kind === 'gift') openGift(find);
+    else {
+      if (ctx) showCoin(scene, find, { scale: plan.scale, evening: data.evening, calm: calm() });
+      if (!calm()) hud.cheer();
+    }
+  };
+  /**
+   * Along the way he went. On a run to a door a gift stays: it opens something that would cover the room. What he runs to waits until he
+   * is there: a goal that is gone would never end the run.
+   */
+  const takeOnWay = (/** @type {[number, number][]} */ way, onlyCoins = false) => {
+    for (const id of findsOnWay(plan, way)) if (id !== walker.goal && (!onlyCoins || plan.finds[id]?.kind === 'coin')) take(id);
+  };
+
+  /** The finds of the data on the map: pictures and buttons. */
+  const showFinds = () => {
+    plan.finds = placeFinds(plan, data.finds);
+    paint(painter.setFinds(plan.finds));
+    for (const button of scene.querySelectorAll('.school-find')) button.remove();
+    if (ctx) prompt.before(...makeFinds());
+  };
+  /** Real buttons over them. The keyboard does not need them: he walks there. */
+  const makeFinds = () =>
+    Object.values(plan.finds).map((find) => {
+      const { id, kind } = find;
+      const { scale } = plan;
+      const button = el('button', 'school-find');
+      button.setAttribute('type', 'button');
+      button.setAttribute('aria-label', text()[kind]);
+      button.tabIndex = -1;
+      Object.assign(button.dataset, { find: id, kind });
+      const { x, y, w, h } = findTapBox(plan, find, Math.ceil(TAP_PX / scale));
+      Object.assign(button.style, { left: `${x * scale}px`, top: `${y * scale}px`, width: `${w * scale}px`, height: `${h * scale}px` });
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => go(id, false));
+      return button;
+    });
 
   /** Their tap areas, scene px. @type {Record<string, import('./painter.js').Box>} */
   let tapBoxes = {};
@@ -435,7 +539,14 @@ export const mountSchool = (root, options = {}) => {
     const seconds = Math.min(walker.run ? 0.25 : 0.05, frameTime ? (now - frameTime) / 1000 : 0.016);
     if (!frameTime && !room) findView();
     frameTime = now;
+    const from = positionOf(walker);
+    const ahead = walker.run ? [...walker.run.points] : [];
+    const goal = walker.goal;
     const arrived = room ? null : advanceRun(walker, seconds);
+    if (goal && !room) {
+      const passed = ahead.slice(0, ahead.length - (walker.run?.points.length ?? 0));
+      takeOnWay([from, ...passed.map(({ x, y }) => /** @type {[number, number]} */ ([x, y])), positionOf(walker)], true);
+    }
     if (arrived) {
       if (runOpens) reach(arrived, DOOR_MS);
       else standAt(arrived);
@@ -449,6 +560,7 @@ export const mountSchool = (root, options = {}) => {
     const wasMoving = moving;
     if (room) moving = !!across && (key ? room.view.walk(across.key, seconds) : room.view.rest(across.key, across.base, seconds));
     else moving = !!walker.run || (!!key && stepWithKey(walker, key, seconds));
+    if (moving && !room && !goal) takeOnWay([from, positionOf(walker)]);
     if (moving) {
       hideTalk();
       // a foot comes down at every even number; he starts with a foot in the air, so the first step is heard soon
@@ -465,6 +577,7 @@ export const mountSchool = (root, options = {}) => {
       isGliding = follow(seconds);
       pointers.follow(camera, pupilOnScreen(camera));
       if (placeAt(walker) !== visited) visited = null;
+      if (told && giftHere()?.id !== told) told = null;
     }
     // a key held against a wall moves nothing: no frames until another key (two frames of the same time are not a wall)
     if (moving || isGliding || (key && seconds <= 0)) frameId = requestAnimationFrame(frame);
@@ -489,6 +602,7 @@ export const mountSchool = (root, options = {}) => {
   };
   /** He stands and the camera has come to rest: what hangs around him and at the edges of the screen. */
   const settleDown = () => {
+    if (opening) return;
     showPrompt();
     showPointers();
   };
@@ -506,11 +620,13 @@ export const mountSchool = (root, options = {}) => {
     room?.view.pose(0);
   };
 
-  /** Something covers the school in the middle of a run: he is simply there. */
+  /** Something covers the school in the middle of a run: he is simply there, and the coin he ran to is his. A gift waits beside him. */
   const endRun = () => {
     const { goal } = walker;
     halt();
-    if (goal) arriveAt(walker, goal);
+    if (!goal) return;
+    arriveAt(walker, goal);
+    if (plan.finds[goal]?.kind === 'coin') take(goal);
   };
 
   /** He is at the place: it opens, after a moment if `delay` is given. */
@@ -528,11 +644,14 @@ export const mountSchool = (root, options = {}) => {
   const standAt = (/** @type {string} */ id) => {
     halt();
     arriveAt(walker, id);
-    visited = id;
+    visited = placeAt(walker);
+    told = null;
+    take(id);
     redraw();
     if (calm() || !ctx) {
       follow();
       settleDown();
+      lookAround();
     } else walkOn();
   };
 
@@ -542,7 +661,7 @@ export const mountSchool = (root, options = {}) => {
   const go = (/** @type {string} */ id, opens = true) => {
     stayAwake();
     hasStarted();
-    if (room || map || !plan.places[id]) return;
+    if (room || map || opening || !(plan.places[id] || plan.finds[id])) return;
     const arrive = () => (opens ? reach(id, 0) : standAt(id));
     if (walker.goal === id || doorTimer || calm() || !ctx || covered()) {
       arrive();
@@ -576,6 +695,13 @@ export const mountSchool = (root, options = {}) => {
     statusTimer = window.setTimeout(() => status.replaceChildren(), 2200);
   };
 
+  /** Only for screen readers: the eyes have seen it. */
+  const whisper = (/** @type {string} */ words) => {
+    clearTimeout(statusTimer);
+    status.replaceChildren(el('span', 'school-door-name', words));
+    statusTimer = window.setTimeout(() => status.replaceChildren(), 2200);
+  };
+
   /** Opens a place. The hall without games leads to the awards, a pier without games is not ready yet. */
   const enter = (/** @type {string} */ id) => {
     doorTimer = 0;
@@ -601,6 +727,7 @@ export const mountSchool = (root, options = {}) => {
       text: text(),
       lang: data.lang,
       games: gamesOf(id),
+      gifts: data.finds.filter(({ kind, ready }) => kind === 'gift' && !ready).map(({ slug }) => slug),
       page,
       plan,
       size: { width: root.clientWidth, height: root.clientHeight },
@@ -705,12 +832,13 @@ export const mountSchool = (root, options = {}) => {
   const cleanPicture = () => {
     const due = dueByPlace();
     const brackets = chosen ? [painter.choiceBox(chosen)] : [];
-    painter.paint(ctx, [...painter.setDue({}), ...brackets], { ...viewNow(), chosen: null });
+    const finds = painter.setFinds({}); // they are to be found, not looked up
+    painter.paint(ctx, [...painter.setDue({}), ...finds, ...brackets], { ...viewNow(), chosen: null });
     const picture = document.createElement('canvas');
     picture.width = plan.width;
     picture.height = plan.height;
     picture.getContext('2d').drawImage(canvas, 0, 0);
-    paint([...painter.setDue(due), ...brackets]);
+    paint([...painter.setDue(due), ...painter.setFinds(plan.finds), ...brackets]);
     return picture;
   };
 
@@ -743,7 +871,7 @@ export const mountSchool = (root, options = {}) => {
   };
 
   const openMap = () => {
-    if (!plan || room || map || covered()) return;
+    if (!plan || room || map || opening || covered()) return;
     const opener = focusName(); // it may be a pointer
     endRun();
     redraw();
@@ -949,6 +1077,7 @@ export const mountSchool = (root, options = {}) => {
     const open = room && { id: room.id, page: room.view.page(), at: room.view.spot() };
     halt();
     plan = layout({ width, height, dpr: devicePixelRatio, rooms: roomsFor(data.places), pad: padWanted() });
+    plan.finds = placeFinds(plan, data.finds);
     if (walker) settle(walker, plan, keep);
     else {
       walker = createWalker(plan, keep);
@@ -957,6 +1086,7 @@ export const mountSchool = (root, options = {}) => {
 
     const { kit, look } = player();
     painter = createPainter({ plan, titleOf: signOf, ...light(), pierOpen: !isClosed('pier'), kit, look, due: dueByPlace() });
+    painter.setFinds(plan.finds);
     measureResidents();
     element.className = `school is-${plan.shape}${plan.compact ? ' is-compact' : ''}${plan.scrolls ? ' is-scrolling' : ''}${plan.pad ? ' has-pad' : ''}${ctx ? '' : ' is-plain'}`;
     element.style.setProperty('--u', `${Math.max(2, Math.round(plan.scale))}px`);
@@ -965,7 +1095,7 @@ export const mountSchool = (root, options = {}) => {
     Object.assign(canvas.style, { width: `${plan.width * plan.scale}px`, height: `${plan.height * plan.scale}px` });
     scene.style.width = canvas.style.width;
     scene.style.height = canvas.style.height;
-    scene.replaceChildren(canvas, ...makeDoors(), ...(ctx ? makeResidents() : []), prompt);
+    scene.replaceChildren(canvas, ...makeDoors(), ...(ctx ? [...makeResidents(), ...makeFinds()] : []), prompt);
     nameDoors();
 
     placePad();
@@ -1105,7 +1235,7 @@ export const mountSchool = (root, options = {}) => {
 
   /** Goes in where he stands: Enter and the button «Зайти». False when he is not at a place. */
   const enterHere = () => {
-    if (!plan || room || map || covered() || doorTimer) return false;
+    if (!plan || room || map || opening || covered() || doorTimer) return false;
     const here = placeAt(walker);
     if (!here) return false;
     stayAwake();
@@ -1119,14 +1249,20 @@ export const mountSchool = (root, options = {}) => {
   const press = (/** @type {SchoolKey} */ key) => {
     stayAwake();
     hasStarted();
+    if (opening) return; // he waits for the card
     // he walks now, so Enter must mean the place he is at, not the button that had the focus
     if (!nothingFocused()) scene.focus({ preventScroll: true });
     if (calm()) {
+      const from = positionOf(walker);
       if (hopWithKey(walker, key)) {
+        takeOnWay([from, positionOf(walker)]);
+        // he stops only at places: what lies in one is his
+        for (const find of Object.values(plan.finds)) if (find.place === placeAt(walker)) take(find.id);
         hideTalk();
         stepSound();
       }
       if (placeAt(walker) !== visited) visited = null;
+      told = null;
       redraw();
       follow();
       settleDown();
@@ -1199,7 +1335,7 @@ export const mountSchool = (root, options = {}) => {
   // a tap elsewhere ends the talk; so does a dialog, which takes the focus when it opens
   listen(view, 'pointerdown', (/** @type {PointerEvent} */ { target }) => {
     const part = /** @type {Element} */ (target);
-    if (!talk.contains(part) && !part.closest('.school-resident')) endTalk();
+    if (!talk.contains(part) && !part.closest('.school-resident, .school-find')) endTalk();
   });
   listen(document, 'focusin', (/** @type {FocusEvent} */ { target }) => {
     if (/** @type {Element} */ (target).closest?.('dialog')) hideTalk();
@@ -1281,6 +1417,11 @@ export const mountSchool = (root, options = {}) => {
         hud.setCoins(data.coins);
         room?.view.setCoins(data.coins);
       }
+      if (differs('finds')) {
+        if (data.finds.every(({ id }) => id !== walker.goal) && plan.finds[walker.goal]) stopRun(walker);
+        if (plan.finds[talk.place()]) hideTalk();
+        showFinds();
+      }
       if (differs('albumNews')) hud.setAlbumNews(data.albumNews);
       if (differs('sound')) hud.setSound(data.sound);
       if (differs('last')) {
@@ -1338,7 +1479,7 @@ export const mountSchool = (root, options = {}) => {
       observer.disconnect();
       if (walker) halt();
       stopPreparing();
-      for (const timer of [ticking, statusTimer, resizeTimer, scrollTimer]) clearTimeout(timer);
+      for (const timer of [ticking, statusTimer, resizeTimer, scrollTimer, opening]) clearTimeout(timer);
       pad?.destroy();
       element.remove();
       plan = null;

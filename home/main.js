@@ -58,6 +58,12 @@ const playerNow = () => {
   return user ? { name: user.name, kit: KFKit.parse(user.avatar, user), look: KFKit.parseLook(KF.look) } : null;
 };
 
+/** What lies on the map today; a gift knows the name of its game. @returns {SchoolFind[]} */
+const findsNow = () => {
+  const titles = new Map(KF.siteGames().map(({ slug, title }) => [slug, title]));
+  return KF.finds().map((find) => ({ ...find, title: titles.get(find.slug) ?? '' }));
+};
+
 /** Set by the preview switches of the test mode. @type {Partial<ReturnType<typeof ambience>>} */
 let preview = {};
 const ambienceNow = () => ({ ...ambience(new Date()), ...preview });
@@ -67,6 +73,7 @@ const dataNow = () => ({
   ...ambienceNow(),
   player: playerNow(),
   coins: count(KF.get().coins),
+  finds: findsNow(),
   albumNews: count(KFCatalog?.tradeCount),
   sound: !window.KFSfx?.muted,
 });
@@ -150,6 +157,20 @@ export const start = async (wanted = () => true) => {
     }
   };
 
+  /** The gift that is opening on the map. @type {Extract<KFFindTaken, { kind: 'gift' }> | null} */
+  let gift = null;
+  /** The card from it in the big card window. It is his already: without the window he finds it in the album. */
+  const showGift = () => {
+    const taken = gift;
+    gift = null;
+    if (!taken || view !== 'school') return;
+    try {
+      KFCatalog.showGift(taken);
+    } catch (error) {
+      console.warn('The card of the gift is in the album:', error);
+    }
+  };
+
   /** The school is built on its first view: a link to the album does not have to wait for it. */
   const mount = () => {
     school = mountSchool(root, {
@@ -159,6 +180,12 @@ export const start = async (wanted = () => true) => {
       onAwards: () => openView('awards'),
       onProfile: () => KFCatalog.player(),
       onRoom,
+      onFind: (id) => {
+        const taken = KF.takeFind(id);
+        if (taken?.kind === 'gift') gift = taken;
+        return !!taken;
+      },
+      onGift: showGift,
       // the sounds of the whole site; without shared/sfx.js there is no button
       ...(window.KFSfx ? { onSound: (/** @type {boolean} */ on) => KFSfx.setMuted(!on) } : {}),
     });

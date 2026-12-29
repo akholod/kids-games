@@ -66,6 +66,8 @@ const T = KF.i18n({
     'detail.dups': ({ n }) =>
       `У тебе ${T('nCards', { n })}: одна в альбомі і ${n - 1} ${plural(n - 1, 'повторка', 'повторки', 'повторок')}.`,
     'detail.one': 'Ця картка вже у твоєму альбомі.',
+    'gift.title': 'Сюрприз!',
+    'gift.new': 'Нова картка!',
     'detail.sell': '🪙 Продати за монети · +{coins}',
     'detail.note': 'Одна картка завжди залишається в альбомі.',
     'card.pos': 'Картка {i} / {n}',
@@ -521,6 +523,8 @@ const T = KF.i18n({
     'sell.yes': 'Sí, +{coins} 🪙',
     'detail.dups': ({ n }) => `Tienes ${T('nCards', { n })}: una en el álbum y ${n - 1} ${es2(n - 1, 'repetida', 'repetidas')}.`,
     'detail.one': 'Esta carta ya está en tu álbum.',
+    'gift.title': '¡Sorpresa!',
+    'gift.new': '¡Carta nueva!',
     'detail.sell': '🪙 Vender por monedas · +{coins}',
     'detail.note': 'Una carta siempre se queda en el álbum.',
     'card.pos': 'Carta {i} / {n}',
@@ -920,7 +924,8 @@ const T = KF.i18n({
   },
 });
 // The school (home/main.js) is the first view when KF.HOME_ON: what it needs from this page. Without it nothing here changes.
-if (KF.HOME_ON) window.KFCatalog = { player: () => {}, tradeCount: 0, onTrade: null, buildAlbums: () => {}, toSchool: null };
+if (KF.HOME_ON)
+  window.KFCatalog = { player: () => {}, tradeCount: 0, onTrade: null, buildAlbums: () => {}, showGift: () => {}, toSchool: null };
 else delete document.documentElement.dataset.home; // the gate in index.html guessed wrong
 // Load-time dialogs come one at a time: the exchanger's invitations and notices first (they hold «what's new» while
 // they are being decided), then the news. The exchanger sets `hold`; the news section sets `release` (its own check).
@@ -1788,6 +1793,8 @@ function askDialog({ icon, title, text, primary, secondary }) {
     viewList = null, // ids to step through instead of the album grid (cards of the pack summary)
     viewReturn = null, // where focus goes back when the view was opened from the pack summary
     side = 'front',
+    gift = null, // the card of a gift from the map of the school: shown alone, with one big button
+    ungift = () => {}, // stops its burst
     untilt = () => {}; // stops the tilt of the shown card
   const viewIds = () => viewList || shownOwned(viewCol.root).map((b) => b.dataset.id);
   const zoomOpen = () => !$('zoom-view').hidden;
@@ -1850,13 +1857,16 @@ function askDialog({ icon, title, text, primary, secondary }) {
     }
     $('detail-count').textContent = n > 1 ? T('detail.dups', { n }) : T('detail.one');
     // a duplicate: sell it for coins or put it in the exchanger (the panel stays open to show the result)
-    $('detail-deal').hidden = $('detail-note').hidden = n < 2 || deal.open;
+    $('detail-deal').hidden = $('detail-note').hidden = n < 2 || deal.open || !!gift;
     $('deal-panel').hidden = !deal.open;
     if (deal.open) drawDeal();
-    dd.classList.toggle('has-dups', cr && (n > 1 || deal.open)); // narrow screens: a smaller card leaves room for the buttons
+    dd.classList.toggle('has-dups', cr && (n > 1 || deal.open) && !gift); // narrow screens: a smaller card leaves room for the buttons
     dd.classList.toggle('deal-on', deal.open); // narrow screens: smaller still while the exchanger panel is open
     $('detail-sell').textContent = T('detail.sell', { coins: c.sell(card.cat) });
-    $('detail-pos').textContent = at >= 0 ? T(c.pos, { i: at + 1, n: list.length }) : '';
+    $('detail-pos').textContent = gift ? T('gift.title') : at >= 0 ? T(c.pos, { i: at + 1, n: list.length }) : '';
+    $('detail-done').hidden = !gift;
+    $('detail-new').hidden = !gift?.isNew;
+    $('detail-count').hidden = !!gift?.isNew;
     $('detail-prev').disabled = $('detail-next').disabled = list.length < 2;
     // the focused sell button may have just been hidden: keep focus (and the arrow keys) inside the dialog
     if (dd.open && !dd.contains(document.activeElement)) detailFocus();
@@ -1871,6 +1881,35 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (!dd.open) dd.showModal();
     detailFocus();
   }
+  // A gift was opened on the map of the school: its card comes out in the colours of its rarity.
+  /** @param {Parameters<KFCatalogAPI['showGift']>[0]} got */
+  function showGift({ collection, card }) {
+    const c = collection === 'cards' ? COLS.football : COLS[collection];
+    if (!c?.on || !c.byId.has(card.id) || dd.open) throw new Error(`no window for ${collection} ${card.id}`);
+    gift = card;
+    dd.dataset.gift = '';
+    dd.dataset.card = card.id;
+    openDetail(card.id, c, [card.id]);
+    dd.classList.add('revealed'); // the rays, as in the pack
+    $('detail-card').prepend(h('span', { className: 'rays', ariaHidden: 'true' }));
+    $('detail-done').focus();
+    fx.emit('reveal', { rarity: card.cat, col: c.key });
+    const stop = fx.burst($('detail-card'), { rarity: card.cat });
+    if (card.cat === 'legend') {
+      fx.emit('legend-burst', { rarity: card.cat, col: c.key });
+      dd.classList.add('flash');
+    }
+    const rain = setTimeout(() => {
+      dd.classList.remove('flash');
+      if (card.cat === 'legend' && dd.open) KFUI.confetti();
+    }, 650);
+    ungift = () => {
+      stop();
+      clearTimeout(rain);
+    };
+  }
+  if (window.KFCatalog) KFCatalog.showGift = showGift;
+
   function step(d) {
     const list = viewIds();
     if (list.length < 2) return;
@@ -1896,7 +1935,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   $('detail-keys').replaceChildren(document.createRange().createContextualFragment(T('cr.keys')));
   $('detail-prev').addEventListener('click', () => step(-1));
   $('detail-next').addEventListener('click', () => step(1));
-  $('detail-close').addEventListener('click', () => dd.close());
+  for (const id of ['detail-close', 'detail-done']) $(id).addEventListener('click', () => dd.close());
   $('detail-flip').addEventListener('click', flipDetail);
   $('detail-zoom').addEventListener('click', openZoom);
   $('zoom-close').addEventListener('click', closeZoom);
@@ -1932,6 +1971,14 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (dd.open) return;
     untilt();
     $('zoom-view').hidden = true;
+    if (gift) {
+      // the browser gives the focus back to the school
+      ungift();
+      gift = viewList = null;
+      delete dd.dataset.gift;
+      delete dd.dataset.card;
+      return;
+    }
     if (viewReturn) {
       viewReturn.focus();
       viewList = viewReturn = null;

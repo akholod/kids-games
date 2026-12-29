@@ -139,6 +139,18 @@ export const createHud = ({ compact, width, text, lang, handlers, state, hint, a
       coins.textContent = String(value);
       nameWho();
     },
+    /** A coin has just come in: the purse answers with a small jump. */
+    cheer() {
+      purse.animate(
+        [
+          { transform: 'none' },
+          { transform: 'scale(1.16)', offset: 0.3 },
+          { transform: 'scale(.97)', offset: 0.65 },
+          { transform: 'none' },
+        ],
+        { duration: 340, easing: 'ease-out' },
+      );
+    },
     /** The red number of the exchanger; it never covers the word. */
     setAlbumNews(/** @type {number} */ n) {
       news.hidden = !(n > 0);

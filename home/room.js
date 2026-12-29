@@ -1,6 +1,7 @@
 // An opened room: its games as cards with plain links, four on a page, and the pupil who walks from game to game (home/room-walk.js).
 // Built from data; update() touches changed cards only. The cards are laid out by the browser; where he may walk is measured from them
 // and only then the room is painted behind them. His game is always the selected one: it is lit up and has the focus.
+import { drawGiftMark } from './finds-art.js';
 import { PUPIL, pupilPicture } from './painter.js';
 import { climbInRoom, createRoomWalker, enterPart, hopInRoom, restInRoom, restStop, standAt, stepInRoom, stopAt } from './room-walk.js';
 import { drawInterior } from './scene.js';
@@ -33,6 +34,7 @@ export const starsFor = (/** @type {number} */ best, /** @type {number} */ max) 
  * @property {any} text the dictionary of the language
  * @property {SchoolLang} lang
  * @property {SchoolGame[]} games
+ * @property {string[]} gifts slugs of the games that open a gift on the map
  * @property {number} page
  * @property {SchoolPlan} plan
  * @property {{ width: number, height: number }} size CSS px
@@ -47,7 +49,7 @@ export const starsFor = (/** @type {number} */ best, /** @type {number} */ max) 
 
 /** @param {RoomOptions} options */
 export const createRoom = (options) => {
-  const { id, title, text, lang, plan, size, light, player, action, onSelect, onAwards, onClose } = options;
+  const { id, title, text, lang, gifts, plan, size, light, player, action, onSelect, onAwards, onClose } = options;
   const { scale, compact } = plan;
   let { games, page } = options;
 
@@ -98,7 +100,7 @@ export const createRoom = (options) => {
   const makeCard = (/** @type {SchoolGame} */ game) => {
     const card = el('li', 'school-game');
     card.dataset.slug = game.slug;
-    fillCard(card, game, { text, lang, scale });
+    fillCard(card, game, { text, lang, scale, gifts });
     return card;
   };
 
@@ -324,7 +326,7 @@ export const createRoom = (options) => {
       setCount();
       drawPager();
       now.forEach((game, i) => {
-        if (JSON.stringify(game) !== JSON.stringify(before[i])) fillCard(cards()[i], game, { text, lang, scale });
+        if (JSON.stringify(game) !== JSON.stringify(before[i])) fillCard(cards()[i], game, { text, lang, scale, gifts });
       });
     } else draw();
     const old = JSON.stringify(walker.part.rows.map(({ stops }) => stops.map(({ id: slug, x }) => [slug, x])));
@@ -386,7 +388,7 @@ export const createRoom = (options) => {
 };
 
 /** Picture, title, a short line, the record and the links of one game. */
-const fillCard = (/** @type {HTMLElement} */ card, /** @type {SchoolGame} */ game, { text, lang, scale }) => {
+const fillCard = (/** @type {HTMLElement} */ card, /** @type {SchoolGame} */ game, { text, lang, scale, gifts }) => {
   const title = el('h3', '', game.title);
   const body = el('div', 'school-frame school-card', title);
   const line = shortText(game, lang);
@@ -405,7 +407,8 @@ const fillCard = (/** @type {HTMLElement} */ card, /** @type {SchoolGame} */ gam
   const play = /** @type {HTMLAnchorElement} */ (el('a', 'school-frame school-btn is-green school-play', icon('play', scale), text.play));
   play.href = game.href;
   play.dataset.focus = 'play';
-  play.setAttribute('aria-label', `${text.play}: ${game.title}`);
+  const hasGift = gifts.includes(game.slug);
+  play.setAttribute('aria-label', `${text.play}: ${game.title}${hasGift ? `. ${text.gift}` : ''}`);
   const links = el('div', 'school-links', play);
   if (game.reviewHref && game.due > 0) {
     const review = /** @type {HTMLAnchorElement} */ (
@@ -418,6 +421,8 @@ const fillCard = (/** @type {HTMLElement} */ card, /** @type {SchoolGame} */ gam
   }
   body.append(links);
   card.replaceChildren(gamePicture(game, scale), body);
+  if (!hasGift) return;
+  card.append(el('span', 'school-gift-mark', pixelImage(drawGiftMark(), scale)));
 };
 
 const recordLine = (/** @type {SchoolGame} */ game, text, /** @type {number} */ scale) => {

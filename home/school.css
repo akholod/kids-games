@@ -96,7 +96,13 @@
 .school-prompt.is-speech { justify-content: center; height: auto; min-height: 40px; margin-top: -8px; padding: 7px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); color: var(--ink); font-size: 17px; line-height: 1.15; text-align: center; white-space: normal; }
 .school-prompt.is-speech::after { content: ''; position: absolute; left: var(--tail); top: 100%; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--paper); border-bottom: 0; filter: drop-shadow(0 3px 0 var(--ink)); }
 /* A resident says it: the same paper, wherever there is room for it (home/talk.js). The button of a hint is raised like every button */
-.school-resident { position: absolute; padding: 0; border: 0; background: none; }
+.school-resident, .school-find { position: absolute; padding: 0; border: 0; background: none; }
+/* A coin is taken, a gift opens (home/show.js moves the parts and takes everything away) */
+.school-show { position: absolute; z-index: 1; width: 0; height: 0; pointer-events: none; }
+.school-show > * { position: absolute; }
+.school-show > i { background: #ffc63e; box-shadow: 0 0 0 1px #1b183080; }
+.school-show > i.is-white { background: #fff6cc; }
+.school-show-coin { left: 0; top: 0; overflow: hidden; }
 .school-bubble { position: absolute; z-index: 1; display: grid; gap: 9px; padding: 10px 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 3px var(--ink); color: var(--ink); font-size: 18px; font-weight: 750; line-height: 1.22; text-align: center; animation: school-bubble 0.12s ease-out; }
 @keyframes school-bubble { from { opacity: 0; } }
 /* a low screen: the button beside the words */
@@ -318,6 +324,9 @@
 .is-here .school-card h3 { background: #ffc63e; box-shadow: inset 0 var(--u) 0 #ffeb90; }
 .school-games a:focus { outline: 3px solid #fff6cc; outline-offset: calc(var(--u) + 1px); box-shadow: 0 0 0 var(--u) var(--ink), 0 0 0 calc(var(--u) + 7px) var(--ink), inset 0 var(--u) 0 var(--hi), inset 0 calc(var(--u) * -1) 0 var(--lo); }
 
+/* This game opens the gift that waits on the map: a sticker on the corner of its picture, flat, so nobody takes it for a button */
+.school-gift-mark { position: absolute; left: calc(50% - var(--px) * 32); top: calc(var(--px) * -4); z-index: 1; pointer-events: none; }
+
 /* The bottom right corner, as on the map: the parts of the room, then the action button */
 .school-pager { display: flex; gap: calc(var(--gap) + var(--line) * 2); align-items: center; }
 .school-page { justify-content: center; height: var(--row); padding: 0 16px; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -348,6 +357,7 @@
 .school.is-compact .school-game > .school-px { justify-self: start; margin: 2px 2px calc(var(--px) * 4 + 4px); box-shadow: 0 0 0 2px var(--ink); }
 .school.is-compact .school-game.is-here { translate: none; }
 .school.is-compact .school-game.is-here > .school-px { box-shadow: 0 0 0 2px var(--ink), 0 0 0 5px #ffc63e, 0 0 0 7px var(--ink); }
+.school.is-compact .school-gift-mark { left: calc(var(--px) * -2); top: calc(var(--px) * -2); }
 .school.is-compact .school-card { gap: 1px; padding-bottom: 7px; }
 .school.is-compact .school-card h3 { display: -webkit-box; padding-bottom: 1px; overflow: hidden; font-size: 15.5px; line-height: 1.12; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .school.is-compact .school-card p { font-size: 13.5px; line-height: 1.15; }

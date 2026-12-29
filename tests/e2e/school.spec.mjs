@@ -1065,6 +1065,11 @@ const atMoment = async (page, moment) => {
 };
 
 test('j: 19:59 → 20:00: it gets dark without a reload, 6:59 → 7:00: light again', { tag: '@laptop' }, async ({ page }) => {
+  // the coins on the map are others after midnight UTC (KG-19): here both days have none, only the light changes
+  await page.addInitScript(() => {
+    const none = { set: '', got: {} };
+    sessionStorage.setItem('kf-progress-test', JSON.stringify({ v: 1, coins: 100, finds: { '2026-10-20': none, '2026-10-21': none } }));
+  });
   const day = await atMoment(page, '2026-10-20T19:59:00+02:00');
   await page.clock.runFor(30_000);
   expect((await sceneNow(page)).light).toBe(day.light);
