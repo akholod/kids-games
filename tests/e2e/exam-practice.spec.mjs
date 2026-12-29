@@ -221,7 +221,7 @@ test('practice: 1st and 2nd miss = yellow cards with the strikes left, the 3rd =
   expect(await coins(page)).toBe(c0);
 });
 
-test('practice.strikes 2: the 2nd miss is already red and ends the round', async ({ page }) => {
+test('practice.strikes 2: the 2nd miss is already red and ends the round', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, { practice: { strikes: 2 } });
   await page.evaluate(() => __exam.startStation('p'));
   await answerAt(page, 'wrong');
@@ -238,10 +238,9 @@ test('practice.strikes 2: the 2nd miss is already red and ends the round', async
   expect(await stationRec(page, 'p')).toBeNull();
 });
 
-test('practice sent off: «Repasar el tema» opens the station reading (with a text) or the glossary (uk, vocab) without starting a round', async ({
-  page,
-  tap,
-}) => {
+test('practice sent off: «Repasar el tema» opens the station reading (with a text) or the glossary (uk, vocab) without starting a round', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page);
   for (const [id, dlg] of [
     ['t', '#text-dlg'],
@@ -268,9 +267,9 @@ test('practice sent off: «Repasar el tema» opens the station reading (with a t
   }
 });
 
-test('a unit without practice: a station miss shows no card, a right answer goes into the purse at once, nothing is logged', async ({
-  page,
-}) => {
+test('a unit without practice: a station miss shows no card, a right answer goes into the purse at once, nothing is logged', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page, { practice: undefined });
   await page.locator('#stations .station').first().focus();
   await page.keyboard.press('Enter');
@@ -304,7 +303,9 @@ test('a unit without practice: a station miss shows no card, a right answer goes
 
 // ---------- held coins ----------
 
-test('held coins: nothing during the round, score coins once at a normal finish; the perfect bonus as before', async ({ page }) => {
+test('held coins: nothing during the round, score coins once at a normal finish; the perfect bonus as before', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await openUnit(page);
   const day = await today(page);
   await page.evaluate(() => __exam.startStation('p'));
@@ -343,7 +344,7 @@ test('held coins: nothing during the round, score coins once at a normal finish;
   expect(await coins(page)).toBe(c1 + 17);
 });
 
-test('held coins with practiceCoin 0.5: score × 0.5 units at the finish', async ({ page }) => {
+test('held coins with practiceCoin 0.5: score × 0.5 units at the finish', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, { practiceCoin: 0.5 });
   const day = await today(page);
   await page.evaluate(() => __exam.startStation('p'));
@@ -355,7 +356,7 @@ test('held coins with practiceCoin 0.5: score × 0.5 units at the finish', async
   await expect(page.locator('#finish .msg')).toContainText('Has ganado 2 🪙.');
 });
 
-test('held coins pass the daily budget: past 40 units a game pays a third', async ({ page }) => {
+test('held coins pass the daily budget: past 40 units a game pays a third', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page);
   const day = await today(page);
   expect(await spendBudget(page, SLUG, 38)).toBe(38);
@@ -367,7 +368,7 @@ test('held coins pass the daily budget: past 40 units a game pays a third', asyn
   await expect(page.locator('#finish .msg')).toContainText('Has ganado 3 🪙.');
 });
 
-test('held coins: quitting mid-round or reloading pays nothing', async ({ page, tap }) => {
+test('held coins: quitting mid-round or reloading pays nothing', { tag: '@laptop' }, async ({ page, tap }) => {
   await openUnit(page);
   const day = await today(page);
   const c0 = await coins(page);
@@ -405,7 +406,9 @@ test('held coins: quitting mid-round or reloading pays nothing', async ({ page, 
 
 // ---------- mistake log ----------
 
-test('mistake log: every resolved task of a station round and of the exam, by taskId — right / soft / wrong', async ({ page }) => {
+test('mistake log: every resolved task of a station round and of the exam, by taskId — right / soft / wrong', { tag: '@laptop' }, async ({
+  page,
+}) => {
   const unit = await openUnit(page);
   const day = await today(page);
   await page.evaluate(() => __exam.startStation('m'));
@@ -461,9 +464,9 @@ test('mistake log: every resolved task of a station round and of the exam, by ta
 
 // ---------- exam unchanged ----------
 
-test('the exam of a practice unit (no sendOff): coins per answer into the purse at once, the 3rd miss is red with «Empezar de nuevo», the exam goes on', async ({
-  page,
-}) => {
+test('the exam of a practice unit (no sendOff): coins per answer into the purse at once, the 3rd miss is red with «Empezar de nuevo», the exam goes on', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page);
   await page.evaluate(() => __exam.startExam());
   const c0 = await coins(page);
@@ -490,30 +493,32 @@ test('the exam of a practice unit (no sendOff): coins per answer into the purse 
 
 // ---------- keyboard ----------
 
-test('keyboard: the sent-off finish — «Otra vez» has focus, Tab reaches «A las estaciones», Enter activates both', async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'laptop', 'keyboard flow: laptop only');
-  await openUnit(page);
-  const sendOff = async () => {
-    await page.evaluate(() => __exam.startStation('p'));
-    for (let i = 0; i < 3; i++) {
-      await answerAt(page, 'wrong');
-      await page.keyboard.press('Enter');
-    }
-    await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
-  };
-  await sendOff();
-  const buttons = page.locator('#finish .actions .btn');
-  await expect(buttons.first()).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#play')).toBeVisible();
-  expect((await session(page)).index).toBe(0);
+test(
+  'keyboard: the sent-off finish — «Otra vez» has focus, Tab reaches «A las estaciones», Enter activates both',
+  { tag: '@laptop' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'keyboard flow: laptop only');
+    await openUnit(page);
+    const sendOff = async () => {
+      await page.evaluate(() => __exam.startStation('p'));
+      for (let i = 0; i < 3; i++) {
+        await answerAt(page, 'wrong');
+        await page.keyboard.press('Enter');
+      }
+      await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
+    };
+    await sendOff();
+    const buttons = page.locator('#finish .actions .btn');
+    await expect(buttons.first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#play')).toBeVisible();
+    expect((await session(page)).index).toBe(0);
 
-  await page.evaluate(() => __exam.toHub());
-  await sendOff();
-  await page.keyboard.press('Tab');
-  await expect(buttons.last()).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#hub')).toBeVisible();
-});
+    await page.evaluate(() => __exam.toHub());
+    await sendOff();
+    await page.keyboard.press('Tab');
+    await expect(buttons.last()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#hub')).toBeVisible();
+  },
+);

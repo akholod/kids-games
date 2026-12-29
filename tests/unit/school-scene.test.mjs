@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { runs, sample } from './amount.mjs';
 
 // SCHOOL_HOME = a directory with a scratch (broken) copy of home/*.js
 const home = process.env.SCHOOL_HOME ? pathToFileURL(`${process.env.SCHOOL_HOME}/`) : new URL('../../home/', import.meta.url);
@@ -24,8 +25,8 @@ test('the school can be drawn in a window of any size, and everything that moves
   const known = new Set();
   const shapes = {};
   const bad = [];
-  for (const width of WIDTHS)
-    for (const height of HEIGHTS)
+  for (const width of sample(WIDTHS, 8))
+    for (const height of sample(HEIGHTS, 6))
       for (const dpr of [1, 1.25, 1.5, 2])
         for (const pad of [false, true]) {
           const plan = layout({ width, height, dpr, pad });
@@ -46,7 +47,7 @@ test('the school can be drawn in a window of any size, and everything that moves
           }
         }
   assert.deepEqual(bad, []);
-  for (const shape of ['wide', 'mid', 'tall']) assert.ok(shapes[shape] >= 20, `${shape}: ${shapes[shape]} different windows`);
+  for (const shape of ['wide', 'mid', 'tall']) assert.ok(shapes[shape] >= runs(20, 5), `${shape}: ${shapes[shape]} different windows`);
 });
 
 /** The painter with canvases that show nothing: tick() only tells which rectangles change. */

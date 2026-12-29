@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { runs, sample } from './amount.mjs';
 
 // SCHOOL_HOME = a directory with a scratch (broken) copy of home/*.js
 const home = process.env.SCHOOL_HOME ? pathToFileURL(`${process.env.SCHOOL_HOME}/`) : new URL('../../home/', import.meta.url);
@@ -33,7 +34,7 @@ const ROOMS = ['english', 'math', 'lab', 'library', 'globe', 'art', 'music', 'co
 const INSIDE = [...ROOMS, 'hall'];
 const titleOf = (id) => PLACES[id].title.uk.toLocaleUpperCase('uk');
 
-const screens = SCREENS.flatMap(([width, height]) =>
+const allScreens = SCREENS.flatMap(([width, height]) =>
   [1, 1.5, 2].flatMap((dpr) =>
     [5, 6, 7, 8].flatMap((count) =>
       [false, true].map((pad) => ({
@@ -45,6 +46,7 @@ const screens = SCREENS.flatMap(([width, height]) =>
     ),
   ),
 );
+const screens = sample(allScreens, 80);
 
 const overlap = (a, b) => a.x < b.x + b.w - 0.5 && b.x < a.x + a.w - 0.5 && a.y < b.y + b.h - 0.5 && b.y < a.y + a.h - 0.5;
 const say = ({ x, y, w, h }) => `${[x, y].map(Math.round)} ${Math.round(w)} × ${Math.round(h)}`;
@@ -236,7 +238,7 @@ test('what is left out for the limit is farther away than what is shown', () => 
     }
   }
   assert.deepEqual(bad.slice(0, 5), []);
-  assert.ok(times > 30, `the limit counts ${times} times`);
+  assert.ok(times > runs(30, 5), `the limit counts ${times} times`);
 });
 
 test('no pointer to a place that is not open yet, and what must stay visible is not covered', () => {
@@ -263,7 +265,7 @@ test('a finger has moved the picture away from him: still no pointer to the plac
       assert.ok(!to(id).includes(id), `${name}: ${id}`);
     }
   }
-  assert.ok(times > 100);
+  assert.ok(times > runs(100, 20));
 });
 
 // ---- The map ----

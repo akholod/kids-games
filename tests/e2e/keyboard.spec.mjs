@@ -1086,7 +1086,9 @@ test('english-bedroom with a mic: Space talks, Esc stops listening (not the roun
   // answer role: digits 1–4 pick the short answer
   await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'guessRoom' && t.role === 'answer'));
   for (let turn = 0; turn < 6 && (await root.getAttribute('data-phase')) === 'play'; turn++) {
-    await expect(page.locator('#eb-answers button:not([disabled])').first()).toBeVisible();
+    // the next question, or the end a moment after the last answer
+    await expect(page.locator('#eb-answers button:not([disabled]), .eb-game[data-phase="won"]').first()).toBeVisible({ timeout: 10_000 });
+    if ((await root.getAttribute('data-phase')) === 'won') break;
     const texts = await page.locator('#eb-answers button span').allTextContents();
     const n = await page.locator('#eb-log .eb-me.is-ok').count();
     await page.keyboard.press(String(texts.indexOf(await ebRight(page)) + 1));

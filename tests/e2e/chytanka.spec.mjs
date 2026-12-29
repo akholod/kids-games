@@ -63,7 +63,7 @@ test('chytanka: every task type — read (split toggle), picture → word, hear 
   expect(clips.length).toBeGreaterThan(0);
 });
 
-test('chytanka: the first stops show words by syllables; a miss counts against the word', async ({ page, tap }) => {
+test('chytanka: the first stops show words by syllables; a miss counts against the word', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await playChTasks(page, 'kyiv', ['read', 'hear']);
   await expect(page.locator('.ch-word')).toHaveClass(/is-split/);

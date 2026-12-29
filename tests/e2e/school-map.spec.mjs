@@ -101,7 +101,7 @@ for (const motion of [false, true])
     await expect(room(page)).toHaveCount(0);
   });
 
-test('a browser that does not tell the end of a scroll (Safari): the pointers come after a pause', async ({ page }) => {
+test('a browser that does not tell the end of a scroll (Safari): the pointers come after a pause', { tag: '@laptop' }, async ({ page }) => {
   await page.addInitScript(() => {
     for (const { prototype } of [HTMLElement, Document]) delete prototype.onscrollend;
     addEventListener('scrollend', (event) => event.stopImmediatePropagation(), true);
@@ -115,7 +115,7 @@ test('a browser that does not tell the end of a scroll (Safari): the pointers co
   await expect(pointer(page, 'school')).toBeVisible();
 });
 
-test('🔁 on the pointers: the number of the place, «school» = all rooms together', async ({ page }) => {
+test('🔁 on the pointers: the number of the place, «school» = all rooms together', { tag: '@laptop' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
   await school(page, { spot: 'horreo' });
   await expect(pointer(page, 'school')).toBeVisible();
@@ -133,7 +133,10 @@ test('🔁 on the pointers: the number of the place, «school» = all rooms toge
   await expect(pointer(page, 'pier').locator('.school-due')).toHaveCount(0);
 });
 
-test('none while a room or the map is open, also when something new comes; then they are back', async ({ page, tap }) => {
+test('none while a room or the map is open, also when something new comes; then they are back', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await school(page, { spot: 'stadium' });
   await expect(pointer(page).first()).toBeVisible();
   for (const [what, open, close] of [
@@ -194,7 +197,7 @@ test('the map closes with its button, Esc, a press beside it and «back» of the
   await expect(room(page)).toHaveCount(0);
 });
 
-test('key M opens the map, on a Ukrainian keyboard too; not in a room', async ({ page, isMobile }) => {
+test('key M opens the map, on a Ukrainian keyboard too; not in a room', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'a keyboard');
   await school(page, { spot: 'math' });
   await page.keyboard.press('KeyM');
@@ -212,7 +215,10 @@ test('key M opens the map, on a Ukrainian keyboard too; not in a room', async ({
   await expect(map(page)).toHaveCount(0);
 });
 
-test('while the map is open: the arrows go from place to place, he stays; Tab stays inside; Enter opens', async ({ page, isMobile }) => {
+test('while the map is open: the arrows go from place to place, he stays; Tab stays inside; Enter opens', { tag: '@laptop' }, async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a keyboard');
   await page.setViewportSize({ width: 1280, height: 650 }); // three rooms on a floor: English, maths, the hall
   await school(page, { spot: 'hall' });
@@ -270,7 +276,7 @@ for (const what of ['the map', 'a dialog'])
     await expect(room(page)).toBeVisible();
   });
 
-test('the map opened from a pointer gives the focus back to it', async ({ page, isMobile }) => {
+test('the map opened from a pointer gives the focus back to it', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'a keyboard');
   await school(page, { spot: 'horreo' });
   await pointer(page, 'school').focus();
@@ -280,7 +286,7 @@ test('the map opened from a pointer gives the focus back to it', async ({ page, 
   await expect(pointer(page, 'school')).toBeFocused();
 });
 
-test('the map leaves the picture of the school as it was, with 🔁 on its signs', async ({ page, tap }) => {
+test('the map leaves the picture of the school as it was, with 🔁 on its signs', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page, { spot: 'lab' });
   const picture = () => page.locator('.school-scene > canvas').evaluate((canvas) => canvas.toDataURL());
   const without = await picture();
@@ -314,7 +320,7 @@ test('the open map: new progress, then a turned screen: 🔁 is new, everything 
   }
 });
 
-test('«Enter — зайти» does not come up under the open map', async ({ page, isMobile }) => {
+test('«Enter — зайти» does not come up under the open map', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'a keyboard');
   const prompt = page.locator('#school .school-prompt');
   await school(page, { spot: 'hall' });
@@ -333,7 +339,7 @@ test('«Enter — зайти» does not come up under the open map', async ({ pa
 
 // ---------- the map: what it shows, where it leads ----------
 
-test('the map shows where he is, the place of the last game and 🔁', async ({ page, tap }) => {
+test('the map shows where he is, the place of the last game and 🔁', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page, { spot: 'ark' });
   await progress(page, () => KF.finishGame('sociales-clima', { score: 3, max: 10, bonus: 0 }));
   await mistakes(page, 'naturales-animales', 2);
@@ -372,7 +378,7 @@ test('a place on the map opens at once; «back» from it leads to the school, no
   }
 });
 
-test('the hall on the map leads to the awards, «back» from them to the school', async ({ page, tap }) => {
+test('the hall on the map leads to the awards, «back» from them to the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page, { spot: 'ark' });
   await openMap(page, tap);
   await tap(onMap(page, 'hall'));
@@ -383,7 +389,7 @@ test('the hall on the map leads to the awards, «back» from them to the school'
   await expect(room(page)).toHaveCount(0);
 });
 
-test('a pier that is not open yet: no pointer; on the map it only says so', async ({ page, tap }) => {
+test('a pier that is not open yet: no pointer; on the map it only says so', { tag: '@laptop' }, async ({ page, tap }) => {
   await page.route('**/shared/kf.js', async (route) => {
     const body = await (await page.request.get('/shared/kf.js')).text();
     const changed = body.replace(/(slug: 'island',(?:(?!slug:)[\s\S])*?sites: )\[[^\]]*\]/, '$1[]');
@@ -402,7 +408,7 @@ test('a pier that is not open yet: no pointer; on the map it only says so', asyn
   await expect.poll(() => page.evaluate(() => history.state?.home ?? null)).toBeNull();
 });
 
-test('es: the pointers and the map have no Cyrillic', async ({ page, tap }) => {
+test('es: the pointers and the map have no Cyrillic', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page, { lang: 'es', spot: 'horreo' });
   await progress(page, () => KF.finishGame('sociales-clima', { score: 3, max: 10, bonus: 0 }));
   await mistakes(page, 'naturales-animales', 2);

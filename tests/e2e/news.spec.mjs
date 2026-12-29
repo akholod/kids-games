@@ -55,10 +55,11 @@ const dialog = (page) => page.locator('#news-dialog');
 const items = (page) => page.locator('#news-list .news-item');
 const seen = (page) => page.evaluate(() => [...KF.get().newsSeen].sort());
 
+test.beforeEach(({ page }) => page.clock.install()); // «stays closed» takes no real time
 // The dialog may open a moment after load (auth); "stays closed" = still closed after a while.
 const expectStaysClosed = async (page) => {
   await page.waitForFunction(() => !!window.KF);
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1500);
   await expect(dialog(page)).toBeHidden();
 };
 
@@ -88,7 +89,7 @@ test("opens with this site's news, newest first; «Круто!» closes it and m
   expect(await page.evaluate(() => KF.news().length)).toBe(0);
 });
 
-test('Esc closes it and marks the news seen', async ({ page }) => {
+test('Esc closes it and marks the news seen', { tag: '@laptop' }, async ({ page }) => {
   await routeNews(page);
   await open(page, '/');
   await expect(dialog(page)).toBeVisible();
@@ -107,7 +108,7 @@ test('a game item opens the game, and the shown news are seen', async ({ page, t
   expect(await seen(page)).toEqual([...SHOWN].sort());
 });
 
-test('the #creatures item opens the creature album', async ({ page, tap, hasTouch }) => {
+test('the #creatures item opens the creature album', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   await routeNews(page);
   await open(page, '/');
   const item = page.locator('#news-list .news-item[data-id="t-link"]');
@@ -125,19 +126,19 @@ test('the #creatures item opens the creature album', async ({ page, tap, hasTouc
   expect(await seen(page)).toEqual([...SHOWN].sort());
 });
 
-test('no news -> no dialog', async ({ page }) => {
+test('no news -> no dialog', { tag: '@laptop' }, async ({ page }) => {
   // the helpers' route serves an empty list
   await open(page, '/');
   await expectStaysClosed(page);
 });
 
-test('only old or future news -> no dialog', async ({ page }) => {
+test('only old or future news -> no dialog', { tag: '@laptop' }, async ({ page }) => {
   await routeNews(page, [{ ...NEWS[2] }, { ...NEWS[0], id: 't-future', date: day(-2) }]);
   await open(page, '/');
   await expectStaysClosed(page);
 });
 
-test('?lang=es: Spanish texts, no Cyrillic', async ({ page, tap }) => {
+test('?lang=es: Spanish texts, no Cyrillic', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeNews(page);
   await open(page, '/', { lang: 'es' });
   await expect(dialog(page)).toBeVisible();
@@ -175,7 +176,7 @@ test('the dialog fits the viewport with 4 items', async ({ page }) => {
 test.describe('keyboard', () => {
   test.beforeEach(({ hasTouch }, info) => test.skip(hasTouch || info.project.name !== 'laptop', 'laptop keyboard only'));
 
-  test('Enter closes it', async ({ page }) => {
+  test('Enter closes it', { tag: '@laptop' }, async ({ page }) => {
     await routeNews(page);
     await open(page, '/');
     await expect(dialog(page)).toBeVisible();
@@ -184,7 +185,7 @@ test.describe('keyboard', () => {
     expect(await seen(page)).toEqual([...SHOWN].sort());
   });
 
-  test('1 opens the first item (the game)', async ({ page }) => {
+  test('1 opens the first item (the game)', { tag: '@laptop' }, async ({ page }) => {
     await routeNews(page);
     await open(page, '/');
     await expect(dialog(page)).toBeVisible();
@@ -193,7 +194,7 @@ test.describe('keyboard', () => {
     expect(await seen(page)).toEqual([...SHOWN].sort());
   });
 
-  test('2 opens the second item (#creatures)', async ({ page }) => {
+  test('2 opens the second item (#creatures)', { tag: '@laptop' }, async ({ page }) => {
     await routeNews(page);
     await open(page, '/');
     await expect(dialog(page)).toBeVisible();
@@ -202,7 +203,7 @@ test.describe('keyboard', () => {
     await expect(page.locator('#col-creatures')).toBeVisible();
   });
 
-  test('3 on an item without a link does nothing', async ({ page }) => {
+  test('3 on an item without a link does nothing', { tag: '@laptop' }, async ({ page }) => {
     await routeNews(page);
     await open(page, '/');
     await expect(dialog(page)).toBeVisible();
@@ -232,7 +233,7 @@ for (const [who, path] of [
   ['the kids', '/'],
   ['?parent', '/?parent'],
 ])
-  test(`a #starwars item opens the Star Wars album (${who})`, async ({ page, tap, hasTouch }) => {
+  test(`a #starwars item opens the Star Wars album (${who})`, { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
     await routeNews(page, SW_NEWS);
     await page.goto(path);
     await expect(dialog(page)).toBeVisible();
@@ -251,7 +252,7 @@ for (const [who, path] of [
     await expect(page.locator('#col-football')).toBeHidden();
   });
 
-test('beta copy: without ?parent the #starwars item is hidden, the other one shows', async ({ page }) => {
+test('beta copy: without ?parent the #starwars item is hidden, the other one shows', { tag: '@laptop' }, async ({ page }) => {
   await routeStarwarsBeta(page);
   await routeNews(page, SW_NEWS);
   await page.goto('/');

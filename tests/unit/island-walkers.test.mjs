@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { runs } from './amount.mjs';
 
 // ISLAND_ROOT = a directory with a scratch (broken) copy of games/island/
 const root = process.env.ISLAND_ROOT ? pathToFileURL(`${process.env.ISLAND_ROOT}/`) : new URL('../../', import.meta.url);
@@ -70,7 +71,7 @@ test('people stay on road cells and never jump, in ten minutes with a full stree
   const walkers = createWalkers({ model: TOWN, count: 24, seed: 7 });
   assert.equal(walkers.people.length, 24);
   expectOnRoads(walkers, TOWN, 'at the start:');
-  walk(walkers, 600, (before, after) => {
+  walk(walkers, runs(600, 120), (before, after) => {
     expectOnRoads(walkers, TOWN);
     for (const [i, p] of after.entries()) assert.ok(far(before[i], p) <= JUMP, `person ${i} jumped ${far(before[i], p)}`);
   });

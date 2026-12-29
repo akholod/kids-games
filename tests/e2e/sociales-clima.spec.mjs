@@ -34,7 +34,7 @@ test('hub: eight stations, the balloon hero with 8 empty stamps, the exam card w
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('hub hero: a passed station stamps its slot', async ({ page }) => {
+test('hub hero: a passed station stamps its slot', { tag: '@laptop' }, async ({ page }) => {
   await open(page, URL);
   await page.evaluate((s) => {
     const d = KF.gameData(s);
@@ -72,7 +72,7 @@ test('a station from its tile: a round of 6 with every own type at most twice, p
   expect((await coins(page)) - c0).toBe(8);
 });
 
-test('the engine default score icon stays ⚽ in another unit', async ({ page }) => {
+test('the engine default score icon stays ⚽ in another unit', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/games/lengua-poemas/');
   await page.evaluate(() => __lp.startStation('derivadas'));
   await expect(page.locator('#goals')).toHaveText('⚽ 0');
@@ -129,10 +129,9 @@ test('spainMap weather: right first time; one wrong symbol (right regions lock, 
   expect((await sc.session(page)).results).toEqual([true, true, false]);
 });
 
-test('spainMap: Check with an empty region only hints (no try used); a tap on a region with the chosen token empties it', async ({
-  page,
-  tap,
-}) => {
+test('spainMap: Check with an empty region only hints (no try used); a tap on a region with the chosen token empties it', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'spainMap', (x) => x.mode === 'climate');
   await playOnly(page, t);
@@ -152,7 +151,10 @@ test('spainMap: Check with an empty region only hints (no try used); a tap on a 
   await expect(fbTitle(page)).not.toHaveText(SOFT);
 });
 
-test('spainMap climate: the regions take their climate colour; not-asked regions are not clickable', async ({ page, tap }) => {
+test('spainMap climate: the regions take their climate colour; not-asked regions are not clickable', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   const t = await taskWhere(page, 'spainMap', (x) => x.mode === 'climate');
   await playOnly(page, t);
@@ -207,7 +209,7 @@ test('climograma tapMonth: right; a wrong month first (soft); twice wrong shows 
   expect((await sc.session(page)).results).toEqual([true, true, false]);
 });
 
-test('climograma tapMonth on the book table: the warmest month is julio (20 °C)', async ({ page, tap }) => {
+test('climograma tapMonth on the book table: the warmest month is julio (20 °C)', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'climograma', (x) => x.mode === 'tapMonth' && /calor/.test(x.q) && /libro/i.test(x.place ?? ''));
   expect(t, 'a tapMonth «más calor» on the book data').toBeTruthy();
@@ -268,7 +270,7 @@ test('spot: every human-made thing found = right; one natural tap first = soft; 
   expect((await sc.session(page)).results).toEqual([true, true, false]);
 });
 
-test('spot: the 3rd wrong tap ends it at once and marks the missing ones', async ({ page, tap }) => {
+test('spot: the 3rd wrong tap ends it at once and marks the missing ones', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'spot');
   await playOnly(page, t);
@@ -291,10 +293,9 @@ test('spot: the 3rd wrong tap ends it at once and marks the missing ones', async
 
 // ---------- the final exam ----------
 
-test('the final exam perfect: 15 tasks by perStation, no coin until the end, then 15 + the bonus 5; no football words', async ({
-  page,
-  tap,
-}) => {
+test('the final exam perfect: 15 tasks by perStation, no coin until the end, then 15 + the bonus 5; no football words', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(150_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -329,7 +330,10 @@ const missableExam = async (page, tap, n) => {
   return misses;
 };
 
-test('the final exam: each mistake a ☁️ cloud, the 4th a ⛈️ storm — the balloon lands, no coins, no exam record', async ({ page, tap }) => {
+test('the final exam: each mistake a ☁️ cloud, the 4th a ⛈️ storm — the balloon lands, no coins, no exam record', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -369,10 +373,9 @@ test('the final exam: each mistake a ☁️ cloud, the 4th a ⛈️ storm — th
   expect(await examData(page)).toBeNull();
 });
 
-test('the final exam: the radar dodges the storm for 2 coins (key A), the flight goes on; the next storm lands the balloon', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: the radar dodges the storm for 2 coins (key A), the flight goes on; the next storm lands the balloon', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -403,7 +406,7 @@ test('the final exam: the radar dodges the storm for 2 coins (key A), the flight
 
 // ---------- languages ----------
 
-test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) => {
+test('Ukrainian site: the glossary in a station dialog', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const v = await page.evaluate(() => SC_CONTENT.stations[0].vocab);
   await openIntro(page, tap, 'tiempo');
@@ -411,10 +414,9 @@ test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) =
   await expect(page.locator('#intro-dlg .vocab-row dd').first()).toHaveText(v[0][1]);
 });
 
-test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type (wrong) and the finish — no Cyrillic, no glossary', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type (wrong) and the finish — no Cyrillic, no glossary', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
@@ -449,7 +451,7 @@ test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type (wro
 });
 
 // every task of the content renders and can be answered right (data-driven: catches a task whose data the renderer cannot play)
-test('every own-type task of the content is playable right by its data', async ({ page, tap }) => {
+test('every own-type task of the content is playable right by its data', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const tasks = (await allTasks(page)).filter((t) => OWN.includes(t.type));

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { sample } from './amount.mjs';
 
 // SCHOOL_HOME = a directory with a scratch (broken) copy of home/*.js
 const home = process.env.SCHOOL_HOME ? pathToFileURL(`${process.env.SCHOOL_HOME}/`) : new URL('../../home/', import.meta.url);
@@ -31,7 +32,7 @@ const LIMIT = 1.5;
 const DOOR = 0.16;
 
 /** All different plans: many screens differ only in the size of a pixel, which walking does not know. */
-const plans = (() => {
+const allPlans = (() => {
   const known = new Map();
   for (const [width, height] of SCREENS) {
     for (const dpr of RATIOS) {
@@ -47,6 +48,7 @@ const plans = (() => {
   }
   return [...known.values()];
 })();
+const plans = sample(allPlans, 24);
 
 const standing = (plan, id) => {
   const walker = createWalker(plan);
@@ -101,7 +103,7 @@ const finish = (walker, seconds, name, slack = 0.01) => {
 };
 
 test('there are enough different plans to walk on', () => {
-  for (const count of COUNTS) assert.ok(plans.filter((p) => p.count === count).length >= SCREENS.length, `${count} rooms`);
+  for (const count of COUNTS) assert.ok(allPlans.filter((p) => p.count === count).length >= SCREENS.length, `${count} rooms`);
 });
 
 // ---- 3. Everything can be reached, nobody gets stuck ----

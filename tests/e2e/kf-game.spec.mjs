@@ -9,7 +9,7 @@ const load = async (page, body = '') => {
   await page.addScriptTag({ path: KIT });
 };
 
-test('h: class/text/html/on*/attrs, drops null/false, nested arrays', async ({ page }) => {
+test('h: class/text/html/on*/attrs, drops null/false, nested arrays', { tag: '@laptop' }, async ({ page }) => {
   await load(page);
   const r = await page.evaluate(() => {
     let clicks = 0;
@@ -39,7 +39,7 @@ test('h: class/text/html/on*/attrs, drops null/false, nested arrays', async ({ p
   expect(r.lang).toBe(false);
 });
 
-test('$, shuffle, pick: copy, determinism with Math.random', async ({ page }) => {
+test('$, shuffle, pick: copy, determinism with Math.random', { tag: '@laptop' }, async ({ page }) => {
   await load(page, '<p id="p">hi</p>');
   const r = await page.evaluate(() => {
     const real = Math.random;
@@ -85,7 +85,7 @@ test('$, shuffle, pick: copy, determinism with Math.random', async ({ page }) =>
   expect(r.moved).toBe(true);
 });
 
-test('restart and shake: class replayed; shake respects reduced motion', async ({ page }) => {
+test('restart and shake: class replayed; shake respects reduced motion', { tag: '@laptop' }, async ({ page }) => {
   await load(page, '<div id="a"></div><div id="b"></div>');
   // The project runs with reduced motion: shake is a no-op, restart still works.
   expect(await page.evaluate(() => KFG.reduced())).toBe(true);
@@ -108,7 +108,7 @@ test('restart and shake: class replayed; shake respects reduced motion', async (
   expect(motion).toEqual([true, true]);
 });
 
-test('screens: one visible, others hidden, scroll to top, idOf and onShow', async ({ page }) => {
+test('screens: one visible, others hidden, scroll to top, idOf and onShow', { tag: '@laptop' }, async ({ page }) => {
   await load(
     page,
     '<div id="hub"></div><div id="play" hidden></div><div id="finish" hidden></div><div id="tall" style="height:3000px"></div>' +
@@ -141,7 +141,7 @@ test('screens: one visible, others hidden, scroll to top, idOf and onShow', asyn
   expect(r.seen).toEqual(['s2']);
 });
 
-test('dots: ok / miss / now, sparse results, total, kind and attrs', async ({ page }) => {
+test('dots: ok / miss / now, sparse results, total, kind and attrs', { tag: '@laptop' }, async ({ page }) => {
   await load(page, '<div id="d"></div><div id="g"></div>');
   const r = await page.evaluate(() => {
     const d = KFG.$('d');
@@ -175,7 +175,7 @@ test('dots: ok / miss / now, sparse results, total, kind and attrs', async ({ pa
   expect(r.game).toEqual(['dot save|Atak 1', 'dot miss|Atak 2', 'dot now|Atak 3']);
 });
 
-test('feedback: fills the box, focuses the first button (also a wrapped one), options', async ({ page }) => {
+test('feedback: fills the box, focuses the first button (also a wrapped one), options', { tag: '@laptop' }, async ({ page }) => {
   await load(page, '<div id="spacer" style="height:3000px"></div><div id="fb"></div>');
   const r = await page.evaluate(() => {
     const fb = KFG.$('fb');
@@ -201,7 +201,7 @@ test('feedback: fills the box, focuses the first button (also a wrapped one), op
   expect(r.quiet).toEqual({ focus: false, y: 0 });
 });
 
-test('feedback scroll "animated" skips scrolling under reduced motion', async ({ page }) => {
+test('feedback scroll "animated" skips scrolling under reduced motion', { tag: '@laptop' }, async ({ page }) => {
   await load(page, '<div style="height:3000px"></div><div id="fb"></div>');
   const reduced = await page.evaluate(() => {
     KFG.feedback(KFG.$('fb'), KFG.h('p'), KFG.h('button', { type: 'button' }), { scroll: 'animated' });
@@ -253,7 +253,7 @@ const resetLog = (page) =>
     window.prevented.length = 0;
   });
 
-test('keys: dispatch to ctrl, preventDefault only when handled, active gate, unsubscribe', async ({ page }) => {
+test('keys: dispatch to ctrl, preventDefault only when handled, active gate, unsubscribe', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.keyboard.press('a');
@@ -282,7 +282,7 @@ test('keys: dispatch to ctrl, preventDefault only when handled, active gate, uns
   expect((await keysState(page)).log).toEqual([]);
 });
 
-test('keys: Escape goes to onEscape only; its result decides preventDefault', async ({ page }) => {
+test('keys: Escape goes to onEscape only; its result decides preventDefault', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.keyboard.press('Escape');
@@ -290,7 +290,7 @@ test('keys: Escape goes to onEscape only; its result decides preventDefault', as
   expect(await keysState(page)).toEqual({ log: ['esc', 'esc'], prevented: [true, false] });
 });
 
-test('keys: modifier combos are skipped, ignoreMods lets chosen ones through', async ({ page }) => {
+test('keys: modifier combos are skipped, ignoreMods lets chosen ones through', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.keyboard.press('Alt+a');
@@ -315,7 +315,7 @@ test('keys: modifier combos are skipped, ignoreMods lets chosen ones through', a
   expect((await keysState(page)).log).toEqual(['k:a']);
 });
 
-test('keys: Enter/Space on a focused button or link keep their own action; nativeButtons option', async ({ page }) => {
+test('keys: Enter/Space on a focused button or link keep their own action; nativeButtons option', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.locator('#b').focus();
@@ -357,7 +357,7 @@ test('keys: Enter/Space on a focused button or link keep their own action; nativ
   expect((await keysState(page)).log).toEqual(['k:Enter']);
 });
 
-test('keys: onKey runs before the button guard and ctrl, not gated by active', async ({ page }) => {
+test('keys: onKey runs before the button guard and ctrl, not gated by active', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.evaluate(() => {
@@ -384,7 +384,7 @@ test('keys: onKey runs before the button guard and ctrl, not gated by active', a
   expect((await keysState(page)).log).toEqual(['hook:a', 'k:a']);
 });
 
-test('keys: while a <dialog> is open nothing is dispatched (Esc closes the dialog natively)', async ({ page }) => {
+test('keys: while a <dialog> is open nothing is dispatched (Esc closes the dialog natively)', { tag: '@laptop' }, async ({ page }) => {
   await load(page, KEYS_PAGE);
   await setupKeys(page);
   await page.evaluate(() => window.document.getElementById('d').showModal());
@@ -415,7 +415,7 @@ const setupConfirm = (page) =>
   });
 const confirmLog = (page) => page.evaluate(() => window.log.slice());
 
-test('confirm: yes closes the dialog first, then onYes; no focus on "no" by default', async ({ page }) => {
+test('confirm: yes closes the dialog first, then onYes; no focus on "no" by default', { tag: '@laptop' }, async ({ page }) => {
   await load(page, CONFIRM_PAGE);
   await setupConfirm(page);
   await page.evaluate(() => window.ask());
@@ -426,7 +426,7 @@ test('confirm: yes closes the dialog first, then onYes; no focus on "no" by defa
   expect(await confirmLog(page)).toEqual(['dlg:yes:false']);
 });
 
-test('confirm: no and Esc both mean no; wired once, callbacks swapped per call', async ({ page }) => {
+test('confirm: no and Esc both mean no; wired once, callbacks swapped per call', { tag: '@laptop' }, async ({ page }) => {
   await load(page, CONFIRM_PAGE);
   await setupConfirm(page);
   await page.evaluate(() => window.ask());
@@ -436,6 +436,7 @@ test('confirm: no and Esc both mean no; wired once, callbacks swapped per call',
   await page.evaluate(() => window.ask());
   await page.keyboard.press('Escape');
   await expect(page.locator('#dlg')).not.toHaveAttribute('open', '');
+  await expect.poll(() => confirmLog(page)).toHaveLength(2); // the event «close» comes a little later
 
   // Second and third ask: exactly one callback call per answer (listeners are not stacked).
   await page.evaluate(() => {
@@ -446,7 +447,7 @@ test('confirm: no and Esc both mean no; wired once, callbacks swapped per call',
   expect(await confirmLog(page)).toEqual(['dlg:no:false', 'dlg:no:false', 'swapped:yes']);
 });
 
-test('confirm: falls back to first/second button, focus option, missing callbacks are fine', async ({ page }) => {
+test('confirm: falls back to first/second button, focus option, missing callbacks are fine', { tag: '@laptop' }, async ({ page }) => {
   await load(page, CONFIRM_PAGE);
   await setupConfirm(page);
   await page.evaluate(() => window.ask('plain', { focus: 'yes' }));

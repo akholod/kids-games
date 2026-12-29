@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { runs, sample } from './amount.mjs';
 
 // SCHOOL_HOME = a directory with a scratch (broken) copy of home/*.js
 const home = process.env.SCHOOL_HOME ? pathToFileURL(`${process.env.SCHOOL_HOME}/`) : new URL('../../home/', import.meta.url);
@@ -39,7 +40,7 @@ const FRAMES = [0.008, 0.016, 0.033, 0.25];
 const AT_ONCE = Number.POSITIVE_INFINITY;
 
 /** All different plans; many screens give the same one. */
-const plans = (() => {
+const allPlans = (() => {
   const known = new Map();
   for (const [width, height] of SCREENS)
     for (const dpr of [1, 1.25, 1.5, 2, 3])
@@ -51,6 +52,7 @@ const plans = (() => {
         }
   return [...known.values()];
 })();
+const plans = sample(allPlans, 40);
 
 // ---- What the contract says about a camera that has come to rest, and about any camera ----
 
@@ -114,7 +116,7 @@ const spotOf = (plan, id) => {
 const where = ({ x, y }) => [x, y];
 
 test('there are plans of every kind: higher than the screen or not, a school that does not fit too', () => {
-  for (const count of [5, 6, 7, 8]) assert.ok(plans.filter((p) => p.count === count).length >= SCREENS.length, `${count} rooms`);
+  for (const count of [5, 6, 7, 8]) assert.ok(allPlans.filter((p) => p.count === count).length >= SCREENS.length, `${count} rooms`);
   const higher = (shape) => plans.filter(({ plan }) => plan.shape === shape && plan.scrolls).length;
   for (const shape of ['wide', 'mid', 'tall']) assert.ok(higher(shape) > 0, shape);
   assert.ok(plans.some(({ plan }) => plan.building.ground - plan.building.top > plan.view.h));
@@ -191,7 +193,7 @@ for (const [how, from] of [
       }
     }
     expectNone(bad);
-    for (const [kind, times] of Object.entries(seen)) assert.ok(times > 20, `${kind}: ${times} cases`);
+    for (const [kind, times] of Object.entries(seen)) assert.ok(times > runs(20, 3), `${kind}: ${times} cases`);
   });
 
 test('he stands still and the camera is at rest: it stays, and says so', () => {
@@ -257,7 +259,7 @@ test('on every run: as soon as the camera says that it rests, it is where it sho
         rests++;
         assertAtRest(camera, plan, at, `${name}, ${seconds * 1000} ms, on the way to ${id}, at ${at.map(Math.round)}`);
       });
-  assert.ok(rests > 1000);
+  assert.ok(rests > runs(1000, 200));
 });
 
 /** Walks with a held arrow along the whole yard; the frames of a real screen are not equal. */
@@ -373,7 +375,7 @@ test('out of the school and back into it the camera glides', () => {
         if (Math.abs(way[0][0] - way.at(-1)[0]) >= 8) far++;
       }
   }
-  assert.ok(far > 500, `${far} real glides`);
+  assert.ok(far > runs(500, 80), `${far} real glides`);
 });
 
 test('he turns round at the door in the middle of a glide: no jump', () => {
@@ -479,7 +481,7 @@ test('after a finger he runs: as soon as he is on the screen he stays there', ()
         }
         assert.ok(isSeen, `${name}: he is never seen`);
       }
-  assert.ok(times > 500);
+  assert.ok(times > runs(500, 80));
 });
 
 test('he is suddenly far away: the view jumps as far as needed to keep him on the screen, then glides', () => {

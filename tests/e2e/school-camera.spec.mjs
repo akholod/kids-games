@@ -200,7 +200,7 @@ eachSize('a finger or the wheel moves the picture and it stays; his next step br
   expect(Math.abs((await look(page)).left - before.left)).toBeLessThan(60);
 });
 
-test('Tab to a door outside the view: it is seen', async ({ page, isMobile }) => {
+test('Tab to a door outside the view: it is seen', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'a keyboard');
   await page.setViewportSize({ width: 1280, height: 650 });
   await school(page, { spot: 'hall' });
@@ -237,7 +237,7 @@ eachSize('out of the door the view glides to its place, then not one frame more'
   expect(await look(page)).toMatchObject({ left, top });
 });
 
-test('the glide goes on after he has stopped, step by step', async ({ page, isMobile }) => {
+test('the glide goes on after he has stopped, step by step', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'one screen is enough');
   await page.setViewportSize({ width: 1280, height: 650 });
   await school(page, { spot: 'hall', across: 0.9 });
@@ -272,7 +272,7 @@ eachSize('reduced motion: the view is there at once, without a frame', async ({ 
   expect(await look(page)).toMatchObject({ left: after.left, top: after.top });
 });
 
-test('reduced motion: out of the school with one press, the stadium is seen at once', async ({ page, isMobile }) => {
+test('reduced motion: out of the school with one press, the stadium is seen at once', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'on a lying screen the stadium is half outside the first view');
   await page.setViewportSize({ width: 1280, height: 650 });
   await school(page, { spot: 'hall', motion: false });
@@ -321,7 +321,10 @@ test('back from another page he is on the screen', async ({ page }) => {
 });
 
 // Review of KG-18, F1: in some windows a moving thing of the yard was outside of the world, and the school did not open.
-test('half of a wide screen: the school opens in it, and stays when the window gets narrower', async ({ page, isMobile }) => {
+test('half of a wide screen: the school opens in it, and stays when the window gets narrower', { tag: '@laptop' }, async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'a window of a laptop');
   await page.setViewportSize({ width: 960, height: 950 });
   await school(page, { spot: 'ark' });

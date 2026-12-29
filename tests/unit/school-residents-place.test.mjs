@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { sample } from './amount.mjs';
 
 // SCHOOL_HOME = a directory with a scratch (broken) copy of home/*.js
 const home = process.env.SCHOOL_HOME ? pathToFileURL(`${process.env.SCHOOL_HOME}/`) : new URL('../../home/', import.meta.url);
@@ -46,7 +47,7 @@ const plans = (() => {
           const key = JSON.stringify(plan);
           if (!known.has(key)) known.set(key, { plan, name: `${width}x${height} @${dpr}, ${count} rooms${pad ? ', pad' : ''}` });
         }
-  return [...known.values()];
+  return sample([...known.values()], 60);
 })();
 
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

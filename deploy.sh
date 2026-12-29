@@ -49,9 +49,10 @@ if ! node -e "require('./shared/starwars.js');const fs=require('fs');
   rm -rf "$build"
 fi
 
-# Safety net: unit + Playwright e2e tests must pass before anything is published (set -e aborts on failure).
+# Safety net: unit + Playwright e2e tests must pass before anything is published (set -e aborts on failure);
+# KF_FULL = the simulations and sweeps of the unit tests in full.
 [ -d node_modules ] || pnpm install --frozen-lockfile
-pnpm test
+pnpm test:full
 # Safari engine (iPad / iPhone / desktop Safari) in docker: this host cannot run WebKit itself.
 pnpm test:webkit
 

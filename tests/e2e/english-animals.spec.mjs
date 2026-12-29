@@ -34,7 +34,7 @@ test('hub: nine stations, the jungle hero, the exam card; nothing played yet', a
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('art: every drawing the tasks use exists, every label scene has a spot for each label', async ({ page }) => {
+test('art: every drawing the tasks use exists, every label scene has a spot for each label', { tag: '@laptop' }, async ({ page }) => {
   await open(page, URL);
   const report = await page.evaluate(() => {
     const tasks = EA_CONTENT.stations.flatMap((s) => s.tasks);
@@ -100,7 +100,10 @@ test('the listening station (listen + pics, art, fill, tf) to the finish; only i
   expect(heard.every(([text, lang]) => lang === 'en' && sentences.includes(text))).toBe(true);
 });
 
-test('the final exam: all stations are drawn, a grade, a review button per station with misses', async ({ page, tap }) => {
+test('the final exam: all stations are drawn, a grade, a review button per station with misses', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   test.setTimeout(120_000);
   await open(page, URL);
   await quiet(page);
@@ -129,7 +132,7 @@ test('the final exam: all stations are drawn, a grade, a review button per stati
   expect(await page.evaluate(() => KF.gameData('english-animals').exam)).toMatchObject({ grade: expect.any(String) });
 });
 
-test('the exam with every answer right is a full score', async ({ page, tap }) => {
+test('the exam with every answer right is a full score', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   await quiet(page);
@@ -142,7 +145,7 @@ test('the exam with every answer right is a full score', async ({ page, tap }) =
 
 // ---- listening ----
 
-test('listen: the block, the button and the key R; the sentence shows after the answer', async ({ page, tap }) => {
+test('listen: the block, the button and the key R; the sentence shows after the answer', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await quiet(page);
   const t = await taskWhere(page, 'choice', (x) => x.listen && !x.pics && !x.art);
@@ -167,7 +170,7 @@ test('listen: the block, the button and the key R; the sentence shows after the 
   await expect.poll(async () => (await said(page)).length).toBe(4);
 });
 
-test('listen: a fill task keeps R for the letters; the button still replays', async ({ page, tap }) => {
+test('listen: a fill task keeps R for the letters; the button still replays', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await quiet(page);
   const t = await taskWhere(page, 'fill', (x) => x.listen && x.answer.includes('r'));
@@ -181,7 +184,9 @@ test('listen: a fill task keeps R for the letters; the button still replays', as
   await expect.poll(async () => (await said(page)).length).toBe(2);
 });
 
-test('listen: every listen sentence of the unit has a clip, so the button (not the reading fallback) shows', async ({ page }) => {
+test('listen: every listen sentence of the unit has a clip, so the button (not the reading fallback) shows', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await open(page, URL);
   const missing = await page.evaluate(() => {
     const texts = EA_CONTENT.stations.flatMap((s) => s.tasks.filter((t) => t.listen).map((t) => t.listen));
@@ -212,7 +217,10 @@ test('pics: picture buttons with an art key each, the right one turns green', as
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
 });
 
-test('pics + listen: listen, then choose the picture; a wrong one shows the right picture and its name', async ({ page, tap }) => {
+test('pics + listen: listen, then choose the picture; a wrong one shows the right picture and its name', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   await quiet(page);
   const t = await taskWhere(page, 'choice', (x) => x.pics && x.listen);
@@ -254,7 +262,7 @@ test('the story reading: seven paragraphs in English, «Escuchar» is there (cli
   await tap(page.locator('#text-close'));
 });
 
-test('the helpers reading is listenable too, and every reading paragraph has a clip', async ({ page }) => {
+test('the helpers reading is listenable too, and every reading paragraph has a clip', { tag: '@laptop' }, async ({ page }) => {
   await open(page, URL);
   const report = await page.evaluate(() => {
     const texts = EA_CONTENT.stations.flatMap((s) => s.text?.paragraphs ?? []);
@@ -266,10 +274,9 @@ test('the helpers reading is listenable too, and every reading paragraph has a c
 
 // ---- the Spanish site and the Ukrainian one: the game page has no Cyrillic on either ----
 
-test('Spanish site (?lang=es): hub, a station, a listening task, the reading and the exam — no Cyrillic anywhere', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): hub, a station, a listening task, the reading and the exam — no Cyrillic anywhere', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL, { lang: 'es' });
   await expect(page.locator('#stations .station')).toHaveCount(9);
@@ -318,7 +325,10 @@ test('Spanish site (?lang=es): hub, a station, a listening task, the reading and
   expect(await page.evaluate(() => /[\u0400-\u04FF]/.test(document.getElementById('exam-root').innerHTML))).toBe(false);
 });
 
-test('Ukrainian site (default): the game page itself has no Cyrillic either (hub, intro dialog, a task)', async ({ page, tap }) => {
+test('Ukrainian site (default): the game page itself has no Cyrillic either (hub, intro dialog, a task)', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   await quiet(page);
   await expect(page.locator('#stations .station')).toHaveCount(9);
@@ -339,7 +349,9 @@ test('Ukrainian site (default): the game page itself has no Cyrillic either (hub
   await expect(page.locator('#play-vocab')).toHaveCount(0); // no glossary
 });
 
-test('all tasks of the unit are the generic types the driver can play (a smoke over the whole content)', async ({ page }) => {
+test('all tasks of the unit are the generic types the driver can play (a smoke over the whole content)', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await open(page, URL);
   const tasks = await allTasks(page);
   expect(tasks.length).toBeGreaterThanOrEqual(200);

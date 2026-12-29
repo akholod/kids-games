@@ -81,7 +81,7 @@ test('a station with a reading: intro «Empezar» → reading screen → questio
   await expect(page.locator('#hero-art svg.le-hero')).toHaveAttribute('data-passed', '1');
 });
 
-test('a station without a reading goes straight to the questions (no 📜)', async ({ page, tap }) => {
+test('a station without a reading goes straight to the questions (no 📜)', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await startFromIntro(page, tap, 'sinonimos');
   await expect(page.locator('#play')).toBeVisible();
@@ -130,7 +130,7 @@ test('fix: right first time — a full cheer, the text corrected, no marks', asy
   expect(t.type).toBe('fix');
 });
 
-test('fix: exactly one mistake is still right («casi»): soft, the wrong spot is marked', async ({ page, tap }) => {
+test('fix: exactly one mistake is still right («casi»): soft, the wrong spot is marked', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'fix'));
   await le.answerTask(page, tap, { mistakes: 1 });
@@ -142,7 +142,7 @@ test('fix: exactly one mistake is still right («casi»): soft, the wrong spot i
   await expect(page.locator('#work .is-fixed')).toHaveCount(1);
 });
 
-test('fix: the first check with ≥ 2 mistakes only marks them and the round stays open', async ({ page, tap }) => {
+test('fix: the first check with ≥ 2 mistakes only marks them and the round stays open', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'fix'));
   // nothing done yet: a capital and a final stop at least are missing
@@ -160,7 +160,7 @@ test('fix: the first check with ≥ 2 mistakes only marks them and the round sta
   expect((await le.session(page)).answered).toBe(false);
 });
 
-test('fix: two mistakes, a retry with them undone — right, soft', async ({ page, tap }) => {
+test('fix: two mistakes, a retry with them undone — right, soft', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'fix'));
   await le.answerTask(page, tap, { mistakes: 2, retry: 'fix' });
@@ -170,7 +170,7 @@ test('fix: two mistakes, a retry with them undone — right, soft', async ({ pag
   await expect(page.locator('#work .is-fixed')).toHaveCount(0);
 });
 
-test('fix: two mistakes and no luck on the retry — the right text is shown, false', async ({ page, tap }) => {
+test('fix: two mistakes and no luck on the retry — the right text is shown, false', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'fix');
   await playOnly(page, t);
@@ -200,7 +200,7 @@ test('chat: every reply right — a full cheer, the call ends', async ({ page, t
   await expect(page.locator('#work .le-why')).toHaveCount(0);
 });
 
-test('chat: one wrong turn is still right (soft) — the reason and the better reply appear', async ({ page, tap }) => {
+test('chat: one wrong turn is still right (soft) — the reason and the better reply appear', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'chat'));
   await le.answerTask(page, tap, { wrongTurns: [0] });
@@ -211,7 +211,7 @@ test('chat: one wrong turn is still right (soft) — the reason and the better r
   expect(await results(page)).toEqual([true]);
 });
 
-test('chat: two wrong turns are wrong — the call is still played to its end', async ({ page, tap }) => {
+test('chat: two wrong turns are wrong — the call is still played to its end', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'chat'));
   await le.answerTask(page, tap, { wrongTurns: [0, 1] });
@@ -223,7 +223,7 @@ test('chat: two wrong turns are wrong — the call is still played to its end', 
   await expect(page.locator('#dots .dot.miss')).toHaveCount(1);
 });
 
-test('chat: a reply can be a stage direction in brackets, drawn as an action', async ({ page, tap }) => {
+test('chat: a reply can be a stage direction in brackets, drawn as an action', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const isAction = (o) => /^\(.*\)$/.test(o);
   const t = await taskWhere(page, 'chat', (c) => c.turns.some((turn) => turn.options.some(isAction)));
@@ -261,10 +261,9 @@ test('tone: right and wrong — the answer lights up and the sentence is shown',
   expect(await results(page)).toEqual([true, false]);
 });
 
-test('tone with the real clips: 🔊 asks for audio/es/<slug>.mp3; with nothing to say it, no button and the sentence on screen', async ({
-  page,
-  tap,
-}) => {
+test('tone with the real clips: 🔊 asks for audio/es/<slug>.mp3; with nothing to say it, no button and the sentence on screen', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'tone');
   const slug = buildSlug(t.say);
@@ -308,10 +307,9 @@ test('nota / aviso label scenes, the nota sort, pick and fill all play right', a
 
 // ---- the final exam ----
 
-test('the final exam: 12 tasks, 📜 only on the baobab / midas tasks, a grade, a review button per station with misses', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: 12 tasks, 📜 only on the baobab / midas tasks, a grade, a review button per station with misses', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL);
   await quiet(page, true);
@@ -339,7 +337,7 @@ test('the final exam: 12 tasks, 📜 only on the baobab / midas tasks, a grade, 
   await expect(page.locator('#play-text')).toHaveCount(0);
 });
 
-test('the exam with every answer right is a full score', async ({ page, tap }) => {
+test('the exam with every answer right is a full score', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL);
   await quiet(page, true);
@@ -352,10 +350,9 @@ test('the exam with every answer right is a full score', async ({ page, tap }) =
 
 // ---- the Spanish site ----
 
-test('Spanish site (?lang=es): reading, every task type of the unit, right and wrong paths — no Cyrillic anywhere', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): reading, every task type of the unit, right and wrong paths — no Cyrillic anywhere', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expect(page.locator('#stations .station')).toHaveCount(8);

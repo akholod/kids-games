@@ -145,10 +145,9 @@ test('9 skills → CTA (9), 8 fresh tasks: the top 8 by w, interleaved by topic;
   await expect(result(page)).toHaveText('Правильно: 8/8. Монет: 4.'); // 8 × ½ from 0 units today
 });
 
-test('pool: unfixed + due play; fixed-not-due, learned and invalid keys (unknown topic, removed level, v2) do not', async ({
-  page,
-  tap,
-}) => {
+test('pool: unfixed + due play; fixed-not-due, learned and invalid keys (unknown topic, removed level, v2) do not', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page, { when: at(day(-12), '09:00') });
   await F(page, day(-12), 'redondeo.1.v1'); // learned: returns on −11, −8, −1
   for (const d of [day(-11), day(-8), day(-1)]) await log(page, at(d), 'redondeo.1.v1', 'r');
@@ -165,7 +164,10 @@ test('pool: unfixed + due play; fixed-not-due, learned and invalid keys (unknown
   for (const k of ['nope.1.v1', 'valor.99.v1', 'valor.2.v2']) expect(days[k].w).toBe(1);
 });
 
-test('nothing actionable → no CTA; the pool emptied before the click → the screen again with the empty note', async ({ page, tap }) => {
+test('nothing actionable → no CTA; the pool emptied before the click → the screen again with the empty note', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openGame(page);
   await F(page, TODAY, 'valor.1.v1');
   await openScreen(page, tap);
@@ -183,7 +185,10 @@ test('nothing actionable → no CTA; the pool emptied before the click → the s
 
 // ---------- no cards, no send-off, no restart ----------
 
-test('4 wrong answers: all 4 played, no cards / referee / send-off / restart; finish 0/4, 4 × again, no coins', async ({ page, tap }) => {
+test('4 wrong answers: all 4 played, no cards / referee / send-off / restart; finish 0/4, 4 × again, no coins', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openGame(page);
   for (const k of ['valor.1.v1', 'valor.2.v1', 'valor.3.v1', 'valor.7.v1']) await log(page, at(TODAY, '10:00'), k, 'w');
   await openScreen(page, tap);
@@ -211,7 +216,7 @@ test('4 wrong answers: all 4 played, no cards / referee / send-off / restart; fi
   expect(await units(page)).toBe(0);
 });
 
-test('strip order = play order; ok / again per answer', async ({ page, tap }) => {
+test('strip order = play order; ok / again per answer', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page);
   for (const k of ['valor.1.v1', 'columna.6.v1', 'valor.2.v1']) await log(page, at(TODAY, '10:00'), k, 'w');
   await openScreen(page, tap);
@@ -257,7 +262,10 @@ test('hint (🇺🇦) opened before a right answer → s, paid ½ once, not fixe
   await expect(cta(page)).toHaveCount(0); // fixed now
 });
 
-test('opening the hint after the answer changes nothing (r); a wrong answer with the hint = w', async ({ page, tap }) => {
+test('opening the hint after the answer changes nothing (r); a wrong answer with the hint = w', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'ww');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -274,7 +282,7 @@ test('opening the hint after the answer changes nothing (r); a wrong answer with
   expect(await units(page)).toBe(0.5);
 });
 
-test('the hint key (U) counts as opening the hint', async ({ page, tap }, testInfo) => {
+test('the hint key (U) counts as opening the hint', { tag: '@laptop' }, async ({ page, tap }, testInfo) => {
   test.skip(testInfo.project.name !== 'laptop', 'keyboard: laptop only');
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -286,7 +294,7 @@ test('the hint key (U) counts as opening the hint', async ({ page, tap }, testIn
   expect(await counts(page, 'valor.2.v1')).toEqual({ w: 1, s: 1, r: 0 });
 });
 
-test('in a training round the hint does not make a right answer assisted (r, as before)', async ({ page, tap }) => {
+test('in a training round the hint does not make a right answer assisted (r, as before)', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page);
   await tap(page.locator('#stations .station').first().locator('.level').first());
   await tap(page.locator('#ua-btn'));
@@ -296,10 +304,9 @@ test('in a training round the hint does not make a right answer assisted (r, as 
 
 // ---------- coins ----------
 
-test('first success of 2 skills → 1 raw coin at once; the same skills wrong again and right in a 2nd review today → 0', async ({
-  page,
-  tap,
-}) => {
+test('first success of 2 skills → 1 raw coin at once; the same skills wrong again and right in a 2nd review today → 0', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -331,10 +338,9 @@ test('first success of 2 skills → 1 raw coin at once; the same skills wrong ag
   expect(await coins(page)).toBe(c0 + 1);
 });
 
-test('leaving a review round with a coin in the purse (warning → «Вийти»): the coin is lost, the successes stay used today', async ({
-  page,
-  tap,
-}) => {
+test('leaving a review round with a coin in the purse (warning → «Вийти»): the coin is lost, the successes stay used today', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -356,7 +362,7 @@ test('leaving a review round with a coin in the purse (warning → «Вийти�
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('a success in a normal round earlier today blocks the review reward', async ({ page, tap }) => {
+test('a success in a normal round earlier today blocks the review reward', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'rw'); // right, then wrong: unfixed, but r = 1 today
   await log(page, at(TODAY, '10:00'), 'valor.3.v1', 'w');
@@ -371,7 +377,7 @@ test('a success in a normal round earlier today blocks the review reward', async
   expect(await units(page), 'valor.2 already had a success today').toBe(0.5);
 });
 
-test('a skill succeeded yesterday still pays today (the reward is per UTC day)', async ({ page, tap }) => {
+test('a skill succeeded yesterday still pays today (the reward is per UTC day)', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page, { when: at(YESTERDAY, '09:00') });
   await log(page, at(YESTERDAY, '10:00'), 'valor.2.v1', 'r');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -381,7 +387,10 @@ test('a skill succeeded yesterday still pays today (the reward is per UTC day)',
   expect(await units(page)).toBe(0.5);
 });
 
-test('reload after a paid review: coins and units kept, nothing paid again, the skill is out of the pool', async ({ page, tap }) => {
+test('reload after a paid review: coins and units kept, nothing paid again, the skill is out of the pool', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -400,10 +409,9 @@ test('reload after a paid review: coins and units kept, nothing paid again, the 
 
 // ---------- log, progress, finish ----------
 
-test('a wrong answer replaces the stored example (fresh task + right answer + error code kept); a right one does not', async ({
-  page,
-  tap,
-}) => {
+test('a wrong answer replaces the stored example (fresh task + right answer + error code kept); a right one does not', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'ww', { q: 'OLD 1', a: '1' });
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w', { q: 'OLD 2', a: '2' });
@@ -423,10 +431,9 @@ test('a wrong answer replaces the stored example (fresh task + right answer + er
   expect(ex['valor.2.v1']).toEqual({ q: 'OLD 2', a: '2' });
 });
 
-test('math progress untouched (levels, passed, perfect, topics); finishGame once with bonus 0; Esc in review → hub', async ({
-  page,
-  tap,
-}) => {
+test('math progress untouched (levels, passed, perfect, topics); finishGame once with bonus 0; Esc in review → hub', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -457,7 +464,7 @@ test('math progress untouched (levels, passed, perfect, topics); finishGame once
   expect(await gameData(page)).toEqual(data0);
 });
 
-test('review finish: «До станцій» → hub; Esc → hub', async ({ page, tap }) => {
+test('review finish: «До станцій» → hub; Esc → hub', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -478,7 +485,9 @@ test('review finish: «До станцій» → hub; Esc → hub', async ({ pag
 });
 
 for (const mode of ['training', 'exam']) {
-  test(`review → ${mode}: the normal finish has no review attribute, strip or labels; «Ще раз» works as before`, async ({ page, tap }) => {
+  test(`review → ${mode}: the normal finish has no review attribute, strip or labels; «Ще раз» works as before`, {
+    tag: '@laptop',
+  }, async ({ page, tap }) => {
     await openGame(page);
     await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
     await openScreen(page, tap);
@@ -512,10 +521,9 @@ for (const mode of ['training', 'exam']) {
 
 // ---------- catalog ----------
 
-test('catalog: the math-exam badge counts valid skills → ?fallos opens the mistakes screen; the card opens the hub', async ({
-  page,
-  tap,
-}) => {
+test('catalog: the math-exam badge counts valid skills → ?fallos opens the mistakes screen; the card opens the hub', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openGame(page);
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
   await log(page, at(TODAY, '10:00'), 'columna.2.v1', 'w');
@@ -538,7 +546,7 @@ test('catalog: the math-exam badge counts valid skills → ?fallos opens the mis
 
 // ---------- es, keyboard, layout ----------
 
-test('es: CTA, play label, hint 💡 → s, finish texts in Spain Spanish; no Cyrillic', async ({ page, tap }) => {
+test('es: CTA, play label, hint 💡 → s, finish texts in Spain Spanish; no Cyrillic', { tag: '@laptop' }, async ({ page, tap }) => {
   await openGame(page, { lang: 'es' });
   await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'ww');
   await log(page, at(TODAY, '10:00'), 'valor.2.v1', 'w');
@@ -566,68 +574,80 @@ test('es: CTA, play label, hint 💡 → s, finish texts in Spain Spanish; no Cy
   await expect(page.locator('#mistakes')).toBeVisible();
 });
 
-test('keyboard: Tab to «Мої помилки», Enter; the CTA by Enter; a whole review by keys; Enter on the finish → mistakes', async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'laptop', 'keyboard: laptop only');
-  await openGame(page);
-  await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
-  await log(page, at(TODAY, '10:00'), 'columna.1.v1', 'w');
-  await page.clock.setFixedTime(at(TODAY, '12:30'));
-  const btn = page.locator('#mistakes-btn');
-  for (let i = 0; i < 40 && !(await btn.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('Tab');
-  await expect(btn).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#mistakes')).toBeVisible();
-  for (let i = 0; i < 40 && !(await cta(page).evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('Tab');
-  await expect(cta(page)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#play')).toBeVisible();
-  for (let i = 0; i < 2; i++) {
-    await solveMathTask(page, null, 'uk', { keyboard: true });
-    await expect(page.locator('#feedback .fb-box.ok')).toBeVisible();
+test(
+  'keyboard: Tab to «Мої помилки», Enter; the CTA by Enter; a whole review by keys; Enter on the finish → mistakes',
+  { tag: '@laptop' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'keyboard: laptop only');
+    await openGame(page);
+    await log(page, at(TODAY, '10:00'), 'valor.1.v1', 'w');
+    await log(page, at(TODAY, '10:00'), 'columna.1.v1', 'w');
+    await page.clock.setFixedTime(at(TODAY, '12:30'));
+    const btn = page.locator('#mistakes-btn');
+    for (let i = 0; i < 40 && !(await btn.evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(btn).toBeFocused();
     await page.keyboard.press('Enter');
-  }
-  await expect(page.locator('#finish')).toHaveAttribute('data-review', '1');
-  await expect(page.locator('#again-btn')).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#mistakes')).toBeVisible();
-});
+    await expect(page.locator('#mistakes')).toBeVisible();
+    for (let i = 0; i < 40 && !(await cta(page).evaluate((b) => b === document.activeElement)); i++) await page.keyboard.press('Tab');
+    await expect(cta(page)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#play')).toBeVisible();
+    for (let i = 0; i < 2; i++) {
+      await solveMathTask(page, null, 'uk', { keyboard: true });
+      await expect(page.locator('#feedback .fb-box.ok')).toBeVisible();
+      await page.keyboard.press('Enter');
+    }
+    await expect(page.locator('#finish')).toHaveAttribute('data-review', '1');
+    await expect(page.locator('#again-btn')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#mistakes')).toBeVisible();
+  },
+);
 
-test('1280×650: review tasks of every kind fit with the hint open; the feedback button and the finish buttons are on screen', async ({
-  page,
-  tap,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'laptop', 'laptop size');
-  await page.setViewportSize({ width: 1280, height: 650 });
-  await openGame(page);
-  const keys = ['valor.1.v1', 'valor.4.v1', 'valor.5.v1', 'valor.6.v1', 'columna.1.v1', 'columna.4.v1', 'redondeo.1.v1', 'problemas.1.v1'];
-  for (const k of keys) await log(page, at(TODAY, '10:00'), k, 'w');
-  await openScreen(page, tap);
-  await startReview(page, tap, at(TODAY, '12:40'));
-  const overflow = () => page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight);
-  const onScreen = async (loc, what) => {
-    await expect(loc, what).toBeVisible();
-    await page.waitForTimeout(400);
-    const box = await loc.boundingBox();
-    expect(box.y, `${what}: top`).toBeGreaterThanOrEqual(0);
-    expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(650);
-  };
-  for (let i = 0; i < keys.length; i++) {
-    const t = await task(page);
-    await openHint(page, tap);
-    await expect(page.locator('#prompt-ua')).toBeVisible();
+test(
+  '1280×650: review tasks of every kind fit with the hint open; the feedback button and the finish buttons are on screen',
+  { tag: '@laptop' },
+  async ({ page, tap }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'laptop size');
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await openGame(page);
+    const keys = [
+      'valor.1.v1',
+      'valor.4.v1',
+      'valor.5.v1',
+      'valor.6.v1',
+      'columna.1.v1',
+      'columna.4.v1',
+      'redondeo.1.v1',
+      'problemas.1.v1',
+    ];
+    for (const k of keys) await log(page, at(TODAY, '10:00'), k, 'w');
+    await openScreen(page, tap);
+    await startReview(page, tap, at(TODAY, '12:40'));
+    const overflow = () => page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight);
+    const onScreen = async (loc, what) => {
+      await expect(loc, what).toBeVisible();
+      await page.waitForTimeout(400);
+      const box = await loc.boundingBox();
+      expect(box.y, `${what}: top`).toBeGreaterThanOrEqual(0);
+      expect(box.y + box.height, `${what}: bottom`).toBeLessThanOrEqual(650);
+    };
+    for (let i = 0; i < keys.length; i++) {
+      const t = await task(page);
+      await openHint(page, tap);
+      await expect(page.locator('#prompt-ua')).toBeVisible();
+      await page.waitForTimeout(150);
+      // Taquilla levels 4 and 5 with the hint open scroll 34 / 7 px in normal training too (pre-existing, not a review issue)
+      if (!['valor.4.v1', 'valor.5.v1'].includes(skillOf(t)))
+        expect(await overflow(), `${skillOf(t)} with the hint: page scroll`).toBeLessThanOrEqual(2);
+      await answer(page, tap);
+      await onScreen(fbBtn(page), `${skillOf(t)} next`);
+      await next(page, tap);
+    }
+    await expect(page.locator('#finish')).toHaveAttribute('data-review', '1');
     await page.waitForTimeout(150);
-    // Taquilla levels 4 and 5 with the hint open scroll 34 / 7 px in normal training too (pre-existing, not a review issue)
-    if (!['valor.4.v1', 'valor.5.v1'].includes(skillOf(t)))
-      expect(await overflow(), `${skillOf(t)} with the hint: page scroll`).toBeLessThanOrEqual(2);
-    await answer(page, tap);
-    await onScreen(fbBtn(page), `${skillOf(t)} next`);
-    await next(page, tap);
-  }
-  await expect(page.locator('#finish')).toHaveAttribute('data-review', '1');
-  await page.waitForTimeout(150);
-  expect(await overflow(), 'review finish: page scroll').toBeLessThanOrEqual(2);
-  await onScreen(page.locator('#again-btn'), 'review finish «Мої помилки»');
-  await onScreen(page.locator('#hub-btn'), 'review finish «До станцій»');
-});
+    expect(await overflow(), 'review finish: page scroll').toBeLessThanOrEqual(2);
+    await onScreen(page.locator('#again-btn'), 'review finish «Мої помилки»');
+    await onScreen(page.locator('#hub-btn'), 'review finish «До станцій»');
+  },
+);

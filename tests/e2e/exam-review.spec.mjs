@@ -159,7 +159,7 @@ test('uk: the CTA counts the pool (minus fixed, minus a label without its scene)
   await expect(cta(page)).toHaveText('🔁 Потренувати помилки (7)'); // the tab does not change the count
 });
 
-test('no pool → no CTA (all fixed); ?fallos opens the screen and never starts a round', async ({ page, tap }) => {
+test('no pool → no CTA (all fixed); ?fallos opens the screen and never starts a round', { tag: '@laptop' }, async ({ page, tap }) => {
   await openUnit(page);
   await seed(page, at(TODAY, '10:00'), A1.q, { w: 1 });
   await seed(page, at(TODAY, '10:01'), A1.q, { r: 1 });
@@ -171,10 +171,9 @@ test('no pool → no CTA (all fixed); ?fallos opens the screen and never starts 
   await expect(page.locator('#play')).toBeHidden();
 });
 
-test('the pool changed after the screen was drawn: the CTA shows the screen again with «Зараз немає питань для повторення.»', async ({
-  page,
-  tap,
-}) => {
+test('the pool changed after the screen was drawn: the CTA shows the screen again with «Зараз немає питань для повторення.»', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page);
   await seed(page, at(TODAY, '10:00'), A1.q, { w: 1 });
   await openScreen(page, tap);
@@ -283,10 +282,9 @@ test('uk: mixed round in plan order — no strikes after 4 wrong, label per task
   await expect(cta(page)).toHaveText('🔁 Потренувати помилки (4)');
 });
 
-test('coins: ½ raw for the first success of a task today (soft too); a normal-game success today blocks it; a repeat today pays 0; no bonus', async ({
-  page,
-  tap,
-}) => {
+test('coins: ½ raw for the first success of a task today (soft too); a normal-game success today blocks it; a repeat today pays 0; no bonus', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page);
   await seed(page, at(YESTERDAY), C1.q, { w: 3 }); // X: no success today
   await seed(page, at(TODAY, '09:00'), C2.q, { w: 2, r: 1 }); // Y: a right answer in a station round today (same second → not fixed)
@@ -329,10 +327,9 @@ test('coins: ½ raw for the first success of a task today (soft too); a normal-g
 });
 
 // Round purse (.pi/plan-round-purse.md): quitting a review forfeits its purse, but the day's first successes stay used.
-test('quit mid-round: the purse is lost, the successes stay counted for today (budget used), no finish is recorded', async ({
-  page,
-  tap,
-}) => {
+test('quit mid-round: the purse is lost, the successes stay counted for today (budget used), no finish is recorded', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page);
   await seed(page, at(YESTERDAY), C1.q, { w: 3 });
   await seed(page, at(YESTERDAY), C3.q, { w: 2 });
@@ -358,7 +355,10 @@ test('quit mid-round: the purse is lost, the successes stay counted for today (b
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('same day: wrong in a station, right in review → the row shows ✓ and leaves the pool; a one-task round', async ({ page, tap }) => {
+test('same day: wrong in a station, right in review → the row shows ✓ and leaves the pool; a one-task round', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openUnit(page);
   await seed(page, at(TODAY, '10:00'), A2.q, { w: 1 });
   await openScreen(page, tap);
@@ -377,7 +377,7 @@ test('same day: wrong in a station, right in review → the row shows ✓ and le
   await expect(cta(page)).toHaveCount(0);
 });
 
-test('a wrong answer in review keeps the task in the pool (not fixed)', async ({ page, tap }) => {
+test('a wrong answer in review keeps the task in the pool (not fixed)', { tag: '@laptop' }, async ({ page, tap }) => {
   await openUnit(page);
   await seed(page, at(TODAY, '10:00'), A2.q, { w: 1 });
   await seed(page, at(TODAY, '10:00'), C1.q, { w: 2 });
@@ -398,10 +398,9 @@ test('a wrong answer in review keeps the task in the pool (not fixed)', async ({
 
 // ---------- es ----------
 
-test('es (?lang=es): Spanish strings, no glossary in the round, no Cyrillic on the screen, in play and on the finish', async ({
-  page,
-  tap,
-}) => {
+test('es (?lang=es): Spanish strings, no glossary in the round, no Cyrillic on the screen, in play and on the finish', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page, { lang: 'es' });
   await seed(page, at(YESTERDAY), C2.q, { w: 1 });
   await seed(page, at(TODAY, '11:00'), C2.q, { r: 1 }); // fixed
@@ -435,61 +434,64 @@ test('es (?lang=es): Spanish strings, no glossary in the round, no Cyrillic on t
 
 // ---------- keyboard and laptop fit ----------
 
-test('keyboard: Tab reaches the CTA, Enter starts the round, Enter goes on, Esc on the finish goes to the stations', async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'laptop', 'keyboard flow: laptop only');
-  await openUnit(page);
-  await seed(page, at(TODAY, '10:00'), A2.q, { w: 1 });
-  await page.clock.setFixedTime(at(TODAY, '12:30'));
-  await page.locator('#mistakes-btn').focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#mistakes')).toBeVisible();
-  let focused = false;
-  for (let i = 0; i < 25 && !focused; i++) {
-    await page.keyboard.press('Tab');
-    focused = await page.evaluate(() => document.activeElement?.id === 'kfm-review');
-  }
-  expect(focused, 'the CTA is reachable with Tab').toBe(true);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#play')).toBeVisible();
-  await page.keyboard.press('v'); // A2 is true
-  await expect(page.locator('#feedback .fb-actions .btn').first()).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#finish')).toBeVisible();
-  await expect(page.locator('#review-mistakes')).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#hub')).toBeVisible();
-});
+test(
+  'keyboard: Tab reaches the CTA, Enter starts the round, Enter goes on, Esc on the finish goes to the stations',
+  { tag: '@laptop' },
+  async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'keyboard flow: laptop only');
+    await openUnit(page);
+    await seed(page, at(TODAY, '10:00'), A2.q, { w: 1 });
+    await page.clock.setFixedTime(at(TODAY, '12:30'));
+    await page.locator('#mistakes-btn').focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#mistakes')).toBeVisible();
+    let focused = false;
+    for (let i = 0; i < 25 && !focused; i++) {
+      await page.keyboard.press('Tab');
+      focused = await page.evaluate(() => document.activeElement?.id === 'kfm-review');
+    }
+    expect(focused, 'the CTA is reachable with Tab').toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#play')).toBeVisible();
+    await page.keyboard.press('v'); // A2 is true
+    await expect(page.locator('#feedback .fb-actions .btn').first()).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#finish')).toBeVisible();
+    await expect(page.locator('#review-mistakes')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#hub')).toBeVisible();
+  },
+);
 
-test('1280×650: the mistakes screen with the CTA, a label task, the map task and the finish fit without page scroll', async ({
-  page,
-  tap,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== 'laptop', 'laptop size');
-  await page.setViewportSize({ width: 1280, height: 650 });
-  await openUnit(page);
-  await seedMixed(page);
-  await openScreen(page, tap);
-  await expect(cta(page)).toBeVisible();
-  await page.waitForTimeout(150);
-  expect(await overflow(page), 'mistakes screen').toBeLessThanOrEqual(2);
-  const box = await cta(page).boundingBox();
-  expect(box.y + box.height, 'the CTA is on screen').toBeLessThanOrEqual(650);
-  await page.clock.setFixedTime(at(TODAY, '13:00'));
-  await tap(cta(page));
-  for (let i = 0; i < ORDER.length; i++) {
-    const t = await player.sessionTask(page);
-    await page.waitForTimeout(100);
-    expect(await overflow(page), `play: ${t.q}`).toBeLessThanOrEqual(2);
-    await answer(page, tap, 'right');
-    await page.waitForTimeout(100);
-    // After the answer, the globe label scene and the world map overflow by ~26 px in a normal station round too (pre-existing,
-    // reported): not a review regression, so their feedback is not checked here.
-    if (t.type !== 'label' && t.type !== 'mapTap') expect(await overflow(page), `feedback: ${t.q}`).toBeLessThanOrEqual(2);
-    await next(page, tap);
-  }
-  await expect(page.locator('#finish')).toBeVisible();
-  await page.waitForTimeout(150);
-  expect(await overflow(page), 'finish').toBeLessThanOrEqual(2);
-});
+test(
+  '1280×650: the mistakes screen with the CTA, a label task, the map task and the finish fit without page scroll',
+  { tag: '@laptop' },
+  async ({ page, tap }, testInfo) => {
+    test.skip(testInfo.project.name !== 'laptop', 'laptop size');
+    await page.setViewportSize({ width: 1280, height: 650 });
+    await openUnit(page);
+    await seedMixed(page);
+    await openScreen(page, tap);
+    await expect(cta(page)).toBeVisible();
+    await page.waitForTimeout(150);
+    expect(await overflow(page), 'mistakes screen').toBeLessThanOrEqual(2);
+    const box = await cta(page).boundingBox();
+    expect(box.y + box.height, 'the CTA is on screen').toBeLessThanOrEqual(650);
+    await page.clock.setFixedTime(at(TODAY, '13:00'));
+    await tap(cta(page));
+    for (let i = 0; i < ORDER.length; i++) {
+      const t = await player.sessionTask(page);
+      await page.waitForTimeout(100);
+      expect(await overflow(page), `play: ${t.q}`).toBeLessThanOrEqual(2);
+      await answer(page, tap, 'right');
+      await page.waitForTimeout(100);
+      // After the answer, the globe label scene and the world map overflow by ~26 px in a normal station round too (pre-existing,
+      // reported): not a review regression, so their feedback is not checked here.
+      if (t.type !== 'label' && t.type !== 'mapTap') expect(await overflow(page), `feedback: ${t.q}`).toBeLessThanOrEqual(2);
+      await next(page, tap);
+    }
+    await expect(page.locator('#finish')).toBeVisible();
+    await page.waitForTimeout(150);
+    expect(await overflow(page), 'finish').toBeLessThanOrEqual(2);
+  },
+);

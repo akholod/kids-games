@@ -3,7 +3,7 @@ import { test, expect, open } from './helpers.mjs';
 
 const VERSION = (id) => `window.KF_SITE = { lang: 'uk', version: '${id}' };\ndocument.documentElement.dataset.site = 'uk';\n`;
 
-test('the home page has a manifest and icons that load', async ({ page }) => {
+test('the home page has a manifest and icons that load', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/');
   const links = await page
     .locator('link[rel=manifest], link[rel=icon], link[rel=apple-touch-icon]')
@@ -22,7 +22,7 @@ for (const [name, userAgent, hasTouch, uk, es] of [
 ])
   test.describe(name, () => {
     test.use({ userAgent, hasTouch });
-    test('the parents’ section says how to put the icon on the screen of this device', async ({ page, tap }) => {
+    test('the parents’ section says how to put the icon on the screen of this device', { tag: '@laptop' }, async ({ page, tap }) => {
       // a real iPad has 5; the emulation always says 1
       if (hasTouch) await page.addInitScript(() => Object.defineProperty(navigator, 'maxTouchPoints', { get: () => 5 }));
       await open(page, '/');
@@ -47,7 +47,9 @@ const away = async (page, minutes) => {
   await hide(false);
 };
 
-test('a page left open: a newer version starts it again, but not after a short break, without one, or over a dialog', async ({ page }) => {
+test('a page left open: a newer version starts it again, but not after a short break, without one, or over a dialog', {
+  tag: '@laptop',
+}, async ({ page }) => {
   let version = 'v1';
   let asked = 0;
   await page.route('**/shared/site.js', (route) => {

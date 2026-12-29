@@ -73,7 +73,7 @@ test('feed: right first time, one slip (soft), and two wrong items (not right, t
   expect((await ca.session(page)).results).toEqual([true, true, false]);
 });
 
-test('feed: every target has its drawing', async ({ page, tap }) => {
+test('feed: every target has its drawing', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const tasks = (await allTasks(page)).filter((t) => t.type === 'feed');
   const byWho = [...new Map(tasks.map((t) => [t.who, t])).values()];
@@ -241,10 +241,9 @@ test('the label scenes: the casería and the gaita', async ({ page, tap }) => {
   }
 });
 
-test('the final exam: tasks from every station, two misses, the grade and a review button per station with misses', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: tasks from every station, two misses, the grade and a review button per station with misses', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(150_000);
   await open(page, URL);
   await tap(page.locator('#exam-btn'));
@@ -268,7 +267,7 @@ test('the final exam: tasks from every station, two misses, the grade and a revi
   expect(await page.evaluate(() => KF.gameData('cultura-asturiana').exam)).toMatchObject({ grade });
 });
 
-test('Ukrainian site: the glossary in every station dialog and behind 📖 during a round', async ({ page, tap }) => {
+test('Ukrainian site: the glossary in every station dialog and behind 📖 during a round', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const vocab = await page.evaluate(() => Object.fromEntries(CA_CONTENT.stations.map((s) => [s.id, s.vocab || []])));
   for (const [id, list] of Object.entries(vocab)) {
@@ -325,10 +324,9 @@ test('the reading is behind buttons (readFirst: false): «📜 Leer el texto» i
   await expect(page.locator('#feedback .fb')).toBeVisible();
 });
 
-test('Spanish site (?lang=es): hub, dialog, reading, one task of every own type and the finish — no Cyrillic, no glossary', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): hub, dialog, reading, one task of every own type and the finish — no Cyrillic, no glossary', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');

@@ -44,7 +44,7 @@ test('in play: the header pill shows the wallet and a «+N за матч» chip 
   expect(await coins(page)).toBe(c0);
 });
 
-test('in play (es): the chip says «en el partido»', async ({ page, tap }) => {
+test('in play (es): the chip says «en el partido»', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`, { lang: 'es' });
   const p = await startWithCoin(page, tap);
   await expect(pursePill(page).locator('b')).toHaveText(`+${p}`);
@@ -88,7 +88,7 @@ test('«← До каталогу» with coins in the purse: the warning; «Гр
   expect(await coins(page)).toBe(c0);
 });
 
-test('«← До каталогу» with an empty purse leaves at once, no warning', async ({ page, tap }) => {
+test('«← До каталогу» with an empty purse leaves at once, no warning', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await chooseTables(page, [7]);
   await tap(page.locator('#start'));
@@ -98,7 +98,10 @@ test('«← До каталогу» with an empty purse leaves at once, no warni
   await expect(page.locator('#tab-games')).toBeVisible();
 });
 
-test('Esc in a round with coins in the purse: the warning (default «Грати далі ⚽»); Esc on it = keep playing', async ({ page, tap }) => {
+test('Esc in a round with coins in the purse: the warning (default «Грати далі ⚽»); Esc on it = keep playing', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   const p = await startWithCoin(page, tap);
@@ -115,7 +118,7 @@ test('Esc in a round with coins in the purse: the warning (default «Грати 
 
 // BUG (reported, not fixed here): penalty-multiply leaveRound() re-checks `KF.round()?.id !== id` after KFUI.confirmLeave(),
 // which has already abandoned the round on «Вийти» — so the purse is dropped but the player stays in the round.
-test('Esc → «Вийти»: back to the intro with the purse lost', async ({ page, tap }) => {
+test('Esc → «Вийти»: back to the intro with the purse lost', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await startWithCoin(page, tap);
@@ -128,7 +131,7 @@ test('Esc → «Вийти»: back to the intro with the purse lost', async ({ p
   await expect(page.locator('#intro')).toBeVisible({ timeout: 2000 });
 });
 
-test('reload in a round: the purse is gone, the wallet unchanged', async ({ page, tap }) => {
+test('reload in a round: the purse is gone, the wallet unchanged', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await startWithCoin(page, tap);
@@ -140,7 +143,7 @@ test('reload in a round: the purse is gone, the wallet unchanged', async ({ page
 
 // Playwright's Chrome does not restore from the bfcache here (checked: the page reloads), so this covers history navigation,
 // not the pagehide → bfcache path (removing kf.js's pagehide listener keeps it green).
-test('away and back (history) in a round: the purse does not come back', async ({ page, tap }) => {
+test('away and back (history) in a round: the purse does not come back', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await startWithCoin(page, tap);
@@ -152,7 +155,9 @@ test('away and back (history) in a round: the purse does not come back', async (
   await expect(pursePill(page)).toBeHidden();
 });
 
-test('reduced motion: at the finish the header shows the final wallet at once and the settlement row is static', async ({ page, tap }) => {
+test('reduced motion: at the finish the header shows the final wallet at once and the settlement row is static', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await chooseTables(page, [2]);
   const c0 = await coins(page);

@@ -51,7 +51,7 @@ const openExchanger = async (page, tap) => {
 for (const lang of [undefined, 'es']) {
   const L = lang ? ' (es)' : '';
 
-  test(`load-time notices: invitation accepted, then the overdue award; no network${L}`, async ({ page, tap }) => {
+  test(`load-time notices: invitation accepted, then the overdue award; no network${L}`, { tag: '@laptop' }, async ({ page, tap }) => {
     const hits = await start(page, { lang, login: false });
     expect(await total(page, 'creatures')).toBe(0);
     await page.evaluate(() => KF.auth.login(1, '1234'));
@@ -65,7 +65,7 @@ for (const lang of [undefined, 'es']) {
     await tap(noteYes(page));
     await expect(page.locator('dialog[open]')).toHaveCount(0);
     expect(await exStatus(page, 2)).toBe('active');
-    expect((await view(page)).notifications).toEqual([]);
+    await expect.poll(async () => (await view(page)).notifications).toEqual([]);
     expect(hits).toEqual([]);
   });
 
@@ -166,7 +166,10 @@ for (const lang of [undefined, 'es']) {
   });
 }
 
-test('invitation declined → declined; the friend picker lists the eligible friends only and invites', async ({ page, tap }) => {
+test('invitation declined → declined; the friend picker lists the eligible friends only and invites', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   const hits = await start(page);
   await answerNotices(page, tap, false);
   expect(await exStatus(page, 2)).toBe('declined');
@@ -185,7 +188,10 @@ test('invitation declined → declined; the friend picker lists the eligible fri
   expect(hits).toEqual([]);
 });
 
-test('guest and not-yet-eligible players see a hint instead of the exchanger; no load-time dialog', async ({ page, tap }) => {
+test('guest and not-yet-eligible players see a hint instead of the exchanger; no load-time dialog', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   const hits = await start(page, { eligible: false, login: false });
   await openExchanger(page, tap);
   await expect(page.locator('#tr-body .tr-state')).toBeVisible();
@@ -201,7 +207,9 @@ test('guest and not-yet-eligible players see a hint instead of the exchanger; no
   expect(hits).toEqual([]);
 });
 
-test('parents section: restore/reset hidden with a note when the account forbids them (KF.parentToolsAllowed)', async ({ page }) => {
+test('parents section: restore/reset hidden with a note when the account forbids them (KF.parentToolsAllowed)', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await start(page, { eligible: false });
   await expect(page.locator('#reset-btn')).toBeAttached();
   expect(await page.evaluate(() => KF.parentToolsAllowed())).toBe(true); // ?parent: tools stay available
@@ -222,7 +230,10 @@ test('parents section: restore/reset hidden with a note when the account forbids
   ).toEqual({ note: true, reset: true, restore: true });
 });
 
-test('keyboard only: Enter answers the notices, arrows switch tabs, Esc goes back one step at a time', async ({ page, isMobile }) => {
+test('keyboard only: Enter answers the notices, arrows switch tabs, Esc goes back one step at a time', { tag: '@laptop' }, async ({
+  page,
+  isMobile,
+}) => {
   test.skip(isMobile, 'laptop keyboard');
   await start(page);
   await expect(note(page)).toBeVisible();

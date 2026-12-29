@@ -155,7 +155,10 @@ test('answers (school unit): one sound per answer, at once', async ({ page, tap 
 
 const factors = async (page) => (await page.textContent('#question')).match(/\d+/g).map(Number);
 
-test('answers (own code, penalty-multiply): the sound comes with the kick, before the feedback', async ({ page, tap }) => {
+test('answers (own code, penalty-multiply): the sound comes with the kick, before the feedback', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/games/penalty-multiply/');
   await tap(page.locator('#start'));
   for (const right of [false, true]) {
@@ -217,7 +220,7 @@ for (const [name, mode] of Object.entries(MODES)) {
   test.describe(`money (${name})`, () => {
     test.use({ expectedErrors: mode.errors || null });
 
-    test('KF.answer and finishGame hold and pay the same', async ({ page }) => {
+    test('KF.answer and finishGame hold and pay the same', { tag: '@laptop' }, async ({ page }) => {
       await mode.setup(page);
       await open(page, '/games/penalty-multiply/');
       await gesture(page);
@@ -278,7 +281,7 @@ for (const [name, mode] of Object.entries(MODES)) {
       if (mode.accepted !== undefined) expect(sounds.some((s) => s.ok)).toBe(mode.accepted);
     });
 
-    test('a school round: feedback, mistake log, purse and pay are the same', async ({ page, tap }) => {
+    test('a school round: feedback, mistake log, purse and pay are the same', { tag: '@laptop' }, async ({ page, tap }) => {
       await mode.setup(page);
       await openUnit(page);
       // [right, wrong] of every task in the mistake log
@@ -324,7 +327,10 @@ const expectInTurn = (list) => {
 for (const reducedMotion of ['reduce', 'no-preference']) {
   test.describe(`finish (${reducedMotion})`, () => {
     test.use({ reducedMotion });
-    test('a perfect round: win, the coins as they land, then the achievement, one after another', async ({ page, tap }) => {
+    test('a perfect round: win, the coins as they land, then the achievement, one after another', { tag: '@laptop' }, async ({
+      page,
+      tap,
+    }) => {
       await openUnit(page);
       await forget(page);
       for (let i = 0; i < 5; i++) {
@@ -345,7 +351,11 @@ for (const reducedMotion of ['reduce', 'no-preference']) {
   });
 }
 
-test('finish: exactly half right is a win, less is not; a strong round before does not count', async ({ page, tap }) => {
+test('finish: exactly half right is a win, less is not; a strong round before does not count', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   test.setTimeout(90_000);
   await open(page, '/games/penalty-multiply/');
   await chooseTables(page, [7, 8]);
@@ -364,7 +374,7 @@ test('finish: exactly half right is a win, less is not; a strong round before do
       await tap(page.locator('#feedback button'));
     }
     await expect(page.locator('#finish')).toBeVisible();
-    await page.waitForTimeout(2500); // all the finish sounds come within two seconds
+    await page.clock.runFor(2500); // all the finish sounds come within two seconds
     const names = await heard(page);
     expect(
       names.filter((x) => x === 'win'),
@@ -377,19 +387,24 @@ test('finish: exactly half right is a win, less is not; a strong round before do
   }
 });
 
-test('finish: a station ended by the third mistake has no win and no coins, even with half right', async ({ page, tap }) => {
+test('finish: a station ended by the third mistake has no win and no coins, even with half right', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await openUnit(page);
   await forget(page);
   await playUnit(page, tap, [true, true, true, false, false, false]);
   await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
-  await page.waitForTimeout(2500);
+  await page.clock.runFor(2500);
   const names = await heard(page);
   expect(names.slice(0, 6)).toEqual(['ok', 'ok', 'ok', 'wrong', 'wrong', 'wrong']);
   expect(names).not.toContain('win');
   expect(names).not.toContain('coins');
 });
 
-test('finish: a red card in the exam has no win', async ({ page, tap }) => {
+test('finish: a red card in the exam has no win', { tag: '@laptop' }, async ({ page, tap }) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await openUnit(page, '__exam.startExam()');
   await forget(page);
   for (let i = 0; i < 8 && !(await page.locator('#finish').isVisible()); i++) {
@@ -397,7 +412,7 @@ test('finish: a red card in the exam has no win', async ({ page, tap }) => {
     await tap(nextBtn(page));
   }
   await expect(page.locator('#finish')).toHaveAttribute('data-sendoff', '1');
-  await page.waitForTimeout(2500);
+  await page.clock.runFor(2500);
   const names = await heard(page);
   expect(names.filter((n) => n === 'ok')).toHaveLength(5); // more than half
   expect(names).not.toContain('win');
@@ -405,7 +420,11 @@ test('finish: a red card in the exam has no win', async ({ page, tap }) => {
 });
 
 // The reward of an answer waits 350 ms; a finish in that time moves it behind its own win and coins.
-test('finish: «next» pressed at once after an answer with an achievement: still win, coins, unlock in turn', async ({ page, tap }) => {
+test('finish: «next» pressed at once after an answer with an achievement: still win, coins, unlock in turn', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await openUnit(page);
   // the achievements of a first finish are already there: only «5 in a row» comes, with the last answer
   await page.evaluate(() => KF.finishGame('dictado', { score: 1, max: 1, credit: false }));
@@ -427,7 +446,7 @@ test('finish: «next» pressed at once after an answer with an achievement: stil
     document.querySelector('#feedback .fb-actions .btn').click();
   }, i);
   await expect(page.locator('#finish')).toBeVisible();
-  await page.waitForTimeout(2500);
+  await page.clock.runFor(2500);
   const list = await finale(page);
   expect(list.map((s) => s.name)).toEqual(FINALE);
   expectInTurn(list);
@@ -481,15 +500,15 @@ for (const { saves, passes, win } of [
   { saves: 3, passes: false, win: 1 },
   { saves: 2, passes: true, win: 0 },
 ]) {
-  test(`goalkeeper: a save is ok, a goal is wrong; ${saves} of 6 saves with ${passes ? 'good' : 'poor'} passes: ${win ? 'a win' : 'no win'}`, async ({
-    page,
-    tap,
-  }) => {
+  test(`goalkeeper: a save is ok, a goal is wrong; ${saves} of 6 saves with ${passes ? 'good' : 'poor'} passes: ${win ? 'a win' : 'no win'}`, {
+    tag: '@laptop',
+  }, async ({ page, tap }) => {
+    await page.clock.install(); // the wait for what must not come takes no real time
     test.setTimeout(90_000);
     await open(page, '/games/goalkeeper/');
     await match(page, tap, { saves, passes });
     await expect(page.locator('#end-score')).toHaveText(`${saves} / 6 сейвів`);
-    await page.waitForTimeout(2500);
+    await page.clock.runFor(2500);
     const names = await heard(page);
     expect(names.filter((n) => n === 'win')).toHaveLength(win);
     expect(names.filter((n) => n === 'coins')).toHaveLength(passes ? 1 : 0);
@@ -510,7 +529,9 @@ const expectOneButton = async (page, where) => {
   await expect.poll(async () => (await reachable(page)).length, { message: where }).toBe(1);
   const [b] = await reachable(page);
   expect(b.inside, `${where}: inside the window`).toBe(true);
-  expect(Math.min(b.w, b.h), `${where}: size`).toBeGreaterThanOrEqual(44);
+  // a button that was just pressed is a little smaller for a moment
+  const size = async () => Math.min(...(await reachable(page)).flatMap(({ w, h }) => [w, h]));
+  await expect.poll(size, { message: `${where}: size` }).toBeGreaterThanOrEqual(44);
   const width = page.viewportSize().width; // 360 on the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth), `${where}: no sideways scroll`).toBeLessThanOrEqual(width);
 };
@@ -563,7 +584,7 @@ for (const [lang, [off, on]] of Object.entries(NAMES)) {
     if (lang === 'es') await expectNoCyrillic(page, 'profile');
   });
 
-  test(`mute button (${lang}): the list and the album with a player logged in`, async ({ page, tap }) => {
+  test(`mute button (${lang}): the list and the album with a player logged in`, { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/', { lang });
     await tap(page.locator('#who-btn'));
     await tap(page.locator('#players .player:not(.player-add)').first());
@@ -574,7 +595,7 @@ for (const [lang, [off, on]] of Object.entries(NAMES)) {
     await expectOneButton(page, 'album, logged in');
   });
 
-  test(`mute button (${lang}): its name in a game`, async ({ page, tap }) => {
+  test(`mute button (${lang}): its name in a game`, { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/penalty-multiply/', { lang });
     await named(sound(page), off);
     await expect(sound(page)).toHaveText('🔊');
@@ -607,7 +628,7 @@ test('mute button: click, Enter and Space switch it and leave the game alone', a
   await pressAll(true); // here Enter would mean «next» to the game
 });
 
-test('mute button: a click leaves the focus in the game, the next Enter is the game’s', async ({ page, tap }) => {
+test('mute button: a click leaves the focus in the game, the next Enter is the game’s', { tag: '@laptop' }, async ({ page, tap }) => {
   await openUnit(page);
   await answerUnit(page, tap);
   await tap(sound(page));
@@ -618,7 +639,7 @@ test('mute button: a click leaves the focus in the game, the next Enter is the g
   expect(await isMuted(page)).toBe(true);
 });
 
-test('mute button on the pack stage: it neither tears the pack nor turns the card', async ({ page, tap }) => {
+test('mute button on the pack stage: it neither tears the pack nor turns the card', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/');
   await page.evaluate(() => __album.buyPack('creatures'));
   const button = page.locator('#pack-dialog .kf-sound');
@@ -643,7 +664,7 @@ test('mute button on the pack stage: it neither tears the pack nor turns the car
   await pressAll();
 });
 
-test('mute is remembered on the device: reload, another page, another tab', async ({ page, tap, context }) => {
+test('mute is remembered on the device: reload, another page, another tab', { tag: '@laptop' }, async ({ page, tap, context }) => {
   await open(page, '/games/penalty-multiply/');
   await tap(sound(page));
   expect(await page.evaluate(() => localStorage.getItem('kf-sfx-muted'))).toBe('1');
@@ -667,7 +688,10 @@ test('mute is remembered on the device: reload, another page, another tab', asyn
 
 const SILENCE = { tones: 0, clips: 0, spoken: 0 };
 
-test('coach-simon with sound: tones in memory, the voice and the whistle in commands (what mute must stop)', async ({ page, tap }) => {
+test('coach-simon with sound: tones in memory, the voice and the whistle in commands (what mute must stop)', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/games/coach-simon/');
   await startSimon(page, tap, { mode: 'memory', level: 'academy' });
   await expect.poll(async () => (await audio(page)).tones).toBeGreaterThan(1);
@@ -678,7 +702,11 @@ test('coach-simon with sound: tones in memory, the voice and the whistle in comm
 });
 
 for (const mode of ['memory', 'commands']) {
-  test(`coach-simon muted (${mode}): no voice, no tone, no effect; playable to the end and paid`, async ({ page, tap }) => {
+  test(`coach-simon muted (${mode}): no voice, no tone, no effect; playable to the end and paid`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
+    await page.clock.install(); // the wait for what must not come takes no real time
     await open(page, '/games/coach-simon/');
     await tap(sound(page));
     await startSimon(page, tap, { mode, level: 'academy', ...(mode === 'commands' && { lang: 'es' }) });
@@ -687,13 +715,16 @@ for (const mode of ['memory', 'commands']) {
     await expect(page.locator('#final-score')).toHaveText('10 / 10');
     await expect(page.locator('#finish .kf-settle')).toBeVisible();
     expect(await coins(page)).toBeGreaterThan(100);
-    await page.waitForTimeout(2500); // the finish sounds would come within two seconds
+    await page.clock.runFor(2500); // the finish sounds would come within two seconds
     expect(await audio(page)).toMatchObject(SILENCE);
     expect(await heard(page)).toEqual([]);
   });
 }
 
-test('coach-simon: muted in the middle of a command: the voice stops; the sound comes back when asked', async ({ page, tap }) => {
+test('coach-simon: muted in the middle of a command: the voice stops; the sound comes back when asked', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/games/coach-simon/');
   await startSimon(page, tap, { mode: 'commands', level: 'academy', lang: 'es' });
   // one shot: catches it (or lets a trick pass) and goes on to the next command
@@ -728,7 +759,9 @@ test('coach-simon: muted in the middle of a command: the voice stops; the sound 
   expect((await audio(page)).tones).toBeGreaterThan(before.tones);
 });
 
-test('coach-simon: the old mute of this game alone does not switch off the sound of the whole site', async ({ page }) => {
+test('coach-simon: the old mute of this game alone does not switch off the sound of the whole site', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await open(page, '/');
   await page.evaluate(() => KF.gameData('coach-simon', { mode: 'commands', sound: false }));
   await open(page, '/games/coach-simon/');
@@ -736,7 +769,9 @@ test('coach-simon: the old mute of this game alone does not switch off the sound
   await expect(sound(page)).toHaveText('🔊');
 });
 
-test('speech first: under a voice only the answer sounds play, softly; a voice that starts later softens what sounds', async ({ page }) => {
+test('speech first: under a voice only the answer sounds play, softly; a voice that starts later softens what sounds', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await page.addInitScript(() => {
     // the site's own volume is the only gain that is cancelled before it is set
     window.__volume = [];
@@ -792,23 +827,23 @@ test.describe('muted, but speech is the task', () => {
     expect(await heard(page)).toEqual([]);
   };
 
-  test('dictado: the word', async ({ page, tap }) => {
+  test('dictado: the word', { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/dictado/');
     await playDcTasks(page, 'tilde', ['pick']);
     await expectSpeech(page, tap, '#dc-play');
   });
-  test('english-animals: listen', async ({ page, tap }) => {
+  test('english-animals: listen', { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/english-animals/');
     const { taskWhere, playOnly } = unitPage('EA_CONTENT', '__ea');
     await playOnly(page, await taskWhere(page, 'choice', (t) => t.listen));
     await expectSpeech(page, tap, '#listen-btn');
   });
-  test('word-match: hear the word', async ({ page, tap }) => {
+  test('word-match: hear the word', { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/word-match/');
     await playWordTasks(page, 'animals', ['listen']);
     await expectSpeech(page, tap, '#wm-play');
   });
-  test('chytanka: hear the word, the story', async ({ page, tap }) => {
+  test('chytanka: hear the word, the story', { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/chytanka/');
     await playChTasks(page, 'odesa', ['hear', 'story']);
     await expectSpeech(page, tap, '#ch-play');
@@ -817,7 +852,7 @@ test.describe('muted, but speech is the task', () => {
     await answerChTask(page, tap);
     await expectSpeech(page, tap, '#ch-listen');
   });
-  test('cultura-asturiana: the reading aloud', async ({ page, tap }) => {
+  test('cultura-asturiana: the reading aloud', { tag: '@laptop' }, async ({ page, tap }) => {
     await open(page, '/games/cultura-asturiana/');
     const id = await page.evaluate(() => CA_CONTENT.stations.find((s) => s.text).id);
     await unitPage('CA_CONTENT', '__ca').openIntro(page, tap, id);
@@ -889,7 +924,7 @@ test.describe('cards, motion on', () => {
     ['creatures', true],
     ['starwars', true],
   ]) {
-    test(`pack (${col}): the tear, the hint, a reveal by rarity; a legend only the burst`, async ({ page, tap }) => {
+    test(`pack (${col}): the tear, the hint, a reveal by rarity; a legend only the burst`, { tag: '@laptop' }, async ({ page, tap }) => {
       await openStage(page, col, ['common', 'rare', 'legend']);
       await tap(page.locator('#pack-hit'));
       expect((await cardSounds(page)).sort()).toEqual(['tear', 'tearStart']); // at once
@@ -900,7 +935,7 @@ test.describe('cards, motion on', () => {
     });
   }
 
-  test('pack: a skipped legend has one sound, its reveal', async ({ page, tap }) => {
+  test('pack: a skipped legend has one sound, its reveal', { tag: '@laptop' }, async ({ page, tap }) => {
     await openStage(page, 'football', ['legend', 'common', 'common']);
     await tap(page.locator('#pack-hit'));
     await settle(page);
@@ -913,7 +948,7 @@ test.describe('cards, motion on', () => {
   });
 });
 
-test('pack, reduced motion: every card has its reveal, a legend one sound', async ({ page, tap }) => {
+test('pack, reduced motion: every card has its reveal, a legend one sound', { tag: '@laptop' }, async ({ page, tap }) => {
   await openStage(page, 'creatures', ['common', 'rare', 'legend']);
   await playPack(page, tap, true);
   const reveals = (await cardSounds(page)).filter((n) => /^(reveal|legendBurst)/.test(n));
@@ -922,7 +957,7 @@ test('pack, reduced motion: every card has its reveal, a legend one sound', asyn
   expect(reveals[2]).toMatch(/^(legendBurst|reveal legend)$/);
 });
 
-test('turning a two-sided card: one flip per turn, by tap, button and keys', async ({ page, tap }) => {
+test('turning a two-sided card: one flip per turn, by tap, button and keys', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/');
   await gesture(page);
   await page.evaluate(() => __album.openDetail(KF.CREATURES[0].id, 'creatures'));
@@ -944,7 +979,7 @@ test('turning a two-sided card: one flip per turn, by tap, button and keys', asy
 
 // ---------- 9. loading ----------
 
-test('loading any page makes no AudioContext, no error and no warning', async ({ page }) => {
+test('loading any page makes no AudioContext, no error and no warning', { tag: '@laptop' }, async ({ page }) => {
   test.setTimeout(120_000);
   const noise = [];
   page.on('console', (m) => ['error', 'warning'].includes(m.type()) && noise.push(`${m.type()}: ${m.text()}`));
@@ -958,7 +993,7 @@ test('loading any page makes no AudioContext, no error and no warning', async ({
   expect((await audio(page)).contexts, 'the first gesture opens it').toBeGreaterThan(0);
 });
 
-test('before the first gesture a sound is dropped, not kept for later', async ({ page }) => {
+test('before the first gesture a sound is dropped, not kept for later', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/games/penalty-multiply/');
   expect(await page.evaluate(() => KFSfx.play('ok'))).toBe(false);
   await gesture(page);
@@ -974,7 +1009,7 @@ for (const [end, emit] of [
   ['an answer', 'Is there a bed?'],
   ['silence', { error: 'no-speech' }],
 ]) {
-  test(`english-bedroom: no effects while the microphone listens; back after ${end}`, async ({ page, tap }) => {
+  test(`english-bedroom: no effects while the microphone listens; back after ${end}`, { tag: '@laptop' }, async ({ page, tap }) => {
     await fakeSpeech(page);
     await open(page, '/games/english-bedroom/');
     await page.evaluate(() => {
@@ -1070,7 +1105,7 @@ test('island: every action has its own sound', async ({ page, tap }) => {
   expect(await heard(page), 'a new level').toEqual(['fireworks']);
 });
 
-test('island muted: not one of them, and everything works', async ({ page, tap }) => {
+test('island muted: not one of them, and everything works', { tag: '@laptop' }, async ({ page, tap }) => {
   await startMuted(page);
   await openIsland(page);
   await tap(islandTile(page, 'library'));
@@ -1089,7 +1124,7 @@ test('island muted: not one of them, and everything works', async ({ page, tap }
   expect((await audio(page)).tones).toBe(0);
 });
 
-test('island: its five sounds are heard and stay softer than «win»', async ({ page }) => {
+test('island: its five sounds are heard and stay softer than «win»', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/games/island/');
   const peaks = await page.evaluate(async () => {
     const peak = async (name, opts) => {

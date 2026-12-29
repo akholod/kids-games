@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
+import { FULL, sample } from './amount.mjs';
 
 // ISLAND_ROOT = a directory with a scratch (broken) copy of games/island/
 const root = process.env.ISLAND_ROOT ? pathToFileURL(`${process.env.ISLAND_ROOT}/`) : new URL('../../', import.meta.url);
@@ -200,7 +201,7 @@ test('ten minutes at a steady rate under 20 fps: no screen is that slow → down
 });
 
 test('ten minutes on devices whose rate depends on the level: quiet after the first three minutes', () => {
-  const rates = [12, 18, 25, 32, 38, 47, 58, 90];
+  const rates = sample([12, 18, 25, 32, 38, 47, 58, 90], 5);
   const restless = [];
   let devices = 0;
   // a lower level is never slower than a higher one
@@ -213,7 +214,7 @@ test('ten minutes on devices whose rate depends on the level: quiet after the fi
             const late = run(createGovernor({ start }), [l0, l1, l2, l3], 600).filter((change) => change.at > 180);
             if (late.length) restless.push(`${[l0, l1, l2, l3]} from ${start}: ${late.length} late changes`);
           }
-  assert.equal(devices, 990); // 330 devices × 3 starting levels
+  assert.equal(devices, FULL ? 990 : 210); // 330 (70) devices × 3 starting levels
   assert.deepEqual(restless, []);
 });
 

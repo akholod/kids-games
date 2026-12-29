@@ -161,7 +161,10 @@ test('the eighth building: placed, hearts, then the card of the village; it come
   await expect(main(page)).toHaveText('Грати');
 });
 
-test('es: the twentieth building makes a town; one that is only taken and goes into the bag counts too', async ({ page, tap }) => {
+test('es: the twentieth building makes a town; one that is only taken and goes into the bag counts too', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await openIsland(page, townOf(19, { levels: { 1: 1 }, offers: { r1: 'hotel,shop,cafe' } }), { query: '&lang=es' });
   await tap(card(page, 'hotel'));
   await tap(page.locator('#isl-drop'));
@@ -173,10 +176,9 @@ test('es: the twentieth building makes a town; one that is only taken and goes i
   expect((await saved(page)).levels).toEqual({ 1: 1, 2: 1 });
 });
 
-test('a level reached on another device: the card waits for the shop to close; celebrated there: it does not come', async ({
-  page,
-  tap,
-}) => {
+test('a level reached on another device: the card waits for the shop to close; celebrated there: it does not come', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openIsland(page, townOf(5));
   await tap(page.locator('#isl-buy'));
   await sync(page, townOf(8));
@@ -194,10 +196,9 @@ test('a level reached on another device: the card waits for the shop to close; c
   await mode(page, 'island');
 });
 
-test('a level reached on another device during a round: nothing over the round, no shop in it; the card comes after it', async ({
-  page,
-  tap,
-}) => {
+test('a level reached on another device during a round: nothing over the round, no shop in it; the card comes after it', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   const math = { mistakes: { 'column-math': { days: { '2026-12-26': { 'mul-7': { r: 0, s: 0, w: 1, lw: 9 } } }, ex: {} } } };
   await openIsland(page, townOf(5), { progress: math });
   await tap(main(page)); // one subject: it starts at once
@@ -257,7 +258,7 @@ test('shop: prices, bought into the bag, the coins are gone, what is too dear sa
   await expect(tile(page, 'fountain')).toBeVisible();
 });
 
-test('shop: exactly enough coins buy, one too few do not', async ({ page, tap }) => {
+test('shop: exactly enough coins buy, one too few do not', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, townOf(5, QUIET), { wallet: 15 });
   await tap(page.locator('#isl-buy'));
   await tap(good(page, 'xmastree')); // 10
@@ -288,7 +289,7 @@ test('shop: a double tap buys once, a second tap later buys one more', async ({ 
   expect(await coins(page)).toBe(90);
 });
 
-test('shop: the eightieth decoration is sold, the next one takes no coins and says why', async ({ page, tap }) => {
+test('shop: the eightieth decoration is sold, the next one takes no coins and says why', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, save({ ...STREET, ...trees(79) }, QUIET), { wallet: 50 });
   await tap(page.locator('#isl-buy'));
   await expect(good(page, 'tree').locator('.isl-count')).toHaveText('79');
@@ -303,7 +304,7 @@ test('shop: the eightieth decoration is sold, the next one takes no coins and sa
   expect(await saved(page)).toEqual(full);
 });
 
-test('shop: closed by ✕ and by Esc, opened by B; not there on the first visit', async ({ page, tap, hasTouch }) => {
+test('shop: closed by ✕ and by Esc, opened by B; not there on the first visit', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   await openIsland(page, save({}, { thanked: {} }));
   await tap(page.locator('#isl-drop')); // with a thing in hand the button is never there
   expect(await hand(page)).toBeNull();
@@ -320,7 +321,7 @@ test('shop: closed by ✕ and by Esc, opened by B; not there on the first visit'
   await expect(decor(page)).toHaveCount(0);
 });
 
-test('shop: the New Year tree only from 6 December to 7 January', async ({ page, tap }) => {
+test('shop: the New Year tree only from 6 December to 7 January', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, townOf(5, QUIET));
   for (const [day, isSold] of [
     ['2026-12-05', false],
@@ -337,7 +338,7 @@ test('shop: the New Year tree only from 6 December to 7 January', async ({ page,
   }
 });
 
-test('shop: a change from another device only changes the numbers, nothing is bought', async ({ page, tap }) => {
+test('shop: a change from another device only changes the numbers, nothing is bought', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, townOf(5, QUIET), { wallet: 40 });
   await tap(page.locator('#isl-buy'));
   await tap(good(page, 'tree'));
@@ -414,7 +415,7 @@ test('the ark goes on sand and on nothing else', async ({ page, tap, hasTouch })
   expect((await things(page)).a).toMatch(/^ark:6:0:[0-3]$/);
 });
 
-test('a terrace has a family with wishes, and a bridge is a road for it', async ({ page, tap }) => {
+test('a terrace has a family with wishes, and a bridge is a road for it', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, save({ h7: 'terrace:0:0:0', b: 'bridge' }, { ...QUIET, thanked: {} }));
   expect(await bubbles(page)).toEqual(['h7 road']);
   await tap(tile(page, 'bridge')); // it waits at the door by itself
@@ -427,7 +428,7 @@ test('a terrace has a family with wishes, and a bridge is a road for it', async 
   await expect.poll(() => bubbles(page)).toEqual(['h7 books']);
 });
 
-test('the cards: «new» only on a kind the child has never had, standing or in the bag', async ({ page }) => {
+test('the cards: «new» only on a kind the child has never had, standing or in the bag', { tag: '@laptop' }, async ({ page }) => {
   await openIsland(page, save({ ...STREET, s: 'shop:3:-2:0', c: 'cafe' }, { ...QUIET, offers: { r1: 'shop,cafe,library' } }), {
     query: '&lang=es',
   });
@@ -435,7 +436,7 @@ test('the cards: «new» only on a kind the child has never had, standing or in 
   await expect(page.locator('#isl-offer .isl-tag')).toHaveCount(1);
 });
 
-test('three wishes at a time, all different', async ({ page }) => {
+test('three wishes at a time, all different', { tag: '@laptop' }, async ({ page }) => {
   // in the order of the ids: two want books, two water, then light and food; every one has its road
   const families = ['h15', 'h2', 'h20', 'h22', 'h24', 'h3'];
   const town = {};
@@ -455,7 +456,10 @@ test('three wishes at a time, all different', async ({ page }) => {
 
 const people = (page) => page.evaluate(() => KFIsland.people.people.map(({ x, y, look }) => ({ x, y, look })));
 
-test('people: one for every need that is met, one more when a family says thanks, 24 at most', async ({ page, tap }) => {
+test('people: one for every need that is met, one more when a family says thanks, 24 at most', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   // a long street: the house is at one end of it
   const street = Object.fromEntries([1, 2, 3, 4, 5].map((y) => [`w${y}`, `road:0:${y}:0`]));
   const town = { ...STREET, ...street, l: 'library:2:0:0', t: 'watertower' };
@@ -584,7 +588,7 @@ const expectBudget = async (page) => {
   expect(triangles, 'the whole city is counted').toBeGreaterThan(40_000);
 };
 
-test('3D: a city of 60 buildings of every kind: the feast, its card, the people', async ({ page, tap, hasTouch }) => {
+test('3D: a city of 60 buildings of every kind: the feast, its card, the people', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   test.skip(hasTouch, 'software WebGL: once is enough');
   const city = Object.fromEntries(fullIsland().placed.map(({ id, thing, x, y, turn }) => [id, `${thing}:${x - 13}:${y - 13}:${turn}`]));
   await openIsland(page, save(city, { levels: { 1: 1, 2: 1 } }), { view: '3d', query: '&quality=0' });
@@ -602,7 +606,10 @@ test('3D: a city of 60 buildings of every kind: the feast, its card, the people'
   await expectBudget(page);
 });
 
-test('3D: the city in a winter evening at a high quality: glow and flakes stay in the budget', async ({ page, hasTouch }) => {
+test('3D: the city in a winter evening at a high quality: glow and flakes stay in the budget', { tag: '@laptop' }, async ({
+  page,
+  hasTouch,
+}) => {
   test.skip(hasTouch, 'software WebGL: once is enough');
   test.slow();
   await page.emulateMedia({ reducedMotion: 'no-preference' }); // with the flakes

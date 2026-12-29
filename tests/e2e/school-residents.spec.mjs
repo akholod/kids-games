@@ -88,7 +88,7 @@ test('he speaks once when the pupil has walked to him and stopped; again only af
   expect((await spoken(page)).filter((who) => who === 'english')).toHaveLength(2);
 });
 
-test('nobody calls after a pupil who walks past', async ({ page, isMobile }) => {
+test('nobody calls after a pupil who walks past', { tag: '@laptop' }, async ({ page, isMobile }) => {
   test.skip(isMobile, 'a standing phone has no place to walk past on one line with an end behind it');
   await start(page, { spot: 'hall' });
   await page.keyboard.down('ArrowRight');
@@ -100,13 +100,13 @@ test('nobody calls after a pupil who walks past', async ({ page, isMobile }) => 
   expect(await spoken(page)).toEqual(['horreo']);
 });
 
-test('reduced motion: he speaks after a press of an arrow too', async ({ page, isMobile }) => {
+test('reduced motion: he speaks after a press of an arrow too', { tag: '@laptop' }, async ({ page, isMobile }) => {
   await start(page, { spot: 'hall', motion: false });
   await walk(page, isMobile, 'left', 50);
   expect(await spoken(page)).toEqual(['english']);
 });
 
-test('silence on load, after a reload, and when a door is tapped', async ({ page, tap }) => {
+test('silence on load, after a reload, and when a door is tapped', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page, { spot: 'lab' });
   await page.clock.runFor(5000);
   expect(await spoken(page), 'on load').toEqual([]);
@@ -143,7 +143,7 @@ test('a tap on him: he speaks, no room opens, the pupil stays; every tap another
   await expect(page).toHaveURL(/\/\?parent$/);
 });
 
-test('one bubble at a time: the next resident takes the word', async ({ page, tap }) => {
+test('one bubble at a time: the next resident takes the word', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   for (const id of ['horreo', 'ark', 'library']) await speaks(page, tap, id); // counts the bubbles
   expect(await spoken(page)).toEqual(['horreo', 'ark', 'library']);
@@ -174,7 +174,7 @@ test('a review is waiting: the button of the hint has the name of the room and o
   await openedBy(page, tap, 'naturales-animales');
 });
 
-test('a game never played: the button opens its room', async ({ page, tap }) => {
+test('a game never played: the button opens its room', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await history(page, { fresh: ['religion'] });
   await hintOf(page, tap, 'stadium');
@@ -184,7 +184,7 @@ test('a game never played: the button opens its room', async ({ page, tap }) => 
   await openedBy(page, tap, 'religion');
 });
 
-test('a hint about his own place: «Зайти →» goes in', async ({ page, tap }) => {
+test('a hint about his own place: «Зайти →» goes in', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await history(page, { due: 'naturales-animales' });
   await hintOf(page, tap, 'lab');
@@ -251,7 +251,7 @@ test('it goes away: he walks on, Esc, a tap elsewhere, a room, the album', async
   await expect(bubble(page), 'after the album').toHaveCount(0);
 });
 
-test('it goes away by itself after about 8 seconds; a new line starts the time again', async ({ page, tap }) => {
+test('it goes away by itself after about 8 seconds; a new line starts the time again', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await speaks(page, tap, 'horreo');
   await page.clock.runFor(6000);
@@ -263,7 +263,7 @@ test('it goes away by itself after about 8 seconds; a new line starts the time a
   await expect(bubble(page)).toHaveCount(0);
 });
 
-test('it waits while the mouse or the focus is on it', async ({ page, tap, isMobile }) => {
+test('it waits while the mouse or the focus is on it', { tag: '@laptop' }, async ({ page, tap, isMobile }) => {
   test.skip(isMobile, 'a mouse and a keyboard');
   await start(page);
   await history(page, { fresh: ['religion'] });
@@ -284,7 +284,7 @@ test('it waits while the mouse or the focus is on it', async ({ page, tap, isMob
 
 // ---------- the keyboard ----------
 
-test('Enter opens the place where the pupil stands while somebody is speaking', async ({ page, tap, isMobile }) => {
+test('Enter opens the place where the pupil stands while somebody is speaking', { tag: '@laptop' }, async ({ page, tap, isMobile }) => {
   test.skip(isMobile, 'a keyboard');
   await start(page, { spot: 'hall' });
   await walk(page, false, 'left', 2500);
@@ -308,7 +308,10 @@ test('Enter opens the place where the pupil stands while somebody is speaking', 
 // ---------- languages ----------
 
 for (const lang of ['uk', 'es'])
-  test(`${lang}: the frog speaks English, the others the language of the site; everybody has a name`, async ({ page, tap }) => {
+  test(`${lang}: the frog speaks English, the others the language of the site; everybody has a name`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     test.slow(); // sixteen lines
     await start(page, { lang });
     await history(page, { fresh: ['religion'], due: 'naturales-animales' });
@@ -331,7 +334,7 @@ for (const lang of ['uk', 'es'])
 
 // ---------- nothing is kept but what was said ----------
 
-test('the real site: talking changes neither the progress nor the coins and asks the network for nothing', async ({
+test('the real site: talking changes neither the progress nor the coins and asks the network for nothing', { tag: '@laptop' }, async ({
   page,
   tap,
   isMobile,
@@ -361,7 +364,7 @@ test('the real site: talking changes neither the progress nor the coins and asks
   expect(requests.filter((url) => !url.endsWith('/favicon-32.png'))).toEqual([]);
 });
 
-test('after a reload he goes on, he does not begin again', async ({ page, tap }) => {
+test('after a reload he goes on, he does not begin again', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await history(page, {});
   const first = await speaks(page, tap, 'horreo');
@@ -383,7 +386,7 @@ for (const broken of [
   '{"used":{"horreo":7},"hint":"","hinted":true}',
   '{"used":{"horreo":["x",99]},"hint":3,"hinted":false}',
 ])
-  test(`broken kf-home-said does no harm: ${broken}`, async ({ page, tap }) => {
+  test(`broken kf-home-said does no harm: ${broken}`, { tag: '@laptop' }, async ({ page, tap }) => {
     await page.addInitScript((value) => sessionStorage.setItem('kf-home-said', value), broken);
     await start(page);
     for (let i = 0; i < 3; i++) expect((await speaks(page, tap, 'horreo')).length).toBeGreaterThan(5);
@@ -402,7 +405,7 @@ test.describe('an error', () => {
     ['residents-art.js', 'residentTapBox'],
     ['residents.js', 'speak'],
   ])
-    test(`in ${name}() leaves the school as it is`, async ({ page, tap }) => {
+    test(`in ${name}() leaves the school as it is`, { tag: '@laptop' }, async ({ page, tap }) => {
       await page.route(`**/home/${file}`, (route) =>
         route.fulfill({
           contentType: 'text/javascript',
@@ -605,7 +608,7 @@ test('a line said from afar: the pointers make room for the bubble', async ({ pa
 
 const talks = ({ sounds }) => sounds.filter(({ name }) => name === 'talk');
 
-test('one line = one short soft «talk»; muted = none', async ({ page, tap, isMobile }) => {
+test('one line = one short soft «talk»; muted = none', { tag: '@laptop' }, async ({ page, tap, isMobile }) => {
   await start(page, { spot: 'hall' });
   await page.keyboard.press('Shift'); // the first gesture opens the sound
   await during(page, 0);
@@ -658,7 +661,7 @@ const picturesOf = async (page, id, ms) => {
   return shown.size;
 };
 
-test('he moves only while he talks: two seconds later nothing is painted for him', async ({ page, tap }) => {
+test('he moves only while he talks: two seconds later nothing is painted for him', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page, { spot: 'hall' });
   expect(await picturesOf(page, 'english', 1000), 'he stands').toBe(1);
   await speaks(page, tap, 'english');
@@ -672,7 +675,10 @@ test('he moves only while he talks: two seconds later nothing is painted for him
   expect(await during(page, 5000)).toMatchObject({ frames: 0, paints: 0 });
 });
 
-test('reduced motion: not a frame and not a repaint for a line, also when the bubble goes away', async ({ page, tap }) => {
+test('reduced motion: not a frame and not a repaint for a line, also when the bubble goes away', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page, { spot: 'hall', motion: false });
   await during(page, 0);
   await speaks(page, tap, 'english');

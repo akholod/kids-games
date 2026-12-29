@@ -40,9 +40,9 @@ const card = (page, slug) => page.locator(`#games-list a.game-card[href="games/$
 // ---------- catalog: markup ----------
 
 test.describe('catalog badge', () => {
-  test('exactly the 10 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', async ({
-    page,
-  }) => {
+  test('exactly the 10 school units + math-exam have a badge; empty log → all hidden; every card sits in a .game-item, badge a sibling', {
+    tag: '@laptop',
+  }, async ({ page }) => {
     await open(page, '/');
     const slugs = await page.locator('#games-list .game-review').evaluateAll((els) => els.map((e) => e.dataset.slug));
     expect(slugs.sort()).toEqual([...REVIEW_GAMES].sort());
@@ -61,7 +61,9 @@ test.describe('catalog badge', () => {
     await expect(page.locator('#games-list .game-item')).toHaveCount(cards);
   });
 
-  test('uk: N = unfixed + due (orphan keys count); fixed-not-due and learned do not; other games never show one', async ({ page }) => {
+  test('uk: N = unfixed + due (orphan keys count); fixed-not-due and learned do not; other games never show one', {
+    tag: '@laptop',
+  }, async ({ page }) => {
     await open(page, '/');
     const SP = 'sociales-planeta';
     // learned: fixed on today−12, clean returns on today−11 (→2, due today−8), today−8 (→3, due today−1), today−1 (→4)
@@ -86,7 +88,7 @@ test.describe('catalog badge', () => {
     await expect(page.locator('#games-list .game-review')).toHaveCount(REVIEW_GAMES.length);
   });
 
-  test('es: aria-label in Spanish, no Cyrillic on the catalog with a badge', async ({ page }) => {
+  test('es: aria-label in Spanish, no Cyrillic on the catalog with a badge', { tag: '@laptop' }, async ({ page }) => {
     await open(page, '/', { lang: 'es' });
     await log(page, at(TODAY, '09:00'), 'naturales-animales', 'x/u', 'w');
     await log(page, at(TODAY, '09:00'), 'naturales-animales', 'x/v', 'w');
@@ -95,7 +97,9 @@ test.describe('catalog badge', () => {
     await expectNoCyrillic(page, 'catalog with a review badge');
   });
 
-  test('0 → 1 → 0 in place: a wrong shows the badge, a later clean right the same day hides it again', async ({ page }) => {
+  test('0 → 1 → 0 in place: a wrong shows the badge, a later clean right the same day hides it again', { tag: '@laptop' }, async ({
+    page,
+  }) => {
     await open(page, '/');
     const s = 'lengua-mundo';
     await expect(badge(page, s)).toBeHidden();
@@ -125,29 +129,31 @@ test.describe('catalog badge', () => {
     await expect(page.locator('#mistakes')).toBeHidden();
   });
 
-  test('keyboard: Tab goes card → its badge → next card; a hidden badge is skipped; Enter on the badge opens ?fallos', async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'laptop', 'keyboard: laptop only');
-    await open(page, '/');
-    await log(page, at(TODAY, '10:00'), 'sociales-planeta', 'x/k', 'w');
-    await expect(badge(page, 'sociales-planeta')).toBeVisible();
-    const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href'));
-    await card(page, 'sociales-planeta').focus();
-    await page.keyboard.press('Tab');
-    expect(await focused()).toBe('games/sociales-planeta/?fallos');
-    // naturales-entorno has no badge (N = 0): Tab from its card goes to the next link, not to a hidden badge
-    await card(page, 'naturales-entorno').focus();
-    await page.keyboard.press('Tab');
-    expect(await focused()).not.toBe('games/naturales-entorno/?fallos');
-    expect(await page.evaluate(() => document.activeElement?.closest('.game-item')?.querySelector('.game-review')?.dataset.slug)).not.toBe(
-      'naturales-entorno',
-    );
-    await badge(page, 'sociales-planeta').focus();
-    await page.keyboard.press('Enter');
-    await expect(page).toHaveURL(/\/games\/sociales-planeta\/\?fallos$/);
-    await expect(page.locator('#mistakes')).toBeVisible();
-  });
+  test(
+    'keyboard: Tab goes card → its badge → next card; a hidden badge is skipped; Enter on the badge opens ?fallos',
+    { tag: '@laptop' },
+    async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'laptop', 'keyboard: laptop only');
+      await open(page, '/');
+      await log(page, at(TODAY, '10:00'), 'sociales-planeta', 'x/k', 'w');
+      await expect(badge(page, 'sociales-planeta')).toBeVisible();
+      const focused = () => page.evaluate(() => document.activeElement?.getAttribute('href'));
+      await card(page, 'sociales-planeta').focus();
+      await page.keyboard.press('Tab');
+      expect(await focused()).toBe('games/sociales-planeta/?fallos');
+      // naturales-entorno has no badge (N = 0): Tab from its card goes to the next link, not to a hidden badge
+      await card(page, 'naturales-entorno').focus();
+      await page.keyboard.press('Tab');
+      expect(await focused()).not.toBe('games/naturales-entorno/?fallos');
+      expect(
+        await page.evaluate(() => document.activeElement?.closest('.game-item')?.querySelector('.game-review')?.dataset.slug),
+      ).not.toBe('naturales-entorno');
+      await badge(page, 'sociales-planeta').focus();
+      await page.keyboard.press('Enter');
+      await expect(page).toHaveURL(/\/games\/sociales-planeta\/\?fallos$/);
+      await expect(page.locator('#mistakes')).toBeVisible();
+    },
+  );
 
   // ---------- catalog: refresh without a log change ----------
 
@@ -155,7 +161,7 @@ test.describe('catalog badge', () => {
     ['pageshow', () => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))],
     ['visibilitychange to visible', () => document.dispatchEvent(new Event('visibilitychange'))],
   ]) {
-    test(`a new UTC day makes a fixed task due: ${name} refreshes the badge`, async ({ page }) => {
+    test(`a new UTC day makes a fixed task due: ${name} refreshes the badge`, { tag: '@laptop' }, async ({ page }) => {
       await open(page, '/');
       await F(page, TODAY, 'english-animals', 'x/k'); // fixed today → due tomorrow
       await expect(badge(page, 'english-animals')).toBeHidden();
@@ -168,7 +174,7 @@ test.describe('catalog badge', () => {
     });
   }
 
-  test('UTC midnight: one timeout refreshes the badge, and it is re-armed for the next midnight', async ({ page }) => {
+  test('UTC midnight: one timeout refreshes the badge, and it is re-armed for the next midnight', { tag: '@laptop' }, async ({ page }) => {
     await page.clock.install({ time: at(TODAY, '23:50') });
     await open(page, '/');
     const s = 'cultura-asturiana';
@@ -279,7 +285,7 @@ test.describe('mistakes screen: due', () => {
     await expect(rowOf(page, A1.q).locator('.kfm-due')).toHaveText('🔁 Пора повторити');
   });
 
-  test('legends: fixed only → fixedHelp, no due legend', async ({ page, tap }) => {
+  test('legends: fixed only → fixedHelp, no due legend', { tag: '@laptop' }, async ({ page, tap }) => {
     await openUnit(page);
     await fixTask(page, TODAY, A2.q);
     await openScreen(page, tap);
@@ -289,7 +295,7 @@ test.describe('mistakes screen: due', () => {
     await expect(page.locator('#mistakes .kfm-tip')).toHaveText('✓ Виправлено: останній раз — правильно і без підказки.');
   });
 
-  test('legends: due only (no fixed row) → only the due legend, no «💪» tip', async ({ page, tap }) => {
+  test('legends: due only (no fixed row) → only the due legend, no «💪» tip', { tag: '@laptop' }, async ({ page, tap }) => {
     await openUnit(page);
     await fixTask(page, YESTERDAY, A1.q);
     await openScreen(page, tap);
@@ -298,7 +304,7 @@ test.describe('mistakes screen: due', () => {
     await expect(page.locator('#mistakes .kfm-tip-due')).toHaveText('Повтори ці питання, щоб краще запам’ятати.');
   });
 
-  test('legends: neither fixed nor due → the «💪» tip only', async ({ page, tap }) => {
+  test('legends: neither fixed nor due → the «💪» tip only', { tag: '@laptop' }, async ({ page, tap }) => {
     await openUnit(page);
     await seedTask(page, at(TODAY, '10:00'), B2.q, 'w');
     await openScreen(page, tap);
@@ -306,7 +312,7 @@ test.describe('mistakes screen: due', () => {
     await expect(page.locator('#mistakes .kfm-tip')).toHaveText('💪 Повтори ці завдання на станціях.');
   });
 
-  test('es: «🔁 Toca repasar», the Spanish legend, «✓ Corregido», no Cyrillic', async ({ page, tap }) => {
+  test('es: «🔁 Toca repasar», the Spanish legend, «✓ Corregido», no Cyrillic', { tag: '@laptop' }, async ({ page, tap }) => {
     await openUnit(page, { lang: 'es' });
     await seedStatuses(page);
     await openScreen(page, tap);
@@ -318,10 +324,9 @@ test.describe('mistakes screen: due', () => {
     await expectNoCyrillic(page, 'mistakes screen with a due row');
   });
 
-  test('a due task in review: pool = unfixed, then due by oldest due day, interleaved; a clean answer pays ½ (first success today), records untouched, it leaves the pool', async ({
-    page,
-    tap,
-  }) => {
+  test('a due task in review: pool = unfixed, then due by oldest due day, interleaved; a clean answer pays ½ (first success today), records untouched, it leaves the pool', {
+    tag: '@laptop',
+  }, async ({ page, tap }) => {
     await openUnit(page);
     await fixTask(page, day(-3), A1.q); // due since day −2 (older), w 1
     await seedTask(page, at(YESTERDAY, '09:00'), A2.q, 'ww'); // A2: w 3, ranks above A1 by w …
@@ -351,20 +356,21 @@ test.describe('mistakes screen: due', () => {
     await expect(page.locator('#mistakes .kfm-fixed')).toHaveCount(3);
   });
 
-  test('1280×650: the screen with due and fixed rows, both legends and the CTA fits without page scroll', async ({
-    page,
-    tap,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== 'laptop', 'laptop size');
-    await page.setViewportSize({ width: 1280, height: 650 });
-    await openUnit(page);
-    await seedStatuses(page);
-    await openScreen(page, tap);
-    await tap(page.locator('#mistakes .kfm-tab[data-v="30"]'));
-    await expect(page.locator('#mistakes .kfm-tip-due')).toBeVisible();
-    await page.waitForTimeout(150);
-    expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(2);
-    const box = await cta(page).boundingBox();
-    expect(box.y + box.height).toBeLessThanOrEqual(650);
-  });
+  test(
+    '1280×650: the screen with due and fixed rows, both legends and the CTA fits without page scroll',
+    { tag: '@laptop' },
+    async ({ page, tap }, testInfo) => {
+      test.skip(testInfo.project.name !== 'laptop', 'laptop size');
+      await page.setViewportSize({ width: 1280, height: 650 });
+      await openUnit(page);
+      await seedStatuses(page);
+      await openScreen(page, tap);
+      await tap(page.locator('#mistakes .kfm-tab[data-v="30"]'));
+      await expect(page.locator('#mistakes .kfm-tip-due')).toBeVisible();
+      await page.waitForTimeout(150);
+      expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(2);
+      const box = await cta(page).boundingBox();
+      expect(box.y + box.height).toBeLessThanOrEqual(650);
+    },
+  );
 });

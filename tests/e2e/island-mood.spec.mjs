@@ -68,7 +68,7 @@ const look = async (page) => {
 
 // ---------- by the clock ----------
 
-test('evening from 20 to 7, snow from 1 December to 15 February, whenever the child comes back', async ({ page }) => {
+test('evening from 20 to 7, snow from 1 December to 15 February, whenever the child comes back', { tag: '@laptop' }, async ({ page }) => {
   await setTime(page, '2026-10-20T19:59:00+02:00');
   await openTown(page);
   expect(await mood(page)).toBe('day, snow off');
@@ -86,13 +86,13 @@ test('evening from 20 to 7, snow from 1 December to 15 February, whenever the ch
   }
 });
 
-test('opened in a winter evening: dark and white from the first picture', async ({ page }) => {
+test('opened in a winter evening: dark and white from the first picture', { tag: '@laptop' }, async ({ page }) => {
   await setTime(page, '2026-12-28T20:30:00+01:00');
   await openTown(page);
   expect(await mood(page)).toBe('evening, snow on');
 });
 
-test('it gets dark by itself within a minute, without coming back', async ({ page }) => {
+test('it gets dark by itself within a minute, without coming back', { tag: '@laptop' }, async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-20T19:59:00+02:00') });
   await openTown(page);
   expect(await mood(page)).toBe('day, snow off');
@@ -100,7 +100,7 @@ test('it gets dark by itself within a minute, without coming back', async ({ pag
   expect(await mood(page)).toBe('evening, snow off');
 });
 
-test('a change waits for the end of a running round', async ({ page, tap }) => {
+test('a change waits for the end of a running round', { tag: '@laptop' }, async ({ page, tap }) => {
   await setTime(page, '2026-10-20T19:59:00+02:00');
   await openTown(page);
   await tap(main(page));
@@ -112,7 +112,7 @@ test('a change waits for the end of a running round', async ({ page, tap }) => {
   expect(await mood(page)).toBe('evening, snow off');
 });
 
-test('?light and ?snow for a parent, against the clock', async ({ page }) => {
+test('?light and ?snow for a parent, against the clock', { tag: '@laptop' }, async ({ page }) => {
   await setTime(page, '2026-12-28T21:00:00+01:00');
   await openTown(page, '&view=2d&light=day&snow=off');
   expect(await mood(page)).toBe('day, snow off');
@@ -145,7 +145,10 @@ test('drawn → 3D → drawn: the look is really there and stays', async ({ page
 
 // ---------- a bad connection ----------
 
-test('three.js that hangs: after 12 s the drawn island comes, and a late answer changes nothing', async ({ page, tap }) => {
+test('three.js that hangs: after 12 s the drawn island comes, and a late answer changes nothing', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   let release = () => {};
   const gate = new Promise((resolve) => {
     release = resolve;
@@ -213,7 +216,7 @@ for (const lang of ['uk', 'es'])
     await page.waitForURL((url) => url.pathname === '/');
   });
 
-test('released: a child who has played before gets a round at once', async ({ page, tap }) => {
+test('released: a child who has played before gets a round at once', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeGames(page, { statuses: { island: 'ready' } });
   await page.goto('/');
   await page.evaluate(() => KF.mistake('column-math', 'mul-7', 'w'));
@@ -227,7 +230,7 @@ test('released: a child who has played before gets a round at once', async ({ pa
   await expect(page.locator('.mix-count')).toHaveText('1/8');
 });
 
-test('announced as «soon»: nobody can open it, not even a parent', async ({ page }) => {
+test('announced as «soon»: nobody can open it, not even a parent', { tag: '@laptop' }, async ({ page }) => {
   await routeGames(page, { statuses: { island: 'soon' } });
   await page.goto('/games/island/?parent').catch(() => {}); // the page leaves while it loads
   await page.waitForURL((url) => url.pathname === '/');

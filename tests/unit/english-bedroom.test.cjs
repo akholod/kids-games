@@ -6,6 +6,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { runs } = require('./amount.mjs');
 
 require('../../games/english-bedroom/rooms.js');
 const R = globalThis.EBRooms;
@@ -322,8 +323,8 @@ const depth = (rooms, qs) => {
 };
 const sameThings = (a, b) => [...a.things].sort().join() === [...b.things].sort().join();
 
-test('makeRooms: 4 rooms A–D, 5–7 known things each, ≥ 1 rel between own things (300 seeds)', () => {
-  for (let seed = 1; seed <= 300; seed++) {
+test('makeRooms: 4 rooms A–D, 5–7 known things each, ≥ 1 rel between own things (many seeds)', () => {
+  for (let seed = 1; seed <= runs(300, 60); seed++) {
     const rooms = R.makeRooms(seeded(seed));
     assert.deepEqual(
       rooms.map((r) => r.id),
@@ -345,8 +346,8 @@ test('makeRooms: 4 rooms A–D, 5–7 known things each, ≥ 1 rel between own t
   }
 });
 
-test('makeRooms: every room is found with ≤ 4 yes/no questions and one pair differs only by a rel (300 seeds)', () => {
-  for (let seed = 1; seed <= 300; seed++) {
+test('makeRooms: every room is found with ≤ 4 yes/no questions and one pair differs only by a rel (many seeds)', () => {
+  for (let seed = 1; seed <= runs(300, 60); seed++) {
     const rooms = R.makeRooms(seeded(seed));
     assert.ok(depth(rooms, questionsFor(rooms)) <= 4, `seed ${seed}: rooms not identifiable in 4 questions`);
     const pairs = [];

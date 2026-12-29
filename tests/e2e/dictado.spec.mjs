@@ -42,7 +42,7 @@ test('dictado: every task type — gap, pick, tiles with a retry, tilde, cloze (
   expect(clips).toContain('es/balon');
 });
 
-test('dictado: gap with «nada» (no h) and a miss counts against the word', async ({ page, tap }) => {
+test('dictado: gap with «nada» (no h) and a miss counts against the word', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await page.evaluate(() => {
     const s = DC_CONTENT.stations.find((x) => x.id === 'h');
@@ -58,7 +58,7 @@ test('dictado: gap with «nada» (no h) and a miss counts against the word', asy
   expect((await words(page))['h.oreja']).toMatchObject({ ok: 1 });
 });
 
-test('dictado: the final is typed on the keyboard — capitals, accents, ¡!', async ({ page, tap }) => {
+test('dictado: the final is typed on the keyboard — capitals, accents, ¡!', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await page.evaluate(() => {
     const find = (id, word) => ({
@@ -76,7 +76,7 @@ test('dictado: the final is typed on the keyboard — capitals, accents, ¡!', a
   expect(await page.evaluate(() => __dc.session.results)).toEqual([true, true, true, true]);
 });
 
-test('dictado: the exam draws one write task per rule', async ({ page }) => {
+test('dictado: the exam draws one write task per rule', { tag: '@laptop' }, async ({ page }) => {
   await open(page, `/games/${SLUG}/`);
   await page.evaluate(() => __dc.startExam());
   const tasks = await page.evaluate(() => __dc.session.tasks.map((t) => [t.type, t.station]));
@@ -85,7 +85,7 @@ test('dictado: the exam draws one write task per rule', async ({ page }) => {
   expect(new Set(tasks.map(([, s]) => s)).size).toBe(12);
 });
 
-test('dictado: Spanish site — no Cyrillic, a full round', async ({ page, tap }) => {
+test('dictado: Spanish site — no Cyrillic, a full round', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
   await tap(page.locator('#stations .station').nth(6)); // ¿? ¡! y la coma

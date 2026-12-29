@@ -135,7 +135,7 @@ test('a: the kids (no ?parent) get the school at once; the first paint already w
   await expect(page.locator('.hero, .site-header, #games-list').filter({ visible: true })).toHaveCount(0);
 });
 
-test('a: ?home=list, the way back: the list, nothing of the school and no request to home/', async ({ page, tap }) => {
+test('a: ?home=list, the way back: the list, nothing of the school and no request to home/', { tag: '@laptop' }, async ({ page, tap }) => {
   const urls = homeRequests(page);
   await page.goto('/?home=list');
   await page.waitForLoadState('networkidle');
@@ -147,9 +147,9 @@ test('a: ?home=list, the way back: the list, nothing of the school and no reques
   await expect(page.locator('#album .tile').first()).toBeVisible();
 });
 
-test('a: ?parent shows the school in the sandbox, also after a reload without the word; ?parent=off = the school of the kids', async ({
-  page,
-}) => {
+test('a: ?parent shows the school in the sandbox, also after a reload without the word; ?parent=off = the school of the kids', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await school(page);
   await expect(page.locator('.hero, .site-header, #games-list').filter({ visible: true })).toHaveCount(0);
   await page.goto('/');
@@ -159,7 +159,7 @@ test('a: ?parent shows the school in the sandbox, also after a reload without th
   expect(await page.evaluate(() => KF.TEST_MODE)).toBe(false);
 });
 
-test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', async ({ page }) => {
+test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', { tag: '@laptop' }, async ({ page }) => {
   await page.goto('/?parent&home=list');
   await expectList(page, 20);
   await page.goto('/');
@@ -171,7 +171,7 @@ test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', a
 test.describe('a: something does not load', () => {
   test.use({ expectedErrors: /Failed to load resource.*\/home\// });
   for (const file of ['main.js', 'scene.js', 'text.js', 'school.css'])
-    test(`home/${file} is missing: the list appears and works`, async ({ page, tap }) => {
+    test(`home/${file} is missing: the list appears and works`, { tag: '@laptop' }, async ({ page, tap }) => {
       await page.route(`**/home/${file}`, (route) => route.fulfill({ status: 404, body: 'not found' }));
       await page.goto('/?parent');
       await expectList(page, 20);
@@ -183,7 +183,7 @@ test.describe('a: something does not load', () => {
     });
 });
 
-test('a: an error inside the school brings the list back', async ({ page }) => {
+test('a: an error inside the school brings the list back', { tag: '@laptop' }, async ({ page }) => {
   await page.route('**/home/hud.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: "export const createHud = () => { throw new Error('broken'); };" }),
   );
@@ -191,7 +191,10 @@ test('a: an error inside the school brings the list back', async ({ page }) => {
   await expectList(page, 20);
 });
 
-test('a: an error inside the school after a direct link to the album: «До школи» brings the list', async ({ page, tap }) => {
+test('a: an error inside the school after a direct link to the album: «До школи» brings the list', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await page.route('**/home/hud.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: "export const createHud = () => { throw new Error('broken'); };" }),
   );
@@ -206,7 +209,9 @@ test('a: an error inside the school after a direct link to the album: «До ш�
   await expect(page.locator('#panel-awards')).toBeVisible();
 });
 
-test('a: a module that never answers: the list after some seconds, and the late school does not come over it', async ({ page }) => {
+test('a: a module that never answers: the list after some seconds, and the late school does not come over it', { tag: '@laptop' }, async ({
+  page,
+}) => {
   let release = () => {};
   const gate = new Promise((resolve) => {
     release = resolve;
@@ -307,7 +312,7 @@ const routeStatuses = async (page, statuses, { released = false } = {}) => {
 };
 const SOON_BETA = { 'naturales-entorno': 'soon', 'column-math': 'beta' };
 
-test('b: test mode: a «soon» game has no link, a beta game is marked', async ({ page, tap }) => {
+test('b: test mode: a «soon» game has no link, a beta game is marked', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeStatuses(page, SOON_BETA);
   await school(page);
   await tap(door(page, 'lab'));
@@ -320,7 +325,7 @@ test('b: test mode: a «soon» game has no link, a beta game is marked', async (
   await expect(card(page, 'math-exam').locator('.school-beta')).toHaveCount(0);
 });
 
-test('b: once released, the kids see no beta game and cannot start a «soon» one', async ({ page, tap }) => {
+test('b: once released, the kids see no beta game and cannot start a «soon» one', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeStatuses(page, SOON_BETA, { released: true });
   await page.goto('/');
   await ready(page);
@@ -339,10 +344,9 @@ for (const [lang, sign, title] of [
   ['uk', 'Острів', 'Острів знань'],
   ['es', 'La isla', 'La isla del saber'],
 ])
-  test(`b: the pier with the island (${lang}): a room with one card, into the game and back, no record after a round`, async ({
-    page,
-    tap,
-  }) => {
+  test(`b: the pier with the island (${lang}): a room with one card, into the game and back, no record after a round`, {
+    tag: '@laptop',
+  }, async ({ page, tap }) => {
     await school(page, { lang });
     await expect(door(page, 'pier')).toContainText(sign);
     await page.evaluate(() => {
@@ -373,7 +377,10 @@ for (const [lang, sign, title] of [
     await ready(page);
   });
 
-test('b: once the school is released, the kids find «Скоро» at the pier while the island is a beta', async ({ page, tap }) => {
+test('b: once the school is released, the kids find «Скоро» at the pier while the island is a beta', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await routeStatuses(page, { island: 'beta' }, { released: true });
   await page.goto('/');
   await ready(page);
@@ -635,7 +642,7 @@ test('d: «Грати далі» is the game played last and opens it at once', 
   await expect(page).toHaveURL(/\/games\/religion\/$/);
 });
 
-test('d: a game this site does not have, or one that cannot be played now, is passed over', async ({ page }) => {
+test('d: a game this site does not have, or one that cannot be played now, is passed over', { tag: '@laptop' }, async ({ page }) => {
   await routeStatuses(page, { religion: 'soon' });
   await school(page);
   await played(page, ['column-math', 'dictado', 'goalkeeper', 'religion']);
@@ -686,7 +693,10 @@ test('e: 🔁 on the doors and the cards = the tasks to review, the link leads t
   await expect(page).toHaveURL(/\/games\/religion\/\?fallos$/);
 });
 
-test('e: a game whose rounds differ in length shows the best score alone, the others «of how many» with stars', async ({ page, tap }) => {
+test('e: a game whose rounds differ in length shows the best score alone, the others «of how many» with stars', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/');
   await page.evaluate(() => {
     KF.finishGame('column-math', { score: 7, max: 12, bonus: 0 });
@@ -712,7 +722,7 @@ test('e: a game whose rounds differ in length shows the best score alone, the ot
   await expect(record('penalty-multiply')).toHaveAccessibleName('Рекорд: 8 з 12');
 });
 
-test('e: new progress updates the open room in place: same room, same focus', async ({ page, tap }) => {
+test('e: new progress updates the open room in place: same room, same focus', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await tap(door(page, 'lab'));
   await expect(room(page)).toBeVisible();
@@ -731,7 +741,7 @@ test('e: new progress updates the open room in place: same room, same focus', as
   await expect(room(page)).toHaveAttribute('data-same', 'yes');
 });
 
-test('e: new progress does not move the focus or the pupil in the school', async ({ page, tap }) => {
+test('e: new progress does not move the focus or the pupil in the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await tap(door(page, 'math'));
   await page.keyboard.press('Escape');
@@ -784,7 +794,7 @@ for (const [hash, name, shown] of [
   ['#starwars', 'album', '#col-starwars'],
   ['#awards', 'awards', '#achievement-grid'],
 ])
-  test(`f: the link ${hash} opens its page, «До школи» shows the school`, async ({ page, tap }) => {
+  test(`f: the link ${hash} opens its page, «До школи» shows the school`, { tag: '@laptop' }, async ({ page, tap }) => {
     await page.goto(`/?parent${hash}`);
     await expect(html(page)).toHaveAttribute('data-home', name);
     await expect(page.locator(shown)).toBeVisible();
@@ -794,7 +804,7 @@ for (const [hash, name, shown] of [
     expect(new URL(page.url()).hash).toBe('');
   });
 
-test('f: a new player in the exchanger: «До ігор» leads to the school', async ({ page, tap }) => {
+test('f: a new player in the exchanger: «До ігор» leads to the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await login(page, tap);
   await tap(hud(page, 'album'));
@@ -806,7 +816,7 @@ test('f: a new player in the exchanger: «До ігор» leads to the school', 
   expect(new URL(page.url()).hash).toBe('');
 });
 
-test('f: Esc closes the open player menu first, the next one leads to the school', async ({ page, tap }) => {
+test('f: Esc closes the open player menu first, the next one leads to the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await login(page, tap);
   await tap(hud(page, 'album'));
@@ -819,7 +829,7 @@ test('f: Esc closes the open player menu first, the next one leads to the school
   await ready(page);
 });
 
-test('f: a pack from the album costs 10 coins, the school shows what is left', async ({ page, tap }) => {
+test('f: a pack from the album costs 10 coins, the school shows what is left', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await expect(hud(page, 'profile')).toHaveAccessibleName(/Монети: 100$/);
   await tap(hud(page, 'album'));
@@ -895,7 +905,7 @@ test('g: a player gets «profile / another player»; a new shirt from the profil
   expect(colors).not.toContain(YELLOW);
 });
 
-test('g: «another player» signs out and asks who plays', async ({ page, tap }) => {
+test('g: «another player» signs out and asks who plays', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await login(page, tap);
   await tap(hud(page, 'profile'));
@@ -986,7 +996,7 @@ test('h: a note of the exchanger over the school: the same', async ({ page, tap 
   });
 });
 
-test('h: news lead from the school to the album and back', async ({ page, tap }) => {
+test('h: news lead from the school to the album and back', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeNews(page);
   await school(page);
   await tap(page.locator('#news-list a.news-item'));
@@ -1054,7 +1064,7 @@ const atMoment = async (page, moment) => {
   return sceneNow(page);
 };
 
-test('j: 19:59 → 20:00: it gets dark without a reload, 6:59 → 7:00: light again', async ({ page }) => {
+test('j: 19:59 → 20:00: it gets dark without a reload, 6:59 → 7:00: light again', { tag: '@laptop' }, async ({ page }) => {
   const day = await atMoment(page, '2026-10-20T19:59:00+02:00');
   await page.clock.runFor(30_000);
   expect((await sceneNow(page)).light).toBe(day.light);
@@ -1064,10 +1074,10 @@ test('j: 19:59 → 20:00: it gets dark without a reload, 6:59 → 7:00: light ag
   await page.clock.fastForward('10:58:00');
   expect((await sceneNow(page)).light).toBe(evening.light);
   await page.clock.fastForward('02:00');
-  expect((await sceneNow(page)).light).toBe(day.light);
+  await expect.poll(async () => (await sceneNow(page)).light).toBe(day.light); // painted with a later frame
 });
 
-test('j: 15 → 16 February: the snow is gone without a reload', async ({ page }) => {
+test('j: 15 → 16 February: the snow is gone without a reload', { tag: '@laptop' }, async ({ page }) => {
   expect((await atMoment(page, '2027-02-15T23:59:00+01:00')).flakes).toBeGreaterThan(0);
   await page.clock.runFor(30_000);
   expect((await sceneNow(page)).flakes).toBeGreaterThan(0);
@@ -1075,7 +1085,7 @@ test('j: 15 → 16 February: the snow is gone without a reload', async ({ page }
   expect((await sceneNow(page)).flakes).toBe(0);
 });
 
-test('j: 7 → 8 January: the tree is gone from the hall, the snow stays', async ({ page, context }) => {
+test('j: 7 → 8 January: the tree is gone from the hall, the snow stays', { tag: '@laptop' }, async ({ page, context }) => {
   const other = await context.newPage();
   const without = await atMoment(other, '2027-01-12T23:30:00+01:00');
   await other.close();
@@ -1089,7 +1099,7 @@ test('j: 7 → 8 January: the tree is gone from the hall, the snow stays', async
 
 // ---------- k. without movement, without a canvas ----------
 
-test('k: reduced motion: no walk, the room opens at once', async ({ page, tap }) => {
+test('k: reduced motion: no walk, the room opens at once', { tag: '@laptop' }, async ({ page, tap }) => {
   await page.clock.install();
   await school(page);
   await stopClock(page);
@@ -1265,7 +1275,7 @@ for (const [width, height] of [
     expect(await wrong()).toEqual([]);
   });
 
-test('l: es: the hint, the pier and the way back are Spanish', async ({ page, tap }) => {
+test('l: es: the hint, the pier and the way back are Spanish', { tag: '@laptop' }, async ({ page, tap }) => {
   await routeStatuses(page, { island: null });
   await school(page, { lang: 'es' });
   await expect(advice(page)).toHaveText('¡Toca una clase!');
@@ -1320,7 +1330,7 @@ test('m: standing still: no animation frames, at most 8 small repaints a second,
   expect(await during(page, 3000), 'behind an open room').toMatchObject({ frames: 0, paints: 0 });
 });
 
-test('m: nothing is painted behind the album, behind a dialog and in a hidden tab', async ({ page, tap }) => {
+test('m: nothing is painted behind the album, behind a dialog and in a hidden tab', { tag: '@laptop' }, async ({ page, tap }) => {
   await page.clock.install({ time: new Date('2026-12-20T12:00:00+01:00') });
   await school(page, { motion: true });
   await stopClock(page);

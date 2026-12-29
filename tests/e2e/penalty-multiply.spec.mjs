@@ -34,7 +34,10 @@ test('penalty-multiply: loads and plays one full round', async ({ page, tap }) =
   await expect(pursePill(page)).toBeHidden();
 });
 
-test('penalty-multiply: Spanish site — Spanish texts, no Cyrillic, a full round with the bonus', async ({ page, tap }) => {
+test('penalty-multiply: Spanish site — Spanish texts, no Cyrillic, a full round with the bonus', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, `/games/${SLUG}/`, { lang: 'es' });
   await expect(page).toHaveTitle('Penaltis de multiplicar — Keeper Fun Games');
   await expect(page.locator('#intro h1')).toHaveText('Penaltis de multiplicar');

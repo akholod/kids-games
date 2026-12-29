@@ -498,7 +498,7 @@ const holdKey = async (page, key, ms) => {
   return heard;
 };
 
-test('7: a walk: a sound for every step; none when he stands or walks against a wall', async ({ page }) => {
+test('7: a walk: a sound for every step; none when he stands or walks against a wall', { tag: '@laptop' }, async ({ page }) => {
   await school(page);
   const walk = await holdKey(page, 'ArrowLeft', 900);
   const heard = steps(walk).length;
@@ -516,7 +516,7 @@ test('7: a walk: a sound for every step; none when he stands or walks against a 
   expect((await holdKey(page, 'ArrowLeft', 1000)).sounds, 'a new press against the wall').toEqual([]);
 });
 
-test('7: a run: a sound for every second step, then one door', async ({ page }) => {
+test('7: a run: a sound for every second step, then one door', { tag: '@laptop' }, async ({ page }) => {
   await school(page, { spot: 'stadium' });
   await during(page, 0);
   await door(page, 'globe').click();
@@ -536,7 +536,9 @@ test('7: a run: a sound for every second step, then one door', async ({ page }) 
   expect(doors(await seen(page))).toHaveLength(1);
 });
 
-test('7: one door for one opening: at once, by the second press, and not again when the room is drawn anew', async ({ page }) => {
+test('7: one door for one opening: at once, by the second press, and not again when the room is drawn anew', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await school(page);
   await during(page, 0);
   await door(page, 'globe').click();
@@ -561,7 +563,7 @@ for (const [season, time, ground] of [
   ['the last day of snow', '2027-02-15T12:00:00+01:00', 'snow'],
   ['without snow', '2027-02-16T12:00:00+01:00', 'floor'],
 ])
-  test(`7: ${season}: outside he steps on the ${ground}, inside always on the floor`, async ({ page }) => {
+  test(`7: ${season}: outside he steps on the ${ground}, inside always on the floor`, { tag: '@laptop' }, async ({ page }) => {
     await school(page, { spot: 'stadium', time });
     const outside = steps(await holdKey(page, 'ArrowRight', 500));
     expect(outside.length).toBeGreaterThan(1);
@@ -575,7 +577,9 @@ for (const [season, time, ground] of [
     expect([...new Set(inside.map((step) => step.ground))]).toEqual(['floor']);
   });
 
-test('7: reduced motion: at most one step for a press, none for a press that leads nowhere, only the door for a room', async ({ page }) => {
+test('7: reduced motion: at most one step for a press, none for a press that leads nowhere, only the door for a room', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await school(page, { motion: false });
   // one step, and the frog who lives there says hello (KG-20)
   expect((await holdKey(page, 'ArrowLeft', 1000)).sounds.map(({ name }) => name)).toEqual(['step', 'talk']);
@@ -641,7 +645,7 @@ for (const lang of ['uk', 'es'])
     await expect(hud(page, 'sound')).toHaveAccessibleName(unmute);
   });
 
-test('7: a change in another tab changes the button', async ({ page, context }) => {
+test('7: a change in another tab changes the button', { tag: '@laptop' }, async ({ page, context }) => {
   await school(page, { stop: false, motion: false });
   const other = await context.newPage();
   await other.goto('/profile/?parent');
@@ -652,7 +656,7 @@ test('7: a change in another tab changes the button', async ({ page, context }) 
 
 test.describe('7: without sfx.js', () => {
   test.use({ expectedErrors: /Failed to load resource.*\/shared\/sfx\.js/ });
-  test('the school works without sounds and without the sound button', async ({ page }) => {
+  test('the school works without sounds and without the sound button', { tag: '@laptop' }, async ({ page }) => {
     await page.route('**/shared/sfx.js', (route) => route.fulfill({ status: 404, body: 'not found' }));
     await school(page);
     expect(await page.evaluate(() => typeof window.KFSfx)).toBe('undefined');

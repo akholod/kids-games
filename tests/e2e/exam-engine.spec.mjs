@@ -258,7 +258,7 @@ test('a fake unit with generic tasks plays a station and the exam on the shared 
   expect(await record(page, SLUG)).toMatchObject({ plays: 3 }); // the abandoned round is not counted
 });
 
-test('the unit praise list is used for right answers', async ({ page }) => {
+test('the unit praise list is used for right answers', { tag: '@laptop' }, async ({ page }) => {
   await page.route('**/games/sociales-planeta/content.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: `window.SP_CONTENT = ${JSON.stringify(UNIT)};` }),
   );
@@ -289,7 +289,7 @@ const station = (id, tasks) => ({ id, title: `Estación ${id}`, icon: '🔹', in
 const keyed = (key, i, extra = {}) => ({ ...choice(`${key}-${i}`, ['x', 'y'], 0), key, ...extra });
 const ids = (page) => page.evaluate(() => __exam.session.tasks.map((t) => t.q));
 
-test('tasks with a key: one draw has no repeated key while enough distinct keys exist', async ({ page }) => {
+test('tasks with a key: one draw has no repeated key while enough distinct keys exist', { tag: '@laptop' }, async ({ page }) => {
   // 6 keys, two tasks each; a round of 4 (and an exam draw of 4) always has room for 4 different keys.
   const tasks = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5'].flatMap((k) => [keyed(k, 1), keyed(k, 2)]);
   await openUnit(page, [station('k', tasks)], { exam: { k: 4 } });
@@ -306,7 +306,7 @@ test('tasks with a key: one draw has no repeated key while enough distinct keys 
   }
 });
 
-test('tasks with a key: keys repeat only when there are not enough distinct ones', async ({ page }) => {
+test('tasks with a key: keys repeat only when there are not enough distinct ones', { tag: '@laptop' }, async ({ page }) => {
   const tasks = ['k0', 'k1'].flatMap((k) => [keyed(k, 1), keyed(k, 2), keyed(k, 3)]);
   await openUnit(page, [station('k', tasks)]);
   await page.evaluate(() => __exam.startStation('k'));
@@ -316,7 +316,9 @@ test('tasks with a key: keys repeat only when there are not enough distinct ones
   expect(keys.filter((k) => k === 'k1').length).toBeGreaterThanOrEqual(1);
 });
 
-test('weight: weight 0 is never drawn while enough weighted tasks exist, a heavy task is always drawn', async ({ page }) => {
+test('weight: weight 0 is never drawn while enough weighted tasks exist, a heavy task is always drawn', { tag: '@laptop' }, async ({
+  page,
+}) => {
   const zero = [0, 1, 2].map((i) => keyed(`z${i}`, 1, { w: 0 }));
   const normal = [0, 1, 2, 3, 4, 5].map((i) => keyed(`n${i}`, 1, { w: 1 }));
   const heavy = keyed('heavy', 1, { w: 1000 });
@@ -336,7 +338,7 @@ test('weight: weight 0 is never drawn while enough weighted tasks exist, a heavy
   }
 });
 
-test('onAnswer gets the session task and the verdict; a throwing hook does not break the round', async ({ page }) => {
+test('onAnswer gets the session task and the verdict; a throwing hook does not break the round', { tag: '@laptop' }, async ({ page }) => {
   const tasks = [0, 1, 2, 3].map((i) => keyed(`w${i}`, 1));
   const mountOpts = `onAnswer: (t, ok) => {
     (window.__log ||= []).push({ station: t.station, key: t.key, q: t.q, ok });
@@ -364,7 +366,7 @@ test('onAnswer gets the session task and the verdict; a throwing hook does not b
   expect(await page.evaluate((s) => KF.gameData(s).topics.h, SLUG)).toMatchObject({ total: 4, right: 3 });
 });
 
-test('the hub hero is drawn again on every return to the hub', async ({ page }) => {
+test('the hub hero is drawn again on every return to the hub', { tag: '@laptop' }, async ({ page }) => {
   await page.route('**/games/sociales-planeta/art.js', (route) =>
     route.fulfill({
       contentType: 'text/javascript',
@@ -450,9 +452,9 @@ test('fill: the sentence shows a gap, tiles are letters + traps, a right first t
   expect(await page.evaluate(() => __exam.session.results)).toEqual([true]);
 });
 
-test('fill: typing — plain vowels give accented tiles, ñ works, Backspace erases, Enter checks, dead keys are ignored', async ({
-  page,
-}) => {
+test('fill: typing — plain vowels give accented tiles, ñ works, Backspace erases, Enter checks, dead keys are ignored', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page, [fillStation()]);
   await play(page, [FILLS[1], FILLS[3]]);
   // acuáticos: the pool has both a and á; the second «a» typed takes the á tile
@@ -478,7 +480,7 @@ test('fill: typing — plain vowels give accented tiles, ñ works, Backspace era
   await expect(fbTitle(page)).toHaveText('¡Hurra! ⚽');
 });
 
-test('fill: a plain vowel takes the accented tile only when no plain tile of it is free', async ({ page }) => {
+test('fill: a plain vowel takes the accented tile only when no plain tile of it is free', { tag: '@laptop' }, async ({ page }) => {
   const cafe = (extra) => fill('Completa', 'El ___ es una bebida.', 'café', { extra });
   await openUnit(page, [fillStation()]);
   await play(page, [cafe('xz'), cafe('ae')]);
@@ -493,7 +495,7 @@ test('fill: a plain vowel takes the accented tile only when no plain tile of it 
   expect(await slotsText(page)).toEqual([...'cafe']);
 });
 
-test('fill: wrong then right is soft; the 2nd miss shows the word', async ({ page }) => {
+test('fill: wrong then right is soft; the 2nd miss shows the word', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [fillStation()]);
   await play(page, [FILLS[0], FILLS[0]]);
   // «racos»: r c s are right (locked green), a and o go back
@@ -521,7 +523,7 @@ test('fill: wrong then right is soft; the 2nd miss shows the word', async ({ pag
   expect(await page.evaluate(() => __exam.session.results)).toEqual([true, false]);
 });
 
-test('fill: Check is off and Enter asks to fill the gaps while slots are empty', async ({ page }) => {
+test('fill: Check is off and Enter asks to fill the gaps while slots are empty', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [fillStation()]);
   await play(page, [FILLS[0]]);
   await typeWord(page, 'ro');
@@ -555,7 +557,7 @@ test('fill: 11 letters fit a 360px phone; tiles and slots are tappable (44px+)',
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
 });
 
-test('fill: one task fits a short laptop window without page scroll (with the longest word)', async ({ page }) => {
+test('fill: one task fits a short laptop window without page scroll (with the longest word)', { tag: '@laptop' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
   await openUnit(page, [fillStation()]);
   await play(page, [FILLS[2]]);
@@ -616,7 +618,7 @@ test('label (shared type): chips and slots by keyboard; wrong then right is soft
   await expect(page.locator('#work .kbd-hint')).toContainText('1–2');
 });
 
-test('label: an unknown scene falls back to a plain choice', async ({ page }) => {
+test('label: an unknown scene falls back to a plain choice', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [station('f', [GLOBE])]);
   await play(page, [{ ...GLOBE, scene: 'nope' }]);
   await expect(page.locator('#work .choice')).toHaveCount(1);
@@ -625,7 +627,7 @@ test('label: an unknown scene falls back to a plain choice', async ({ page }) =>
 
 // ---- vocab (Ukrainian help) ----
 
-test('vocab: shown in the intro dialog (uk site) as a two-column list; the dialog fits 1280×650', async ({ page }) => {
+test('vocab: shown in the intro dialog (uk site) as a two-column list; the dialog fits 1280×650', { tag: '@laptop' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
   await openUnit(page, [fillStation(), station('g', [keyed('g', 1)])]);
   await page.locator('#stations .station').nth(0).click();
@@ -668,10 +670,9 @@ test('vocab: usable at 360px — nothing wider than the screen, the dialog scrol
   await expect(page.locator('#intro-go')).toBeInViewport();
 });
 
-test('vocab: the «📖 Словничок» button belongs to a station round — opens and closes (Esc / button), keys stay with the task', async ({
-  page,
-  tap,
-}) => {
+test('vocab: the «📖 Словничок» button belongs to a station round — opens and closes (Esc / button), keys stay with the task', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openUnit(page, [fillStation()], { exam: { f: 2 } });
   await page.locator('#stations .station').nth(0).click();
   await page.keyboard.press('Enter'); // start from the dialog
@@ -732,7 +733,7 @@ test('vocab: a phone round shows the button without breaking the head', async ({
   await tap(page.locator('#vocab-close'));
 });
 
-test('vocab: nothing of it is in the DOM on the Spanish site (?lang=es)', async ({ page }) => {
+test('vocab: nothing of it is in the DOM on the Spanish site (?lang=es)', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [fillStation()], { lang: 'es' });
   await page.locator('#stations .station').nth(0).click();
   await expect(page.locator('#intro-dlg')).toBeVisible();
@@ -848,9 +849,10 @@ test('reading: after «Empezar» of the intro dialog the reading screen comes fi
   await expect(page.locator('#read-screen')).toBeHidden();
 });
 
-test('reading: «Escuchar» reads the paragraphs one by one with a highlight, «Parar» stops, leaving stops; hidden when nothing can say it', async ({
-  page,
-}) => {
+test('reading: «Escuchar» reads the paragraphs one by one with a highlight, «Parar» stops, leaving stops; hidden when nothing can say it', {
+  tag: '@laptop',
+}, async ({ page }) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await openUnit(page, [readStation()]);
   await fakeVoice(page, false);
   await startRead(page);
@@ -879,7 +881,7 @@ test('reading: «Escuchar» reads the paragraphs one by one with a highlight, «
   await expect(listen).toHaveText('🔊 Escuchar');
   await expect(page.locator('#read-screen .is-reading')).toHaveCount(0);
   expect(await page.evaluate(() => __hushed)).toBeGreaterThan(hushed);
-  await page.waitForTimeout(1300);
+  await page.clock.runFor(1300);
   expect(await page.evaluate(() => __said)).toEqual([READING.paragraphs[0]]); // nothing chained after Parar
 
   // leaving the screen stops it
@@ -888,11 +890,12 @@ test('reading: «Escuchar» reads the paragraphs one by one with a highlight, «
   await page.keyboard.press('Escape');
   await expect(page.locator('#hub')).toBeVisible();
   expect(await page.evaluate(() => __hushed)).toBeGreaterThan(before);
-  await page.waitForTimeout(1300);
+  await page.clock.runFor(1300);
   expect(await page.evaluate(() => __said.length)).toBe(2);
 });
 
 test('reading: «📜 Texto» in a station round opens the text, Esc / the button close it and give the focus back', async ({ page, tap }) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await openUnit(page, [readStation()]);
   await fakeVoice(page);
   await page.evaluate(() => __exam.startStation('t'));
@@ -916,7 +919,7 @@ test('reading: «📜 Texto» in a station round opens the text, Esc / the butto
   await expect(dlg).toHaveCount(0);
   await expect(btn).toBeFocused();
   const said = await page.evaluate(() => __said.length);
-  await page.waitForTimeout(1300);
+  await page.clock.runFor(1300);
   expect(await page.evaluate(() => __said.length)).toBe(said); // closing stopped the reading
   expect(await page.evaluate(() => __exam.session.index)).toBe(0); // Esc closed the dialog, it did not ask to quit
   await expect(page.locator('#quit-dlg')).not.toHaveJSProperty('open', true);
@@ -934,7 +937,7 @@ test('reading: «📜 Texto» in a station round opens the text, Esc / the butto
   await expect(btn).toBeVisible();
 });
 
-test('reading: in the exam «📜 Texto» comes and goes with the task’s station', async ({ page }) => {
+test('reading: in the exam «📜 Texto» comes and goes with the task’s station', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [readStation(), plainStation()], { exam: { t: 2, p: 2 } });
   await page.evaluate(() => __exam.startExam());
   const stations = await page.evaluate(() => __exam.session.tasks.map((t) => t.station));
@@ -1042,7 +1045,7 @@ test('passage: between the question and the work area, \\n = paragraph, [x] = a 
   await expect(passage.locator('p')).toHaveCount(0);
 });
 
-test('passage: a task with a passage fits a short laptop window without page scroll', async ({ page }) => {
+test('passage: a task with a passage fits a short laptop window without page scroll', { tag: '@laptop' }, async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 650 });
   const t = {
     ...choice('¿Qué hace el portero con el balón?', ['Lo para', 'Lo pierde', 'Lo canta'], 0),
@@ -1084,7 +1087,9 @@ test('pick: words are buttons, punctuation stays beside them but is not tappable
   expect(await page.evaluate(() => __exam.session.results)).toEqual([true]);
 });
 
-test('pick: a wrong first check locks the right picks and takes the wrong back; then right is soft', async ({ page }) => {
+test('pick: a wrong first check locks the right picks and takes the wrong back; then right is soft', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await openUnit(page, [station('k', [pickTask()])]);
   await page.evaluate((t) => __exam.play([{ ...t, station: 'k' }]), pickTask());
   await pickWord(page, 'portero').click();
@@ -1102,7 +1107,9 @@ test('pick: a wrong first check locks the right picks and takes the wrong back; 
   expect(await page.evaluate(() => __exam.session.results)).toEqual([true]);
 });
 
-test('pick: wrong twice shows the answer — right green, missed outlined, wrong red — and is false', async ({ page }) => {
+test('pick: wrong twice shows the answer — right green, missed outlined, wrong red — and is false', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await openUnit(page, [station('k', [pickTask({ fact: 'El portero usa las manos.' })])]);
   await page.evaluate((t) => __exam.play([{ ...t, station: 'k' }]), pickTask({ fact: 'El portero usa las manos.' }));
   await pickWord(page, 'dice').click();
@@ -1123,7 +1130,9 @@ test('pick: wrong twice shows the answer — right green, missed outlined, wrong
   expect(await page.evaluate(() => __exam.session.results)).toEqual([false]);
 });
 
-test('pick by keyboard: ← → move between words, Space marks, Enter checks (also on a focused word), Backspace clears', async ({ page }) => {
+test('pick by keyboard: ← → move between words, Space marks, Enter checks (also on a focused word), Backspace clears', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page, [station('k', [pickTask()])]);
   await page.evaluate((t) => __exam.play([{ ...t, station: 'k' }]), pickTask());
   const focused = () => page.evaluate(() => document.activeElement?.textContent);
@@ -1272,7 +1281,7 @@ test('listen: autoplay once, button and key R say it again, the sentence appears
   expect(await page.evaluate(() => __say.length)).toBe(4);
 });
 
-test('listen: each task plays only its own sentence; leaving the round stops the sound', async ({ page }) => {
+test('listen: each task plays only its own sentence; leaving the round stops the sound', { tag: '@laptop' }, async ({ page }) => {
   await openUnit(page, [enStation([choice('Q1', ['frog', 'toad'], 0)])], { unitExtra: ENGLISH });
   await page.addScriptTag({ url: '/shared/audio.js' });
   await spySay(page);
@@ -1295,9 +1304,9 @@ test('listen: each task plays only its own sentence; leaving the round stops the
   expect(await page.evaluate(() => __hush)).toBeGreaterThan(hushed);
 });
 
-test('listen: without any sound the sentence is shown at once with a note and the button is gone; the task stays playable', async ({
-  page,
-}) => {
+test('listen: without any sound the sentence is shown at once with a note and the button is gone; the task stays playable', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page, [enStation([choice('Q1', ['frog', 'toad'], 0)])], { unitExtra: ENGLISH });
   await spySay(page);
   await page.evaluate(() => {
@@ -1318,7 +1327,7 @@ test('listen: without any sound the sentence is shown at once with a note and th
   await expect(page.locator('#listen-said')).toHaveText('«It’s a frog.»');
 });
 
-test('listen: R is left to the task when its own keys take the letter (fill); art + listen works', async ({ page }) => {
+test('listen: R is left to the task when its own keys take the letter (fill); art + listen works', { tag: '@laptop' }, async ({ page }) => {
   await routePicArt(page);
   await openUnit(page, [enStation([choice('Q1', ['frog', 'toad'], 0)])], { unitExtra: ENGLISH });
   await page.addScriptTag({ url: '/shared/audio.js' });
@@ -1390,7 +1399,9 @@ test('pics: picture buttons by art key with names, keys 1–n, right / wrong / d
   await expect(page.locator('#listen')).toBeHidden();
 });
 
-test('pics: listen and choose the picture; a missing drawing (or no art) falls back to text buttons with the labels', async ({ page }) => {
+test('pics: listen and choose the picture; a missing drawing (or no art) falls back to text buttons with the labels', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await routePicArt(page);
   await openUnit(page, [enStation([choice('Q1', ['frog', 'toad'], 0)])], { unitExtra: ENGLISH });
   await page.addScriptTag({ url: '/shared/audio.js' });
@@ -1428,7 +1439,9 @@ test('pics: listen and choose the picture; a missing drawing (or no art) falls b
   await expect(page.locator('#feedback .fb.miss')).toContainText('La respuesta es: frog.');
 });
 
-test('contentLang defaults to the unit language: a Spanish unit has lang es on its content and no listen block', async ({ page }) => {
+test('contentLang defaults to the unit language: a Spanish unit has lang es on its content and no listen block', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openUnit(page, [station('s', [choice('Q1', ['x', 'y'], 0), fill('Completa', 'Las ___ son sólidas.', 'rocas')])]);
   await page.evaluate(() => __exam.startStation('s'));
   await expect(page.locator('#prompt')).toHaveAttribute('lang', 'es');
@@ -1436,9 +1449,9 @@ test('contentLang defaults to the unit language: a Spanish unit has lang es on i
   await expect(page.locator('#listen-btn')).toBeHidden(); // hidden with its block
 });
 
-test('tf: key letters are the first letters of «true» / «false» (T / F in English, V / F in Spanish); equal letters fall back to V / F; 1 / 2 always work', async ({
-  page,
-}) => {
+test('tf: key letters are the first letters of «true» / «false» (T / F in English, V / F in Spanish); equal letters fall back to V / F; 1 / 2 always work', {
+  tag: '@laptop',
+}, async ({ page }) => {
   const kbds = () => page.locator('#work .choices.tf kbd').allTextContents();
   const pressAndCheck = async (key, rightButton) => {
     await page.keyboard.press(key);
@@ -1496,9 +1509,9 @@ const playPlan = async (page, plan, each = async () => {}) => {
   }
 };
 
-test('practiceCoin 0.5: a station answer puts half a coin in the round purse (every 2nd right answer = 1 coin), the perfect bonus stays 5', async ({
-  page,
-}) => {
+test('practiceCoin 0.5: a station answer puts half a coin in the round purse (every 2nd right answer = 1 coin), the perfect bonus stays 5', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openRewards(page, { practiceCoin: 0.5 });
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startStation('a'));
@@ -1532,9 +1545,9 @@ test('practiceCoin 0.5: a station answer puts half a coin in the round purse (ev
   expect((await coins(page)) - c1).toBe(2);
 });
 
-test('practiceCoin is for stations only: the final exam (without sendOff) puts 1 coin per right answer in the purse at once', async ({
-  page,
-}) => {
+test('practiceCoin is for stations only: the final exam (without sendOff) puts 1 coin per right answer in the purse at once', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openRewards(page, { practiceCoin: 0.5 });
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1544,7 +1557,7 @@ test('practiceCoin is for stations only: the final exam (without sendOff) puts 1
   expect(await coins(page)).toBe(c0);
 });
 
-test('without practiceCoin a station answer puts 1 coin in the purse at once (default unchanged)', async ({ page }) => {
+test('without practiceCoin a station answer puts 1 coin in the purse at once (default unchanged)', { tag: '@laptop' }, async ({ page }) => {
   await openRewards(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startStation('a'));
@@ -1554,7 +1567,7 @@ test('without practiceCoin a station answer puts 1 coin in the purse at once (de
   expect(await coins(page)).toBe(c0);
 });
 
-test('sendOff: the exam intro warns about the red card; without sendOff it does not', async ({ page }) => {
+test('sendOff: the exam intro warns about the red card; without sendOff it does not', { tag: '@laptop' }, async ({ page }) => {
   await openRewards(page, { exam: { sendOff: true } });
   const info = page.locator('#exam-info');
   await expect(info).toContainText(`${SO_N} preguntas`);
@@ -1568,9 +1581,9 @@ test('sendOff: the exam intro warns about the red card; without sendOff it does 
   await expect(page.locator('#exam-info')).not.toContainText('sin monedas');
 });
 
-test('sendOff: no coin during the exam (answers still count); finished perfect = 1 per right answer + the first-perfect bonus, once', async ({
-  page,
-}) => {
+test('sendOff: no coin during the exam (answers still count); finished perfect = 1 per right answer + the first-perfect bonus, once', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openRewards(page, { exam: { sendOff: true } });
   const c0 = await coins(page);
   const r0 = await rightCount(page);
@@ -1594,9 +1607,9 @@ test('sendOff: no coin during the exam (answers still count); finished perfect =
   expect((await coins(page)) - c1).toBe(SO_N);
 });
 
-test('sendOff: yellow cards say how many are left before the red; finished with 2 misses = the right answers paid, no bonus', async ({
-  page,
-}) => {
+test('sendOff: yellow cards say how many are left before the red; finished with 2 misses = the right answers paid, no bonus', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openRewards(page, { exam: { sendOff: true } });
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1621,7 +1634,9 @@ test('sendOff: yellow cards say how many are left before the red; finished with 
   expect(await examData(page)).toMatchObject({ nota: '6,7' }); // 4/6
 });
 
-test('sendOff: the end-of-exam pay goes through the daily budget (after 40 coins of this game today: a third)', async ({ page }) => {
+test('sendOff: the end-of-exam pay goes through the daily budget (after 40 coins of this game today: a third)', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await openRewards(page, { exam: { sendOff: true } });
   expect(await spendBudget(page, SLUG, 40)).toBe(40);
   const c0 = await coins(page);
@@ -1688,10 +1703,9 @@ test('sendOff: the red card sends the player off — no coins, the nota over the
   expect(await examData(page)).toMatchObject({ nota: '6,7' });
 });
 
-test('sendOff: the record of a finished exam is not touched by a later send-off; «A las estaciones» goes to the hub', async ({
-  page,
-  tap,
-}) => {
+test('sendOff: the record of a finished exam is not touched by a later send-off; «A las estaciones» goes to the hub', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openRewards(page, { exam: { sendOff: true } });
   await page.evaluate(() => __exam.startExam());
   await playPlan(page, [true, true, true, true, false, true]);
@@ -1706,9 +1720,9 @@ test('sendOff: the record of a finished exam is not touched by a later send-off;
   await expect(page.locator('#hub')).toBeVisible();
 });
 
-test('without sendOff the red card changes nothing: coins into the purse at once, «No pasa nada», the restart button, the exam goes on to its end', async ({
-  page,
-}) => {
+test('without sendOff the red card changes nothing: coins into the purse at once, «No pasa nada», the restart button, the exam goes on to its end', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openRewards(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1733,10 +1747,9 @@ test('without sendOff the red card changes nothing: coins into the purse at once
   expect(await examData(page)).toMatchObject({ nota: '5,0' });
 });
 
-test('without sendOff, «Empezar de nuevo» on the red card with coins in the purse asks first: stay keeps the round, leave restarts with an empty purse', async ({
-  page,
-  tap,
-}) => {
+test('without sendOff, «Empezar de nuevo» on the red card with coins in the purse asks first: stay keeps the round, leave restarts with an empty purse', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await openRewards(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1816,7 +1829,9 @@ test('VAR: the red card offers the button next to «Siguiente»; used, it costs 
   expect(await examData(page)).toMatchObject({ nota: '5,0' });
 });
 
-test('VAR: once per exam — the next mistake after a VAR is a red card without the button, «Siguiente» sends off', async ({ page }) => {
+test('VAR: once per exam — the next mistake after a VAR is a red card without the button, «Siguiente» sends off', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openVar(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1838,7 +1853,7 @@ test('VAR: once per exam — the next mistake after a VAR is a red card without 
   await playUpTo(page, RED_PLAN);
   await expect(page.locator('#var-btn')).toBeEnabled();
 });
-test('VAR not used: «Siguiente» (Enter) is the send-off as before, no coin spent', async ({ page }) => {
+test('VAR not used: «Siguiente» (Enter) is the send-off as before, no coin spent', { tag: '@laptop' }, async ({ page }) => {
   await openVar(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1849,7 +1864,7 @@ test('VAR not used: «Siguiente» (Enter) is the send-off as before, no coin spe
   expect(await coins(page)).toBe(c0);
 });
 
-test('VAR by keys: A uses it only on the red card (not on a yellow one); Enter then goes on', async ({ page }) => {
+test('VAR by keys: A uses it only on the red card (not on a yellow one); Enter then goes on', { tag: '@laptop' }, async ({ page }) => {
   await openVar(page);
   const c0 = await coins(page);
   await page.evaluate(() => __exam.startExam());
@@ -1869,9 +1884,9 @@ test('VAR by keys: A uses it only on the red card (not on a yellow one); Enter t
   expect(await page.evaluate(() => __exam.session.index)).toBe(3);
 });
 
-test('VAR with fewer than 2 coins: the button is disabled with «Necesitas 2 🪙»; A and a click do nothing; exactly 2 coins is enough', async ({
-  page,
-}) => {
+test('VAR with fewer than 2 coins: the button is disabled with «Necesitas 2 🪙»; A and a click do nothing; exactly 2 coins is enough', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openVar(page);
   await page.evaluate(() => KF.spendCoins(KF.get().coins - 1));
   expect(await coins(page)).toBe(1);
@@ -1900,7 +1915,9 @@ test('VAR with fewer than 2 coins: the button is disabled with «Necesitas 2 �
   await expect(page.locator('#play')).toBeVisible();
 });
 
-test('VAR pays from the wallet only: 1 coin in the wallet + 1 in the purse is not enough; the purse stays as it was', async ({ page }) => {
+test('VAR pays from the wallet only: 1 coin in the wallet + 1 in the purse is not enough; the purse stays as it was', {
+  tag: '@laptop',
+}, async ({ page }) => {
   await openVar(page);
   await page.evaluate(() => KF.spendCoins(KF.get().coins - 1));
   await page.evaluate(() => __exam.startExam());
@@ -1917,7 +1934,9 @@ test('VAR pays from the wallet only: 1 coin in the wallet + 1 in the purse is no
   expect(await page.evaluate(() => __exam.session.cards)).toBe(3);
 });
 
-test('no VAR: without exam.var, with var 0, or with var but without sendOff (the red card then changes nothing)', async ({ page }) => {
+test('no VAR: without exam.var, with var 0, or with var but without sendOff (the red card then changes nothing)', {
+  tag: '@laptop',
+}, async ({ page }) => {
   for (const exam of [{ sendOff: true }, { sendOff: true, var: 0 }, { var: 2 }]) {
     await openVar(page, exam);
     await page.evaluate(() => __exam.startExam());
@@ -1934,7 +1953,7 @@ test('no VAR: without exam.var, with var 0, or with var but without sendOff (the
 });
 
 // The contract's wording of the cancelled-card title: «VAR: ¡roja anulada!».
-test('VAR: the cancelled card says «VAR: ¡roja anulada!»', async ({ page }) => {
+test('VAR: the cancelled card says «VAR: ¡roja anulada!»', { tag: '@laptop' }, async ({ page }) => {
   await openVar(page);
   await page.evaluate(() => __exam.startExam());
   await playUpTo(page, RED_PLAN);

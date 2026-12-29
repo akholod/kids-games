@@ -92,7 +92,7 @@ test('guess (ask, sheet rooms) by voice: secret Room C answers like the sheet; a
   expect(await page.evaluate(() => Object.values(Object.values(KF.mistakes('english-bedroom').days)[0])[0])).toMatchObject({ r: 1 });
 });
 
-test('guess (ask, sheet rooms): every room answers the has-questions of the sheet right', async ({ page, tap }) => {
+test('guess (ask, sheet rooms): every room answers the has-questions of the sheet right', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await start(page);
   const task = await askExam(page);
@@ -109,7 +109,7 @@ test('guess (ask, sheet rooms): every room answers the has-questions of the shee
   await expect(lastThem(page)).toHaveText('Yes, it is.');
 });
 
-test('guess (ask): two wrong guesses = resolved wrong, the secret room is shown', async ({ page, tap }) => {
+test('guess (ask): two wrong guesses = resolved wrong, the secret room is shown', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await playTask(page, await askExam(page));
   const root = game(page);
@@ -188,7 +188,7 @@ test('guess (answer) by the 2×2 buttons: right = won; a wrong button, then the 
   expect(await page.evaluate(() => Object.values(Object.values(KF.mistakes('english-bedroom').days)[0])[0])).toMatchObject({ s: 1 });
 });
 
-test('guess (answer): two wrong buttons on every turn = resolved wrong', async ({ page, tap }) => {
+test('guess (answer): two wrong buttons on every turn = resolved wrong', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await playTask(page, await answerExam(page));
   await playAnswer(page, tap, { wrong: true });
@@ -198,7 +198,7 @@ test('guess (answer): two wrong buttons on every turn = resolved wrong', async (
 
 // ---------- sorry ----------
 
-test('sorry, role A by voice: a partial line marks the missing words; the full lines win', async ({ page, tap }) => {
+test('sorry, role A by voice: a partial line marks the missing words; the full lines win', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await playTask(page, await sorryTask(page, 'A'));
   const root = game(page);
@@ -224,7 +224,10 @@ test('sorry, role A by voice: a partial line marks the missing words; the full l
   expect(await results(page)).toEqual([true]);
 });
 
-test("sorry, role B by voice: «Don't worry!» and the helper line; the alien says the A lines of the sheet", async ({ page, tap }) => {
+test("sorry, role B by voice: «Don't worry!» and the helper line; the alien says the A lines of the sheet", { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page);
   await playTask(page, await sorryTask(page, 'B'));
   const root = game(page);
@@ -293,7 +296,10 @@ test('no speech recognition in the browser: tiles from the start; a question bui
   await playSorry(page, tap, { voice: false });
 });
 
-test('mic «not-allowed» = tiles for the rest of the page; «no-speech» = try again, twice = tiles open', async ({ page, tap }) => {
+test('mic «not-allowed» = tiles for the rest of the page; «no-speech» = try again, twice = tiles open', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page);
   await playTask(page, await askExam(page));
   await speak(page, tap, { error: 'no-speech' });
@@ -319,7 +325,7 @@ test('mic «not-allowed» = tiles for the rest of the page; «no-speech» = try 
 // ---------- rounds and the exam ----------
 
 for (const id of ['guess', 'sorry']) {
-  test(`the ${id} station round to the finish by voice: record and stars`, async ({ page, tap }) => {
+  test(`the ${id} station round to the finish by voice: record and stars`, { tag: '@laptop' }, async ({ page, tap }) => {
     test.setTimeout(120_000);
     await start(page);
     await page.evaluate((s) => __eb.startStation(s), id);
@@ -336,7 +342,7 @@ for (const id of ['guess', 'sorry']) {
   });
 }
 
-test('the exam to the finish: speaking tasks by voice, the rest by the driver; full score', async ({ page, tap }) => {
+test('the exam to the finish: speaking tasks by voice, the rest by the driver; full score', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(180_000);
   await start(page);
   await tap(page.locator('#exam-btn'));
@@ -359,7 +365,10 @@ test('the exam to the finish: speaking tasks by voice, the rest by the driver; f
 
 // ---------- the Spanish site ----------
 
-test('Spanish site (?lang=es): a guess task and a sorry task — no Cyrillic; the coach says «Casi:»', async ({ page, tap }) => {
+test('Spanish site (?lang=es): a guess task and a sorry task — no Cyrillic; the coach says «Casi:»', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
   await playTask(page, await askExam(page));

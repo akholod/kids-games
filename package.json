@@ -6,7 +6,9 @@
     "test": "pnpm run lint && pnpm run typecheck && pnpm run test:unit && pnpm run test:e2e",
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json",
-    "test:unit": "node --test \"tests/unit/*.test.*\"",
+    "test:quick": "node scripts/test-quick.mjs",
+    "test:full": "KF_FULL=1 pnpm test",
+    "test:unit": "nice -n 10 node --test --test-concurrency=8 \"tests/unit/*.test.*\"",
     "test:e2e": "playwright test",
     "test:webkit": "sh scripts/test-webkit.sh",
     "format": "biome check --write ."

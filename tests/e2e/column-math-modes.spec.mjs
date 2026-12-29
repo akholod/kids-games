@@ -192,7 +192,7 @@ test('m10: product typed, factor by buttons, words, units — retry, the rule af
   expect(ex['m10-product']).toMatchObject({ q: '1000 × 7', a: '7000' });
 });
 
-test('m10: a perfect fixed round — 6 × ½ = 3 held, +8 credited once (bonus 5)', async ({ page, tap }) => {
+test('m10: a perfect fixed round — 6 × ½ = 3 held, +8 credited once (bonus 5)', { tag: '@laptop' }, async ({ page, tap }) => {
   await fixRounds(page, { m10: M10 });
   await open(page, `/games/${SLUG}/`);
   const wallet0 = await coins(page);
@@ -347,7 +347,7 @@ test('prob: build from chips — wrong order, wrong sign, retry, shown; the colu
   expect(ex['prob-groups']).toMatchObject({ q: '356 × 4', a: '1424' });
 });
 
-test('prob: a perfect fixed round — 2 coins a problem, 3 × 2 = 6 held, +11 credited once', async ({ page, tap }) => {
+test('prob: a perfect fixed round — 2 coins a problem, 3 × 2 = 6 held, +11 credited once', { tag: '@laptop' }, async ({ page, tap }) => {
   await fixRounds(page, { prob: PROB });
   await open(page, `/games/${SLUG}/`);
   const wallet0 = await coins(page);
@@ -374,7 +374,10 @@ test('prob: a perfect fixed round — 2 coins a problem, 3 × 2 = 6 held, +11 cr
   await expectSettledOnce(page, { wallet0, held: 6, credited: 11 });
 });
 
-test('prob: 🇺🇦 button shows the uk text (click), absent on the Spanish site with no Cyrillic', async ({ page, tap }) => {
+test('prob: 🇺🇦 button shows the uk text (click), absent on the Spanish site with no Cyrillic', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await fixRounds(page, { prob: PROB });
   await startMode(page, tap, 'prob');
   const ua = page.locator('#ua-btn');
@@ -453,7 +456,10 @@ const solveTask = async (page, tap, t) => {
   await expect(fb(page)).toHaveClass(/\bgood\b/);
 };
 
-test('exam: 4 column ×, 3 m10, 3 problems interleaved; a perfect round, tally per kind, 11 held, +16', async ({ page, tap }) => {
+test('exam: 4 column ×, 3 m10, 3 problems interleaved; a perfect round, tally per kind, 11 held, +16', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await recordRounds(page);
   await open(page, `/games/${SLUG}/`);
   const wallet0 = await coins(page);
@@ -488,7 +494,7 @@ test('exam: 4 column ×, 3 m10, 3 problems interleaved; a perfect round, tally p
 
 // ---------- recent stories ----------
 
-test('prob: the next round (also after a reload) shares no story with the previous one', async ({ page, tap }) => {
+test('prob: the next round (also after a reload) shares no story with the previous one', { tag: '@laptop' }, async ({ page, tap }) => {
   await recordRounds(page);
   await startMode(page, tap, 'prob');
   // an empty purse: Esc goes straight back to the intro

@@ -120,7 +120,7 @@ test('big card: flip by tap and keys, magnifier, prev/next, Esc', async ({ page,
   await expect(page.locator(`#cr-album button.tile[data-id="${ids[1]}"]`)).toBeFocused();
 });
 
-test('Spanish site: Spanish only, Spanish images', async ({ page, tap }) => {
+test('Spanish site: Spanish only, Spanish images', { tag: '@laptop' }, async ({ page, tap }) => {
   await withCreatures(page, 'es');
   await toCreatures(page, tap);
   await expect(page.locator('#col-creatures h2')).toHaveText('Criaturas mágicas');
@@ -148,7 +148,7 @@ test('Spanish site: Spanish only, Spanish images', async ({ page, tap }) => {
   await expectNoCyrillic(page, 'in the magnifier');
 });
 
-test('deep link #creatures opens the creature album; the choice is remembered', async ({ page, tap }) => {
+test('deep link #creatures opens the creature album; the choice is remembered', { tag: '@laptop' }, async ({ page, tap }) => {
   await page.goto('/?parent#creatures');
   await expect(page.locator('#tab-album')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#col-creatures')).toBeVisible();
@@ -162,7 +162,7 @@ test('deep link #creatures opens the creature album; the choice is remembered', 
   await expect(page.locator('#col-creatures')).toBeVisible();
 });
 
-test('ready: without ?parent the kids get the creature album and its awards', async ({ page, tap }) => {
+test('ready: without ?parent the kids get the creature album and its awards', { tag: '@laptop' }, async ({ page, tap }) => {
   await page.goto('/#creatures');
   await expect(page.locator('#panel-album')).toBeVisible();
   await expect(page.locator('#col-switch')).toBeVisible();
@@ -177,8 +177,11 @@ test('ready: without ?parent the kids get the creature album and its awards', as
 const reveal = async (page, tap) => {
   for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => !window.__album.pack?.busy);
-    if ((await page.evaluate(() => window.__album.pack.phase)) === 'front') return;
+    const phase = await page.evaluate(() => window.__album.pack.phase);
+    if (phase === 'front') return;
     await tap(page.locator('#pack-hit'));
+    // a tap reaches the page a little later: a second one would turn the card that the first has opened
+    await page.waitForFunction((before) => window.__album.pack.busy || window.__album.pack.phase !== before, phase);
   }
   throw new Error('no card revealed');
 };

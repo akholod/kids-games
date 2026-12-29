@@ -58,7 +58,7 @@ test('hub: eight stations, the jeep hero with 8 empty photos, the exam card warn
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('hub hero: a passed station fills its photo', async ({ page }) => {
+test('hub hero: a passed station fills its photo', { tag: '@laptop' }, async ({ page }) => {
   await open(page, URL);
   await page.evaluate((s) => {
     const d = KF.gameData(s);
@@ -116,7 +116,7 @@ test('ficha: the photo and one chip row per task row; all right at the first che
   expect(await results(page)).toEqual([true]);
 });
 
-test('ficha: Comprobar with an empty row only hints (no try spent); then right = not soft', async ({ page, tap }) => {
+test('ficha: Comprobar with an empty row only hints (no try spent); then right = not soft', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'ficha');
   await playOnly(page, t);
@@ -130,10 +130,9 @@ test('ficha: Comprobar with an empty row only hints (no try spent); then right =
   await expect(fbTitle(page)).not.toHaveText(SOFT);
 });
 
-test('ficha retry: the 1st wrong check keeps the right rows (locked) and strikes the wrong pick; fixed = soft; a 2nd wrong check = miss with the note', async ({
-  page,
-  tap,
-}) => {
+test('ficha retry: the 1st wrong check keeps the right rows (locked) and strikes the wrong pick; fixed = soft; a 2nd wrong check = miss with the note', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'ficha', (x) => x.rows.length >= 2 && x.rows.some((r) => (r.options?.length ?? 3) >= 3));
   await playOnly(page, t, t);
@@ -210,10 +209,9 @@ test('clave: the right path = ok, not soft; the trail has one step per node and 
   await expect(fbTitle(page)).not.toHaveText(SOFT);
 });
 
-test('clave: one wrong step = retry at the same node, still ok (soft); two wrong steps = the game shows the branch, miss with the group', async ({
-  page,
-  tap,
-}) => {
+test('clave: one wrong step = retry at the same node, still ok (soft); two wrong steps = the game shows the branch, miss with the group', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'clave', (x) => x.tree === 'vertebrados' && x.answer === 'ave');
   expect(t, 'a vertebrados clave to ave').toBeTruthy();
@@ -255,10 +253,9 @@ test('clave: one wrong step = retry at the same node, still ok (soft); two wrong
 
 // ---------- the final exam ----------
 
-test('the final exam perfect: 15 tasks by perStation, no coin until the end, then 15 + the bonus 5; no football words', async ({
-  page,
-  tap,
-}) => {
+test('the final exam perfect: 15 tasks by perStation, no coin until the end, then 15 + the bonus 5; no football words', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(150_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -293,10 +290,9 @@ const missableExam = async (page, tap, n) => {
   return misses;
 };
 
-test('the final exam: each mistake a 🕳️ pothole, the 4th a 🛞 flat tyre — the jeep stops, no coins, no exam record', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: each mistake a 🕳️ pothole, the 4th a 🛞 flat tyre — the jeep stops, no coins, no exam record', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -336,10 +332,9 @@ test('the final exam: each mistake a 🕳️ pothole, the 4th a 🛞 flat tyre �
   expect(await examData(page)).toBeNull();
 });
 
-test('the final exam: the spare wheel (#var-btn) for 2 coins, the safari goes on; the next flat tyre stops the jeep', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: the spare wheel (#var-btn) for 2 coins, the safari goes on; the next flat tyre stops the jeep', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -370,7 +365,7 @@ test('the final exam: the spare wheel (#var-btn) for 2 coins, the safari goes on
 
 // ---------- languages ----------
 
-test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) => {
+test('Ukrainian site: the glossary in a station dialog', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const v = await page.evaluate(() => NA_CONTENT.stations[0].vocab);
   await openIntro(page, tap, 'comer');
@@ -378,10 +373,9 @@ test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) =
   await expect(page.locator('#intro-dlg .vocab-row dd').first()).toHaveText(v[0][1]);
 });
 
-test('Spanish site (?lang=es): hub, a dialog, the rule note, ficha and clave (wrong) and the finish — no Cyrillic, no glossary', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): hub, a dialog, the rule note, ficha and clave (wrong) and the finish — no Cyrillic, no glossary', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
@@ -407,7 +401,7 @@ test('Spanish site (?lang=es): hub, a dialog, the rule note, ficha and clave (wr
 });
 
 // every own-type task of the content renders and can be answered right (data-driven: catches a task whose data the renderer cannot play)
-test('every ficha and clave of the content is playable right by its data', async ({ page, tap }) => {
+test('every ficha and clave of the content is playable right by its data', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const tasks = (await allTasks(page)).filter((t) => OWN.includes(t.type));

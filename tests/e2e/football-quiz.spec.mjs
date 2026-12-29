@@ -51,10 +51,9 @@ for (const lang of [undefined, 'es']) {
   });
 }
 
-test('football-quiz: the 2nd mistake ends the match — its purse is lost, the restart is a fresh round, the wallet never moved', async ({
-  page,
-  tap,
-}) => {
+test('football-quiz: the 2nd mistake ends the match — its purse is lost, the restart is a fresh round, the wallet never moved', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await tap(page.locator('#start-btn'));

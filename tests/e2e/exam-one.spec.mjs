@@ -362,7 +362,10 @@ test.describe('a task of one unit, then the same type of another', () => {
   }
 });
 
-test('every generic task of the ten units can be shown; own types and listening tasks cannot', async ({ page, hasTouch }) => {
+test('every generic task of the ten units can be shown; own types and listening tasks cannot', { tag: '@laptop' }, async ({
+  page,
+  hasTouch,
+}) => {
   if (!hasTouch) await page.setViewportSize({ width: 1366, height: 657 });
   await openStub(page);
   const { shown, refused, problems } = await page.evaluate((laptop) => {
@@ -420,7 +423,7 @@ test('every generic task of the ten units can be shown; own types and listening 
   expect(await calls(page), 'showing is not answering').toEqual([]);
 });
 
-test('a scene fits the height that the page leaves for it', async ({ page, hasTouch }) => {
+test('a scene fits the height that the page leaves for it', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a phone scrolls');
   await page.setViewportSize({ width: 1366, height: 657 });
   await openStub(page);
@@ -444,7 +447,7 @@ test('a scene fits the height that the page leaves for it', async ({ page, hasTo
   expect(high.height, 'less room, a smaller scene').toBeLessThan(low.height - 50);
 });
 
-test('the texts are the ones of the task’s unit; the box is added after what the page has', async ({ page }) => {
+test('the texts are the ones of the task’s unit; the box is added after what the page has', { tag: '@laptop' }, async ({ page }) => {
   await openStub(page);
   const got = await page.evaluate((units) => {
     const root = document.getElementById('root');
@@ -464,7 +467,7 @@ test('the texts are the ones of the task’s unit; the box is added after what t
   expect(got.left).toBe('<p id="mine">x</p>');
 });
 
-test('passage: marks, lines, a full stop; hidden again in the next task', async ({ page }) => {
+test('passage: marks, lines, a full stop; hidden again in the next task', { tag: '@laptop' }, async ({ page }) => {
   await openStub(page);
   const passage = page.locator('.exam-one .passage');
   await show(page, { unit: 'lengua-mundo', type: 'choice', has: '[belleza]' });
@@ -488,7 +491,7 @@ test('passage: marks, lines, a full stop; hidden again in the next task', async 
   await expect(passage).toBeHidden();
 });
 
-test('null and an untouched page for what cannot be shown', async ({ page }) => {
+test('null and an untouched page for what cannot be shown', { tag: '@laptop' }, async ({ page }) => {
   await openStub(page);
   const before = await listeners(page);
   const got = await page.evaluate(() => {
@@ -575,7 +578,9 @@ test('label scenes: only the leader lines of the slots on the screen are visible
 });
 
 test.describe('destroy', () => {
-  test('no listener stays, whatever the type; twice is harmless, also with the next task on the page', async ({ page }) => {
+  test('no listener stays, whatever the type; twice is harmless, also with the next task on the page', { tag: '@laptop' }, async ({
+    page,
+  }) => {
     await openStub(page);
     const before = await listeners(page);
     for (const [type, pair] of Object.entries(TYPES)) {
@@ -596,7 +601,7 @@ test.describe('destroy', () => {
     expect(await calls(page)).toEqual([['english-bedroom', true, { answer: 'True' }]]);
   });
 
-  test('keys do nothing, then they answer only the next task', async ({ page }) => {
+  test('keys do nothing, then they answer only the next task', { tag: '@laptop' }, async ({ page }) => {
     await openStub(page);
     // true = somebody took the key
     const press = (key) =>
@@ -622,7 +627,7 @@ test.describe('destroy', () => {
     expect((await calls(page)).map(([unit]) => unit)).toEqual(['sociales-planeta', 'lengua-poemas']);
   });
 
-  test('a late answer is not reported', async ({ page, tap }) => {
+  test('a late answer is not reported', { tag: '@laptop' }, async ({ page, tap }) => {
     await openStub(page);
     // everything but the last tap, then the task goes away and the tap comes
     const late = async (selector) => {
@@ -643,7 +648,7 @@ test.describe('destroy', () => {
     expect(await calls(page)).toEqual([]);
   });
 
-  test('in the middle of a drag: no ghost, no drop; the next task takes mouse and keys', async ({ page, hasTouch }) => {
+  test('in the middle of a drag: no ghost, no drop; the next task takes mouse and keys', { tag: '@laptop' }, async ({ page, hasTouch }) => {
     test.skip(hasTouch, 'a finger scrolls, it does not drag');
     await openStub(page);
     const before = await listeners(page);
@@ -704,7 +709,7 @@ test.describe('destroy', () => {
   });
 });
 
-test('a unit’s own page still drags with the mouse', async ({ page, hasTouch }) => {
+test('a unit’s own page still drags with the mouse', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a finger scrolls, it does not drag');
   await open(page, '/games/naturales-entorno/');
   const unit = unitPage('CN_CONTENT', '__cn');

@@ -452,7 +452,10 @@ test('8: a press on another card, on its picture or on 🔁 opens it at once', a
 
 // ---------- 9. reduced motion ----------
 
-test('9: reduced motion: one press = the next game at once, over the parts too, without a frame', async ({ page, isMobile }) => {
+test('9: reduced motion: one press = the next game at once, over the parts too, without a frame', { tag: '@laptop' }, async ({
+  page,
+  isMobile,
+}) => {
   await routeGames(page, { add: { library: 1 } });
   await libraryOf(page, isMobile, { motion: false });
   const walk = await arrowsOf(page, isMobile);
@@ -512,7 +515,7 @@ test('10: new progress, another player, the evening, a turned screen: same part,
 });
 
 for (const what of ['a dialog', 'a hidden tab'])
-  test(`10: ${what} stops him at once; a new press works afterwards`, async ({ page, isMobile }) => {
+  test(`10: ${what} stops him at once; a new press works afterwards`, { tag: '@laptop' }, async ({ page, isMobile }) => {
     await libraryOf(page, isMobile);
     const walk = await arrowsOf(page, isMobile);
     const cover = (on) =>
@@ -657,7 +660,7 @@ for (const [width, height, touch] of [
 
 // ---------- 3. a game that is only announced ----------
 
-test('3, 6: a «soon» game: he can stand there, no action button, Enter does nothing', async ({ page, isMobile }) => {
+test('3, 6: a «soon» game: he can stand there, no action button, Enter does nothing', { tag: '@laptop' }, async ({ page, isMobile }) => {
   await routeGames(page, { statuses: { 'lengua-poemas': 'soon' } });
   await libraryOf(page, isMobile);
   await catchOpens(page);
@@ -686,7 +689,10 @@ test('3, 6: a «soon» game: he can stand there, no action button, Enter does no
 
 // ---------- 2. sounds ----------
 
-test('2: winter: one door, then steps on the floor, although the stadium stands in the snow', async ({ page, isMobile }) => {
+test('2: winter: one door, then steps on the floor, although the stadium stands in the snow', { tag: '@laptop' }, async ({
+  page,
+  isMobile,
+}) => {
   await school(page, { spot: 'stadium', time: '2026-12-20T12:00:00+01:00' });
   const walk = await arrowsOf(page, isMobile);
   await during(page, 0);

@@ -80,7 +80,7 @@ test('football pack: a tap on the shown card goes to the next one, up to the sum
 
 // The Spanish Worker answers /shared/site.js with lang 'es': until the page scripts have translated the static HTML (which
 // carries the Ukrainian defaults), the page stays hidden, so a slow connection never shows Ukrainian text.
-test('Spanish site: the page stays hidden until it is translated, then shows Spanish only', async ({ page }) => {
+test('Spanish site: the page stays hidden until it is translated, then shows Spanish only', { tag: '@laptop' }, async ({ page }) => {
   await page.route('**/shared/site.js', (r) =>
     r.fulfill({
       contentType: 'application/javascript',
@@ -106,13 +106,13 @@ test('Spanish site: the page stays hidden until it is translated, then shows Spa
   await expectNoCyrillic(page, 'once translated');
 });
 
-test('Ukrainian site: the page is never hidden', async ({ page }) => {
+test('Ukrainian site: the page is never hidden', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/');
   expect(await page.evaluate(() => document.documentElement.dataset.site)).toBe('uk');
   expect(await page.evaluate(() => getComputedStyle(document.body).visibility)).toBe('visible');
 });
 
-test('the island has no record on its card, before and after a round; another game has one', async ({ page }) => {
+test('the island has no record on its card, before and after a round; another game has one', { tag: '@laptop' }, async ({ page }) => {
   await open(page, '/');
   const line = (slug) => page.locator(`#games-list a.game-card[href="games/${slug}/"] .game-bottom > span`).first();
   await expect(line('religion')).toHaveText(/\S/); // «your first match waits»: not for a town

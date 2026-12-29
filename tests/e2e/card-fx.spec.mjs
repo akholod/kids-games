@@ -132,6 +132,14 @@ const reveal = async (page, tap, i) => {
     const p = await pack(page);
     if (p.phase === 'front' && p.i === i) return;
     await tap(page.locator(p.phase === 'front' && p.col !== 'football' ? '#pack-next' : '#pack-hit'));
+    // a tap reaches the page a little later: do not press twice for one step
+    await page.waitForFunction(
+      ([phase, at]) => {
+        const now = window.__album.pack;
+        return now.busy || now.phase !== phase || now.i !== at;
+      },
+      [p.phase, p.i],
+    );
   }
   throw new Error(`card ${i} not revealed`);
 };
@@ -220,7 +228,7 @@ test.describe('motion on', () => {
       expect(await wallet(page, col)).toEqual(TWO_PACKS);
     });
 
-    test(`money (${col.key}): a held Enter does one step per press and never buys`, async ({ page, hasTouch }) => {
+    test(`money (${col.key}): a held Enter does one step per press and never buys`, { tag: '@laptop' }, async ({ page, hasTouch }) => {
       test.skip(hasTouch, 'keyboard');
       await start(page, col);
       // one long press: keydown + auto-repeats
@@ -275,7 +283,9 @@ test.describe('motion on', () => {
     await tick(page, 1000);
     expect((await pack(page)).phase).toBe('pack');
     expect(await wallet(page, FOOTBALL)).toEqual(ONE_PACK);
+    await page.waitForTimeout(400); // at once after a drag Chrome takes a tap for its end
     await tap(page.locator('#pack-hit'));
+    await expect.poll(async () => (await pack(page)).busy).toBe(true); // the tap has reached the page
     await settle(page);
     await expectShown(page, FOOTBALL, 0);
     expect(await wallet(page, FOOTBALL)).toEqual(ONE_PACK);
@@ -290,6 +300,7 @@ test.describe('motion on', () => {
     await expect(page.locator('#sum-cards .sum-card')).toHaveCount(3);
     await page.keyboard.press('Escape');
     await expect(page.locator(FOOTBALL.btn)).toBeFocused();
+    await expect.poll(() => pack(page)).toBeNull(); // the event «close» of a dialog comes a little later
     await page.keyboard.press('Enter'); // in the same moment: not a purchase
     expect(await isOpen(page, '#pack-dialog')).toBe(false);
     expect(await wallet(page, FOOTBALL)).toEqual(ONE_PACK);
@@ -419,7 +430,7 @@ test.describe('motion on', () => {
   // ---------- 2. foil on the stage (the big card is below, with the suite's reduced motion) ----------
 
   for (const col of COLS) {
-    test(`foil (${col.key}): the cards of a pack`, async ({ page, tap }) => {
+    test(`foil (${col.key}): the cards of a pack`, { tag: '@laptop' }, async ({ page, tap }) => {
       const cats = col.rarities.slice(-3);
       const all = cats.includes('common') ? cats : ['common', ...cats.slice(1)];
       await start(page, col, all);
@@ -436,7 +447,7 @@ test.describe('motion on', () => {
   // ---------- 3. tilt ----------
 
   for (const col of COLS) {
-    test(`tilt (${col.key}): the big card follows the mouse and springs back`, async ({ page, hasTouch }) => {
+    test(`tilt (${col.key}): the big card follows the mouse and springs back`, { tag: '@laptop' }, async ({ page, hasTouch }) => {
       test.skip(hasTouch, 'mouse');
       await start(page, col);
       const card = await openCard(page, col, 'common');
@@ -510,7 +521,7 @@ test.describe('motion on', () => {
     });
   }
 
-  test('keys on the big card: arrows, F, Space, Enter, Esc', async ({ page, hasTouch }) => {
+  test('keys on the big card: arrows, F, Space, Enter, Esc', { tag: '@laptop' }, async ({ page, hasTouch }) => {
     test.skip(hasTouch, 'keyboard');
     await start(page, CREATURES);
     await page.evaluate(() => KF.openPack('creatures'));
@@ -550,13 +561,24 @@ test.describe('motion on', () => {
       expect(await pack(page)).toMatchObject({ phase: 'pack', tear: 0 });
       const d = await drag(page, hasTouch, await page.locator('#pack-hit').boundingBox());
       const torn = async () => (await pack(page)).tear;
+      // the last move of a finger reaches the page with a later frame
+      const tornAtRest = async () => {
+        let before;
+        let now = await torn();
+        do {
+          before = now;
+          await page.waitForTimeout(60);
+          now = await torn();
+        } while (now !== before);
+        return now;
+      };
       await d.down([0.1, 0.3]);
       await d.move([0.25, 0.3]);
       await expect.poll(torn).toBeGreaterThan(0.05);
-      const first = await torn();
+      const first = await tornAtRest();
       await d.move([0.4, 0.3]);
       await expect.poll(torn).toBeGreaterThan(first + 0.1);
-      const second = await torn();
+      const second = await tornAtRest();
       expect(second).toBeLessThan(0.5);
       await tick(page, 50);
       expect(Number(await art.evaluate((el) => el.style.getPropertyValue('--tear')))).toBeCloseTo(second, 2);
@@ -577,7 +599,7 @@ test.describe('motion on', () => {
       expect((await events(page)).map((e) => e.type)).toEqual(['tear-start', 'tear-done', 'reveal']);
     });
 
-    test(`pack (${col.key}): events and the light tell the best rarity`, async ({ page, tap }) => {
+    test(`pack (${col.key}): events and the light tell the best rarity`, { tag: '@laptop' }, async ({ page, tap }) => {
       await start(page, col, ['common', 'legend', 'rare']);
       await openPack(page, tap, col);
       expect((await pack(page)).cats).toEqual(['common', 'legend', 'rare']);
@@ -595,7 +617,7 @@ test.describe('motion on', () => {
       ]);
     });
 
-    test(`pack (${col.key}): the hint of packs without a legend`, async ({ page, tap }) => {
+    test(`pack (${col.key}): the hint of packs without a legend`, { tag: '@laptop' }, async ({ page, tap }) => {
       await start(page, col);
       for (const best of col.rarities.filter((r) => r !== 'legend')) {
         await page.evaluate((b) => window.__rig(['common', b, 'common']), best);
@@ -625,7 +647,7 @@ test.describe('motion on', () => {
     });
   }
 
-  test('pack: Enter tears it', async ({ page, hasTouch, tap }) => {
+  test('pack: Enter tears it', { tag: '@laptop' }, async ({ page, hasTouch, tap }) => {
     test.skip(hasTouch, 'keyboard');
     await start(page);
     await openPack(page, tap, FOOTBALL);
@@ -690,7 +712,7 @@ test.describe('motion on', () => {
         el.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerType: 'mouse', clientX: 5, clientY: 5 }));
     });
 
-  test('closing in the middle of a legend burst', async ({ page, tap }) => {
+  test('closing in the middle of a legend burst', { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page, FOOTBALL, ['legend', 'common', 'common']);
     await openPack(page, tap, FOOTBALL);
     await tap(page.locator('#pack-hit'));
@@ -712,7 +734,7 @@ test.describe('motion on', () => {
     await expect(page.locator('#pack-dialog')).toHaveClass('stage');
   });
 
-  test('a burst that plays to its end removes itself', async ({ page, tap }) => {
+  test('a burst that plays to its end removes itself', { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page, FOOTBALL, ['legend', 'common', 'common']);
     await openPack(page, tap, FOOTBALL);
     await watch(page);
@@ -724,7 +746,7 @@ test.describe('motion on', () => {
     await expect(page.locator('.kf-confetti')).toHaveCount(0);
   });
 
-  test('closing in the middle of the tear', async ({ page, tap }) => {
+  test('closing in the middle of the tear', { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page);
     await openPack(page, tap, FOOTBALL);
     await tap(page.locator('#pack-hit'));
@@ -765,7 +787,7 @@ test.describe('motion on', () => {
 // ---------- the suite's default: reduced motion ----------
 
 for (const col of COLS) {
-  test(`foil (${col.key}): the big card by rarity, front and back`, async ({ page }) => {
+  test(`foil (${col.key}): the big card by rarity, front and back`, { tag: '@laptop' }, async ({ page }) => {
     await start(page, col);
     for (const cat of col.rarities) {
       const card = await openCard(page, col, cat);

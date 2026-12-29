@@ -80,10 +80,9 @@ const start = async (page, tap, opts) => {
   await expect(page.locator('#play')).toBeVisible();
 };
 
-test('column-math: a perfect round of the fixed tasks — 11½ coins held, +16 credited once (purse 11 + bonus 5), log all r', async ({
-  page,
-  tap,
-}) => {
+test('column-math: a perfect round of the fixed tasks — 11½ coins held, +16 credited once (purse 11 + bonus 5), log all r', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await fixRound(page);
   await open(page, `/games/${SLUG}/`);
   const wallet0 = await coins(page);
@@ -290,7 +289,10 @@ test('column-math: misses — guards, wrong cells exact, retry without a coin, s
   expect(ex.add).toMatchObject({ a: '1690' });
 });
 
-test('column-math: near the daily cap — 36 units spent, a perfect fixed round pays 6 + bonus 2 = +8', async ({ page, tap }) => {
+test('column-math: near the daily cap — 36 units spent, a perfect fixed round pays 6 + bonus 2 = +8', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await fixRound(page);
   await open(page, `/games/${SLUG}/`);
   await spendBudget(page, SLUG, 36);
@@ -339,7 +341,10 @@ test('column-math: a seeded round played from the column — 6/3/3, perfect, set
   expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
 });
 
-test('column-math: Spanish site — Spanish texts, no Cyrillic, a round with a miss and a solution', async ({ page, tap }) => {
+test('column-math: Spanish site — Spanish texts, no Cyrillic, a round with a miss and a solution', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await fixRound(page);
   await start(page, tap, { lang: 'es' });
   await expect(page).toHaveTitle('¡En columna! — Keeper Fun Games');

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { boot, plain } from './kf-boot.mjs';
+import { runs } from './amount.mjs';
 
 // ISLAND_ROOT = a directory with a scratch (broken) copy of games/island/
 const root = process.env.ISLAND_ROOT ? pathToFileURL(`${process.env.ISLAND_ROOT}/`) : new URL('../../', import.meta.url);
@@ -674,7 +675,7 @@ const seeded = (seed) => () => {
 for (const forgets of [false, true])
   test(`any play on two devices with syncs in between${forgets ? ', one of which forgets its last sync' : ''}: nothing lost, nothing doubled`, () => {
     const met = { clash: 0, both: 0, put: 0, big: 0, bought: 0, celebrated: 0, second: 0 };
-    for (let seed = 1; seed <= 250; seed++) {
+    for (let seed = 1; seed <= runs(250, 50); seed++) {
       const rnd = seeded(seed);
       const pick = (list) => list[Math.floor(rnd() * list.length)];
       // a new player, or a town a few buildings before the next level: the land grows while they play
@@ -799,7 +800,8 @@ for (const forgets of [false, true])
       const spots = Object.values(save.things).filter((value) => value.includes(':'));
       if (new Set(spots.map((value) => value.split(':').slice(1, 3).join())).size < spots.length) met.clash++;
     }
-    for (const [name, times] of Object.entries(met)) assert.ok(times > 20, `«${name}» happened ${times} times: the test checks little`);
+    for (const [name, times] of Object.entries(met))
+      assert.ok(times > runs(20, 1), `«${name}» happened ${times} times: the test checks little`);
   });
 
 test('details a newer page adds after the turn: the house stands, keeps them when it moves, and is not lost in the bag', () => {

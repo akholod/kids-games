@@ -2,10 +2,9 @@
 import { test, expect, open, coins, trackRound, expectSettledOnce } from './helpers.mjs';
 import { chooseTables, playPenaltyRound, openStation, playStationRound } from './drivers.mjs';
 
-test('penalty-multiply: only table ×2, perfect round = +6 coins (12 goals at half a coin) and a hint about tables 6–9', async ({
-  page,
-  tap,
-}) => {
+test('penalty-multiply: only table ×2, perfect round = +6 coins (12 goals at half a coin) and a hint about tables 6–9', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, '/games/penalty-multiply/');
   await chooseTables(page, [2]);
   const c0 = await coins(page);
@@ -19,10 +18,9 @@ test('penalty-multiply: only table ×2, perfect round = +6 coins (12 goals at ha
   await expect(page.locator('#final-message')).toContainText('таблицю 6, 7, 8 чи 9');
 });
 
-test('penalty-multiply: only table ×7, perfect round = a coin a goal (half for 7×2, 7×3, 7×10) + the +5 bonus of a hard table', async ({
-  page,
-  tap,
-}) => {
+test('penalty-multiply: only table ×7, perfect round = a coin a goal (half for 7×2, 7×3, 7×10) + the +5 bonus of a hard table', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, '/games/penalty-multiply/');
   await chooseTables(page, [7]);
   const c0 = await coins(page);
@@ -34,7 +32,7 @@ test('penalty-multiply: only table ×7, perfect round = a coin a goal (half for 
   await expect(page.locator('#final-message')).toContainText('є бонус за 12 голів');
 });
 
-test('sociales-planeta: the same station perfect twice pays +13, then +8 (bonus only once)', async ({ page, tap }) => {
+test('sociales-planeta: the same station perfect twice pays +13, then +8 (bonus only once)', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/games/sociales-planeta/');
   for (const expected of [13, 8]) {
     const c0 = await coins(page);

@@ -70,7 +70,10 @@ test('word-match: every task type — picture, translation, listen (recorded cli
   expect(Object.keys(w)).toHaveLength(4); // pairs has no key
 });
 
-test('word-match: a word without a clip falls back — no voice: the word is shown instead of the 🔊 button', async ({ page, tap }) => {
+test('word-match: a word without a clip falls back — no voice: the word is shown instead of the 🔊 button', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await page.route('**/shared/audio.js', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: 'window.KF_AUDIO = { en: [] };' }),
   );
@@ -83,7 +86,10 @@ test('word-match: a word without a clip falls back — no voice: the word is sho
   await expect(page.locator('#feedback .fb-actions .btn').first()).toBeVisible();
 });
 
-test('word-match: a word joins the squad after 2 right answers in a row, a miss brings it back more often', async ({ page, tap }) => {
+test('word-match: a word joins the squad after 2 right answers in a row, a miss brings it back more often', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, `/games/${SLUG}/`);
   // every animal word was answered right once already
   await page.evaluate(() => {
@@ -115,7 +121,7 @@ test('word-match: a word joins the squad after 2 right answers in a row, a miss 
   await expect(page.locator('.wm-squad')).toContainText('1 з');
 });
 
-test('word-match: Spanish site — ES↔EN only, no Cyrillic, a full round', async ({ page, tap }) => {
+test('word-match: Spanish site — ES↔EN only, no Cyrillic, a full round', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`, { lang: 'es' });
   await expect(page.locator('.wm-squad')).toContainText('0 de');
   await expectNoCyrillic(page, 'on the hub');

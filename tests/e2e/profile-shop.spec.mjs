@@ -172,7 +172,7 @@ test('try on: each of the 26 shirts is on the card, the portrait and the pupil a
   await expect($(page).bar).toBeHidden();
 });
 
-test('try on: «cancel» puts the old shirt back', async ({ page, tap }) => {
+test('try on: «cancel» puts the old shirt back', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await tryOn(page, tap, 'oviedo');
   await tap(page.locator('#kit-undo'));
@@ -262,7 +262,10 @@ for (const [id, price, left] of [
   });
 }
 
-test('buy: «later» leaves the old shirt on; the new one is «mine» and is put on any time for nothing', async ({ page, tap }) => {
+test('buy: «later» leaves the old shirt on; the new one is «mine» and is put on any time for nothing', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page);
   const at = $(page);
   await ask(page, tap, 'oviedo');
@@ -282,7 +285,10 @@ test('buy: «later» leaves the old shirt on; the new one is «mine» and is put
   expect(await coins(page)).toBe(70);
 });
 
-test('buy: not enough coins: how many are missing and no way to buy; with the last coin it opens', async ({ page, tap }) => {
+test('buy: not enough coins: how many are missing and no way to buy; with the last coin it opens', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await start(page, { state: { coins: 29 } });
   const at = $(page);
   await tryOn(page, tap, 'oviedo');
@@ -379,7 +385,7 @@ test('once: a double press on «buy» in the dialog buys once and does not put t
   expect((await calls(page)).equip).toEqual([]);
 });
 
-test('once: Esc, «not now» and a press outside never buy', async ({ page, tap }) => {
+test('once: Esc, «not now» and a press outside never buy', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   const at = $(page);
   await ask(page, tap, 'oviedo');
@@ -397,7 +403,10 @@ test('once: Esc, «not now» and a press outside never buy', async ({ page, tap 
 });
 
 for (const when of ['before', 'after']) {
-  test(`once: a slow answer (the server is done ${when} the wait): more presses change nothing`, async ({ page, tap }) => {
+  test(`once: a slow answer (the server is done ${when} the wait): more presses change nothing`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await start(page);
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -435,7 +444,10 @@ const escDuringTheWait = async (page, tap, times) => {
 };
 
 // Chrome closes a dialog at the second refused «cancel» in a row: the page refuses the key itself.
-test('once: Esc again and again during the wait keeps the dialog: one request, then «it is yours»', async ({ page, tap }) => {
+test('once: Esc again and again during the wait keeps the dialog: one request, then «it is yours»', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await escDuringTheWait(page, tap, 4);
   await expect($(page).dialog).toBeVisible({ timeout: 1500 });
   await page.evaluate(() => window.__free());
@@ -443,7 +455,7 @@ test('once: Esc again and again during the wait keeps the dialog: one request, t
   await expectOneSale(page);
 });
 
-test('once: Esc twice during the wait: the coins are taken once and the shirt is «mine»', async ({ page, tap }) => {
+test('once: Esc twice during the wait: the coins are taken once and the shirt is «mine»', { tag: '@laptop' }, async ({ page, tap }) => {
   await escDuringTheWait(page, tap, 2);
   await page.evaluate(() => window.__free());
   await expect.poll(() => coins(page)).toBe(70);
@@ -455,7 +467,10 @@ for (const [how, leave] of [
   ['a reload', (page) => page.reload()],
   ['the back button', (page) => page.goBack().then(() => page.goto('/profile/'))],
 ]) {
-  test(`once: ${how} while the answer is on its way: paid once, the shirt is there, only «wear» is left`, async ({ page, tap }) => {
+  test(`once: ${how} while the answer is on its way: paid once, the shirt is there, only «wear» is left`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await start(page);
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -476,7 +491,7 @@ for (const [how, leave] of [
     expect(await coins(page)).toBe(70);
   });
 
-  test(`once: ${how} before the request got through: nothing is paid, nothing is sent again`, async ({ page, tap }) => {
+  test(`once: ${how} before the request got through: nothing is paid, nothing is sent again`, { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page);
     await ask(page, tap, 'oviedo');
     await page.evaluate(() => window.__hold('acquire', 'before'));
@@ -489,7 +504,7 @@ for (const [how, leave] of [
   });
 }
 
-test('once: putting on fails: the shirt stays bought, the second press only puts it on', async ({ page, tap }) => {
+test('once: putting on fails: the shirt stays bought, the second press only puts it on', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   const at = $(page);
   await ask(page, tap, 'oviedo');
@@ -508,7 +523,7 @@ test('once: putting on fails: the shirt stays bought, the second press only puts
   expect((await calls(page)).equip).toEqual(['k:club:oviedo::1', 'k:club:oviedo::1']);
 });
 
-test('once: presses while the shirt is being put on send one request', async ({ page, tap }) => {
+test('once: presses while the shirt is being put on send one request', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   const at = $(page);
   await ask(page, tap, 'oviedo');
@@ -528,7 +543,7 @@ test('once: presses while the shirt is being put on send one request', async ({ 
 test.describe('laptop keys', () => {
   test.beforeEach(({ hasTouch }) => test.skip(hasTouch, 'keys: the laptop'));
 
-  test('once: Enter held from the shelves on: the question stays open, nothing is bought', async ({ page, tap }) => {
+  test('once: Enter held from the shelves on: the question stays open, nothing is bought', { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page);
     await tryOn(page, tap, 'oviedo');
     await $(page).go.focus();
@@ -541,7 +556,7 @@ test.describe('laptop keys', () => {
     await expectNoSale(page);
   });
 
-  test('once: Enter held on «buy» buys once and does not put on', async ({ page, tap }) => {
+  test('once: Enter held on «buy» buys once and does not put on', { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page);
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -556,10 +571,9 @@ test.describe('laptop keys', () => {
     expect((await calls(page)).equip).toEqual([]);
   });
 
-  test('once: Enter pressed again right after the question opens does not buy, a later Enter closes it («not now» has the focus)', async ({
-    page,
-    tap,
-  }) => {
+  test('once: Enter pressed again right after the question opens does not buy, a later Enter closes it («not now» has the focus)', {
+    tag: '@laptop',
+  }, async ({ page, tap }) => {
     await start(page);
     const at = $(page);
     await tryOn(page, tap, 'oviedo');
@@ -574,7 +588,7 @@ test.describe('laptop keys', () => {
     await expectNoSale(page);
   });
 
-  test('keys only: tabs, shelves, shirts, the dialog; the focus is always seen and comes back', async ({ page }) => {
+  test('keys only: tabs, shelves, shirts, the dialog; the focus is always seen and comes back', { tag: '@laptop' }, async ({ page }) => {
     await start(page);
     const at = $(page);
     const seenFocus = async (locator) => {
@@ -651,7 +665,7 @@ const ERRORS = [
 ];
 for (const lang of ['uk', 'es']) {
   for (const [error, uk, es, next] of ERRORS) {
-    test(`error (${lang}): ${error}`, async ({ page, tap }) => {
+    test(`error (${lang}): ${error}`, { tag: '@laptop' }, async ({ page, tap }) => {
       await start(page, { lang });
       const at = $(page);
       await ask(page, tap, 'oviedo');
@@ -682,7 +696,10 @@ for (const lang of ['uk', 'es']) {
 
   const words = (uk, es) => (lang === 'uk' ? uk : es);
 
-  test(`error (${lang}): conflict: the new numbers, the same question, nothing is sent by itself`, async ({ page, tap }) => {
+  test(`error (${lang}): conflict: the new numbers, the same question, nothing is sent by itself`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await start(page, { lang });
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -700,7 +717,7 @@ for (const lang of ['uk', 'es']) {
     expect(await coins(page)).toBe(65);
   });
 
-  test(`error (${lang}): the coins are gone meanwhile: how many are missing, no «buy»`, async ({ page, tap }) => {
+  test(`error (${lang}): the coins are gone meanwhile: how many are missing, no «buy»`, { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page, { lang });
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -714,7 +731,10 @@ for (const lang of ['uk', 'es']) {
     await expect(at.go).toBeHidden();
   });
 
-  test(`error (${lang}): the gift was taken on another device: said so, never turned into a purchase`, async ({ page, tap }) => {
+  test(`error (${lang}): the gift was taken on another device: said so, never turned into a purchase`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await start(page, { lang, gift: true });
     const at = $(page);
     await ask(page, tap, 'oviedo');
@@ -730,7 +750,7 @@ for (const lang of ['uk', 'es']) {
   });
 }
 
-test('bought meanwhile on another device: «already yours», no coins', async ({ page, tap }) => {
+test('bought meanwhile on another device: «already yours», no coins', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   const at = $(page);
   await ask(page, tap, 'oviedo');
@@ -745,7 +765,10 @@ for (const [lang, notMine, tooMany] of [
   ['uk', /ще не твоя/, /Багато спроб/],
   ['es', /todavía no es tuya/, /Muchos intentos/],
 ]) {
-  test(`error (${lang}): «locked» of a shirt is not «too many attempts», which a wrong PIN still gets`, async ({ page, tap }) => {
+  test(`error (${lang}): «locked» of a shirt is not «too many attempts», which a wrong PIN still gets`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await start(page, { lang });
     const at = $(page);
     await tryOn(page, tap, 'cadiz');
@@ -775,7 +798,7 @@ for (const [id, stats, tag, line] of [
   ['madrid-stripes', { dayStreak: 0 }, '🏆 0 / 3', /грай 3 дні поспіль/],
   ['newcastle', {}, '🏆 0 / 50', /ще 50 різних карток/],
 ]) {
-  test(`prize: ${id}: the condition and ${tag}, nothing to buy`, async ({ page, tap }) => {
+  test(`prize: ${id}: the condition and ${tag}, nothing to buy`, { tag: '@laptop' }, async ({ page, tap }) => {
     await start(page, { state: { stats }, gift: true }); // the free choice does not open it either
     const at = $(page);
     await tryOn(page, tap, id);
@@ -786,7 +809,7 @@ for (const [id, stats, tag, line] of [
   });
 }
 
-test('prize: with the 50th answer it is «mine»: only «wear», no coins', async ({ page, tap }) => {
+test('prize: with the 50th answer it is «mine»: only «wear», no coins', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page, { state: { stats: { correct: 49 } } });
   const at = $(page);
   await tryOn(page, tap, 'villarreal');
@@ -801,7 +824,7 @@ test('prize: with the 50th answer it is «mine»: only «wear», no coins', asyn
   expect((await calls(page)).coins).toEqual([]);
 });
 
-test('prize: the shirt stays after the run of days is broken', async ({ page, tap }) => {
+test('prize: the shirt stays after the run of days is broken', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page, { state: { achievements: { 'days-3': 1 }, stats: { dayStreak: 1, lastDay: '2026-01-01' } } });
   await tryOn(page, tap, 'madrid-stripes');
   await expect($(page).tag('madrid-stripes')).toHaveText('Моя');
@@ -842,7 +865,7 @@ test('look: each hairstyle, colour, tone and the glasses change the mirror and a
   expect(await coins(page)).toBe(100);
 });
 
-test('look: kept after a reload; «as it was» brings back the look of the start', async ({ page, tap }) => {
+test('look: kept after a reload; «as it was» brings back the look of the start', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page);
   await tap(page.locator('#tab-look'));
   await expect(page.locator('#look-undo')).toBeHidden();
@@ -860,7 +883,7 @@ test('look: kept after a reload; «as it was» brings back the look of the start
   await expect(page.locator('#look-undo')).toBeHidden();
 });
 
-test('look: works offline', async ({ page, tap, context }) => {
+test('look: works offline', { tag: '@laptop' }, async ({ page, tap, context }) => {
   await start(page);
   await tap(page.locator('#tab-look'));
   await expectDrawn(page, OLD);
@@ -876,7 +899,7 @@ test('look: works offline', async ({ page, tap, context }) => {
 test.describe('home/pupil.js does not load', () => {
   test.use({ expectedErrors: /pupil\.js/ });
 
-  test('the profile works without the pictures of the pupil: look, buying, wearing', async ({ page, tap }) => {
+  test('the profile works without the pictures of the pupil: look, buying, wearing', { tag: '@laptop' }, async ({ page, tap }) => {
     await page.route('**/home/pupil.js', (r) => r.fulfill({ status: 404, body: 'not found' }));
     await start(page);
     const at = $(page);
@@ -899,7 +922,10 @@ test.describe('home/pupil.js does not load', () => {
 
 // ---------- 8. Guests ----------
 
-test('guest: tries shirts and looks on; the free one, buying and saving lead to «sign in»; nothing is stored', async ({ page, tap }) => {
+test('guest: tries shirts and looks on; the free one, buying and saving lead to «sign in»; nothing is stored', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/profile/');
   await spy(page);
   const at = $(page);
@@ -965,7 +991,7 @@ test('own design: patterns, numbers 1–99 and pictures as before; the colours c
   expect((await calls(page)).acquire).toEqual([]);
 });
 
-test('a saved shirt opens on its own shelf', async ({ page }) => {
+test('a saved shirt opens on its own shelf', { tag: '@laptop' }, async ({ page }) => {
   await start(page);
   for (const [shirt, shelf, checked] of [
     ['k:fire:blue:yellow:7', 'own', '#kit-specials [data-pattern="fire"]'],
@@ -1013,7 +1039,11 @@ test('sizes: every control of the shelves, the look and the dialog is at least 4
   await check('tabs', '.pf-tabs');
 });
 
-test('1280 × 650: while trying on, the bar is on the screen; the dialog fits without a scroll', async ({ page, tap, hasTouch }) => {
+test('1280 × 650: while trying on, the bar is on the screen; the dialog fits without a scroll', { tag: '@laptop' }, async ({
+  page,
+  tap,
+  hasTouch,
+}) => {
   test.skip(hasTouch, 'the laptop');
   await page.setViewportSize({ width: 1280, height: 650 });
   await start(page);
@@ -1032,7 +1062,7 @@ test('1280 × 650: while trying on, the bar is on the screen; the dialog fits wi
   await expect($(page).yes).toBeInViewport({ ratio: 1 });
 });
 
-test('Spanish: shelves, the bar of every kind, the dialog and the look have no Cyrillic', async ({ page, tap }) => {
+test('Spanish: shelves, the bar of every kind, the dialog and the look have no Cyrillic', { tag: '@laptop' }, async ({ page, tap }) => {
   await start(page, { lang: 'es', gift: true, state: { stats: { bestStreak: 12 } } });
   const at = $(page);
   for (const id of ['oviedo', 'barcelona', 'liverpool-red', 'madrid-stripes', 'newcastle', 'london-red', 'villarreal']) {

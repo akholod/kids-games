@@ -41,10 +41,9 @@ for (const id of ['compromiso', 'preguntas']) {
   });
 }
 
-test('three wrong answers in a station round: the round ends (sent off), no coins, the ark storm instead of football', async ({
-  page,
-  tap,
-}) => {
+test('three wrong answers in a station round: the round ends (sent off), no coins, the ark storm instead of football', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const c0 = await coins(page);
   // three choice tasks of the noe station, played as a station round (strikes apply)
@@ -62,7 +61,10 @@ test('three wrong answers in a station round: the round ends (sent off), no coin
   expect(await coins(page)).toBe(c0);
 });
 
-test('the final exam: 20 tasks (preguntas 6, every other station 2), two misses, grade and review rows', async ({ page, tap }) => {
+test('the final exam: 20 tasks (preguntas 6, every other station 2), two misses, grade and review rows', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   test.setTimeout(150_000);
   await open(page, URL);
   await tap(page.locator('#exam-btn'));
@@ -84,7 +86,7 @@ test('the final exam: 20 tasks (preguntas 6, every other station 2), two misses,
   await expect(page.locator('#finish .rrow .btn')).toHaveCount(new Set(misses.map((i) => s.tasks[i].station)).size);
 });
 
-test('Ukrainian site: the glossary in every station dialog', async ({ page, tap }) => {
+test('Ukrainian site: the glossary in every station dialog', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const vocab = await page.evaluate(() => Object.fromEntries(RE_CONTENT.stations.map((s) => [s.id, s.vocab || []])));
   for (const id of STATIONS) {
@@ -95,7 +97,10 @@ test('Ukrainian site: the glossary in every station dialog', async ({ page, tap 
   }
 });
 
-test('Spanish site (?lang=es): hub, dialog, reading, a full round and its finish — no Cyrillic, no glossary', async ({ page, tap }) => {
+test('Spanish site (?lang=es): hub, dialog, reading, a full round and its finish — no Cyrillic, no glossary', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
@@ -114,19 +119,21 @@ test('Spanish site (?lang=es): hub, dialog, reading, a full round and its finish
   expect(await page.evaluate(() => /[Ѐ-ӿ]/.test(document.getElementById('exam-root').innerHTML))).toBe(false);
 });
 
-test('keyboard only: a station by Enter on its tile + Enter in the dialog, the whole round by keys, Esc back to the hub', async ({
-  page,
-}, info) => {
-  test.skip(info.project.name !== 'laptop', 'keyboard flow needs a laptop');
-  await open(page, URL);
-  const i = STATIONS.indexOf('preguntas');
-  await page.locator('#stations .station').nth(i).focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#intro-dlg')).toHaveJSProperty('open', true);
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#play')).toBeVisible();
-  await re.playSession(page, tapNever, { keyboard: true });
-  await expect(page.locator('#finish .score-pill')).toContainText('8 / 8');
-  await page.keyboard.press('Escape');
-  await expect(page.locator('#hub')).toBeVisible();
-});
+test(
+  'keyboard only: a station by Enter on its tile + Enter in the dialog, the whole round by keys, Esc back to the hub',
+  { tag: '@laptop' },
+  async ({ page }, info) => {
+    test.skip(info.project.name !== 'laptop', 'keyboard flow needs a laptop');
+    await open(page, URL);
+    const i = STATIONS.indexOf('preguntas');
+    await page.locator('#stations .station').nth(i).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#intro-dlg')).toHaveJSProperty('open', true);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#play')).toBeVisible();
+    await re.playSession(page, tapNever, { keyboard: true });
+    await expect(page.locator('#finish .score-pill')).toContainText('8 / 8');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#hub')).toBeVisible();
+  },
+);

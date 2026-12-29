@@ -43,10 +43,9 @@ test('coach-simon: memory round won to 10, the perfect bonus only the first time
   await expectSettledOnce(page, { wallet0: c1, held: 9, credited: 9 });
 });
 
-test('coach-simon: memory — two misses are a paying finish: the coins of the sequences repeated reach the wallet', async ({
-  page,
-  tap,
-}) => {
+test('coach-simon: memory — two misses are a paying finish: the coins of the sequences repeated reach the wallet', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await trackRound(page);
@@ -56,7 +55,7 @@ test('coach-simon: memory — two misses are a paying finish: the coins of the s
   await expectSettledOnce(page, { wallet0: c0, held: 2, credited: 2 }); // not perfect: no bonus
 });
 
-test('coach-simon: memory — a miss replays the same sequence, a second miss ends the round', async ({ page, tap }) => {
+test('coach-simon: memory — a miss replays the same sequence, a second miss ends the round', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await startSimon(page, tap, { mode: 'memory', level: 'rookie' });
   const first = await page.evaluate(() => __simon.seq);
@@ -84,10 +83,10 @@ test('coach-simon: commands — 10 shots, pro tricks held, translation shown', a
   await expectSettledOnce(page, { wallet0: c0, held: 10, credited: 16 });
 });
 
-test('coach-simon: Esc mid-round with coins in the purse asks first; Esc on the warning stays, «Вийти» abandons the round', async ({
-  page,
-  tap,
-}) => {
+test('coach-simon: Esc mid-round with coins in the purse asks first; Esc on the warning stays, «Вийти» abandons the round', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
+  await page.clock.install(); // the wait for what must not come takes no real time
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await startSimon(page, tap, { mode: 'commands', level: 'academy', lang: 'es' });
@@ -105,19 +104,20 @@ test('coach-simon: Esc mid-round with coins in the purse asks first; Esc on the 
   await expect(dlg).toHaveJSProperty('open', false);
   await expect(page.locator('#play')).toBeVisible();
   expect(await purse(page)).toBe(1);
+  await page.waitForTimeout(100); // the event «close» comes a little later: until then the page has not got the answer
   await page.keyboard.press('Escape');
   await tap(dlg.locator('[data-yes]'));
   await expect(page.locator('#intro')).toBeVisible();
   expect(await openRound(page)).toBeNull();
   expect(await coins(page)).toBe(c0);
   // no late callback of the left round finishes it or pays
-  await page.waitForTimeout(1500);
+  await page.clock.runFor(1500);
   await expect(page.locator('#intro')).toBeVisible();
   expect(await coins(page)).toBe(c0);
   expect(await record(page, SLUG)).toBeNull();
 });
 
-test('coach-simon: commands — a wrong zone and a late answer are goals, explained gently', async ({ page, tap }) => {
+test('coach-simon: commands — a wrong zone and a late answer are goals, explained gently', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await startSimon(page, tap, { mode: 'commands', level: 'rookie', lang: 'es' });
   await page.waitForFunction(() => __simon.phase === 'input');
@@ -132,7 +132,7 @@ test('coach-simon: commands — a wrong zone and a late answer are goals, explai
   expect(await page.evaluate(() => __simon.results)).toEqual(['goal', 'goal']);
 });
 
-test('coach-simon: Spanish site — no Cyrillic, translation in English', async ({ page, tap }) => {
+test('coach-simon: Spanish site — no Cyrillic, translation in English', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`, { lang: 'es' });
   await expect(page.locator('#intro h1')).toHaveText('Simón dice');
   await expectNoCyrillic(page, 'on the intro');
@@ -149,7 +149,7 @@ test('coach-simon: Spanish site — no Cyrillic, translation in English', async 
   await expectNoCyrillic(page, 'on the finish screen');
 });
 
-test('coach-simon: commands are pre-recorded clips (es + en on mix), no "no voice" note', async ({ page, tap }) => {
+test('coach-simon: commands are pre-recorded clips (es + en on mix), no "no voice" note', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const clips = new Set();
   page.on('request', (r) => {

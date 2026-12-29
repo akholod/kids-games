@@ -49,7 +49,7 @@ test('a station with a label task: full round, record, coins and the hero comes 
   await expect(page.locator('#hero-art svg.cn-hero')).toHaveAttribute('data-passed', '1');
 });
 
-test('the water-filter station: the filter task is always in the round; full round', async ({ page, tap }) => {
+test('the water-filter station: the filter task is always in the round; full round', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await openStation(page, tap, 'filtro');
   const types = (await cn.session(page)).tasks.map((t) => t.type);
@@ -82,7 +82,7 @@ test('filter task: right first time — shuffled chips, layers drop in, dirty wa
   expect((await cn.session(page)).results).toEqual([true]);
 });
 
-test('filter task: one mistake is still right (soft)', async ({ page, tap }) => {
+test('filter task: one mistake is still right (soft)', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   await playOnly(page, await taskWhere(page, 'filter'));
   await cn.answerTask(page, tap, { mistakes: 1 });
@@ -91,10 +91,9 @@ test('filter task: one mistake is still right (soft)', async ({ page, tap }) => 
   await expect(page.locator('#work .cn-slot.is-fixed')).toHaveCount(0);
 });
 
-test('filter task: two misses on the first layer — the game puts it in (amber), the answer is false and the right order is shown', async ({
-  page,
-  tap,
-}) => {
+test('filter task: two misses on the first layer — the game puts it in (amber), the answer is false and the right order is shown', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'filter');
   await playOnly(page, t);
@@ -108,7 +107,9 @@ test('filter task: two misses on the first layer — the game puts it in (amber)
   await expect(page.locator('#dots .dot.miss')).toHaveCount(1);
 });
 
-test('fill task typed on the keyboard: accented answer from plain vowels, right first try and a soft retry', async ({ page }) => {
+test('fill task typed on the keyboard: accented answer from plain vowels, right first try and a soft retry', { tag: '@laptop' }, async ({
+  page,
+}) => {
   await open(page, URL);
   const accented = await taskWhere(page, 'fill', (t) => /[áéíóú]/.test(t.answer));
   expect(accented).not.toBeNull();
@@ -150,10 +151,9 @@ test('label scenes: the 3-label and the 5-label scene — taps, a wrong slot fir
   await expect(fbTitle(page)).toHaveText('¡Bien hecho! ⚽');
 });
 
-test('the final exam: 12 tasks from every station, no glossary button, a grade, a review button per station with misses', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: 12 tasks from every station, no glossary button, a grade, a review button per station with misses', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL);
   await tap(page.locator('#exam-btn'));
@@ -177,7 +177,7 @@ test('the final exam: 12 tasks from every station, no glossary button, a grade, 
   await expect(page.locator('#play-vocab')).toHaveCount(0);
 });
 
-test('the exam with every answer right is «Sobresaliente»', async ({ page, tap }) => {
+test('the exam with every answer right is «Sobresaliente»', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL);
   await tap(page.locator('#exam-btn'));
@@ -187,7 +187,10 @@ test('the exam with every answer right is «Sobresaliente»', async ({ page, tap
   await expect(page.locator('#finish .rrow .okmark')).toHaveCount(8);
 });
 
-test('Ukrainian glossary: in the intro dialog of every station, behind the 📖 button during a round', async ({ page, tap }) => {
+test('Ukrainian glossary: in the intro dialog of every station, behind the 📖 button during a round', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   const vocab = await page.evaluate(() => Object.fromEntries(CN_CONTENT.stations.map((s) => [s.id, s.vocab])));
   for (const id of Object.keys(vocab)) {
@@ -213,7 +216,10 @@ test('Ukrainian glossary: in the intro dialog of every station, behind the 📖 
   await expect(page.locator('#feedback .fb')).toBeVisible();
 });
 
-test('Spanish site (?lang=es): a round with a label and the filter, no Cyrillic, no glossary', async ({ page, tap }) => {
+test('Spanish site (?lang=es): a round with a label and the filter, no Cyrillic, no glossary', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL, { lang: 'es' });
   await expect(page.locator('#stations .station')).toHaveCount(8);
   await expectNoCyrillic(page, 'on the hub');

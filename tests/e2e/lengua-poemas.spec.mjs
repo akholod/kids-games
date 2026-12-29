@@ -73,7 +73,7 @@ test('forge: right first time prints the word; a wrong stem first (soft, the rig
   expect((await lp.session(page)).results).toEqual([true, true, false]);
 });
 
-test('forge: Check with a piece missing asks for it and does not count as a try', async ({ page, tap }) => {
+test('forge: Check with a piece missing asks for it and does not count as a try', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'forge');
   await playOnly(page, t);
@@ -115,7 +115,7 @@ test('save: letters into the gaps and the reason — a save; wrong letters first
   expect((await lp.session(page)).results).toEqual([true, true, false]);
 });
 
-test('save: right letters with the wrong reason is not right (the reason counts)', async ({ page, tap }) => {
+test('save: right letters with the wrong reason is not right (the reason counts)', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'save');
   await playOnly(page, t);
@@ -158,7 +158,7 @@ test('substitute: the phrase goes off, the pronoun comes on, the sentence shows 
   expect((await lp.session(page)).results).toEqual([true, true, false]);
 });
 
-test('substitute: the right pronoun on the wrong phrase is not right', async ({ page, tap }) => {
+test('substitute: the right pronoun on the wrong phrase is not right', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'substitute');
   await playOnly(page, t);
@@ -173,7 +173,7 @@ test('substitute: the right pronoun on the wrong phrase is not right', async ({ 
   await expect(fbTitle(page)).toHaveText(SOFT);
 });
 
-test('fix (from lengua-mundo) works in this unit', async ({ page, tap }) => {
+test('fix (from lengua-mundo) works in this unit', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'fix');
   await playOnly(page, t);
@@ -181,7 +181,10 @@ test('fix (from lengua-mundo) works in this unit', async ({ page, tap }) => {
   await expect(page.locator('#feedback .fb.ok')).toBeVisible();
 });
 
-test('the final exam perfect: 14 tasks from every station, no coin until the end, then 14 + the bonus 5', async ({ page, tap }) => {
+test('the final exam perfect: 14 tasks from every station, no coin until the end, then 14 + the bonus 5', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   test.setTimeout(150_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -205,7 +208,7 @@ test('the final exam perfect: 14 tasks from every station, no coin until the end
   expect(await examData(page)).toMatchObject({ nota: '10,0' });
 });
 
-test('the final exam: the 4th mistake is the red card — sent off, no coins, no exam record', async ({ page, tap }) => {
+test('the final exam: the 4th mistake is the red card — sent off, no coins, no exam record', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);
@@ -238,7 +241,7 @@ test('the final exam: the 4th mistake is the red card — sent off, no coins, no
   expect(await record(page, SLUG)).toMatchObject({ plays: 1, best: Math.round((right / 14) * 10), max: 10 });
 });
 
-test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) => {
+test('Ukrainian site: the glossary in a station dialog', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const v = await page.evaluate(() => LP_CONTENT.stations[0].vocab);
   await openIntro(page, tap, 'derivadas');
@@ -246,10 +249,9 @@ test('Ukrainian site: the glossary in a station dialog', async ({ page, tap }) =
   await expect(page.locator('#intro-dlg .vocab-row dd').first()).toHaveText(v[0][1]);
 });
 
-test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type + fix and the finish — no Cyrillic, no glossary', async ({
-  page,
-  tap,
-}) => {
+test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type + fix and the finish — no Cyrillic, no glossary', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, URL, { lang: 'es' });
   await expectNoCyrillic(page, 'on the hub');
@@ -278,7 +280,10 @@ test('Spanish site (?lang=es): hub, a dialog, the rule note, every own type + fi
   expect(await page.evaluate(() => /[Ѐ-ӿ]/.test(document.getElementById('exam-root').innerHTML))).toBe(false);
 });
 
-test('forge: the right stem with a wrong suffix is not right (both pieces count); the stem stays green', async ({ page, tap }) => {
+test('forge: the right stem with a wrong suffix is not right (both pieces count); the stem stays green', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   const t = await taskWhere(page, 'forge');
   await playOnly(page, t);
@@ -291,7 +296,10 @@ test('forge: the right stem with a wrong suffix is not right (both pieces count)
   await expect(page.locator(`#work .lp-suf[data-suf="${other}"]`)).toHaveClass(/is-wrong/);
 });
 
-test('save: one gap right and one wrong is not right (every gap counts); the right one stays green', async ({ page, tap }) => {
+test('save: one gap right and one wrong is not right (every gap counts); the right one stays green', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, URL);
   const t = await taskWhere(page, 'save', (x) => x.gaps.length >= 2);
   await playOnly(page, t);
@@ -307,10 +315,9 @@ test('save: one gap right and one wrong is not right (every gap counts); the rig
   await expect(page.locator(`#work .lp-gap[data-i="${t.gaps[1]}"]`)).toHaveClass(/is-wrong/);
 });
 
-test('the final exam: the 4th mistake offers the VAR for 2 coins; used, the exam goes on; the next mistake sends off', async ({
-  page,
-  tap,
-}) => {
+test('the final exam: the 4th mistake offers the VAR for 2 coins; used, the exam goes on; the next mistake sends off', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(120_000);
   await open(page, URL);
   const c0 = await coins(page);

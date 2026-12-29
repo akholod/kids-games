@@ -51,7 +51,7 @@ test('profile: design a shirt (pattern, colours, number, picture) and save it', 
   await expect(page.locator('#kit-basic [data-pattern="halves"]')).toHaveAttribute('aria-checked', 'true');
 });
 
-test('profile: special shirts are locked until their achievement', async ({ page, tap }) => {
+test('profile: special shirts are locked until their achievement', { tag: '@laptop' }, async ({ page, tap }) => {
   await login(page, tap);
   await page.goto('/profile/');
   const fire = page.locator('#kit-specials [data-pattern="fire"]');
@@ -92,7 +92,7 @@ test('profile: rename needs the right PIN; a wrong one counts down', async ({ pa
   await expect(page.locator('#pc-name')).toHaveText(/Олег/i);
 });
 
-test('profile: change the PIN, then log in with the new one', async ({ page, tap }) => {
+test('profile: change the PIN, then log in with the new one', { tag: '@laptop' }, async ({ page, tap }) => {
   await login(page, tap);
   await page.goto('/profile/');
   await tap(page.locator('#tab-pin'));
@@ -127,7 +127,7 @@ test('profile: a new player picks a shirt colour and a picture in the catalog', 
   expect(await user(page)).toMatchObject({ name: 'Марко', avatar: 'k:plain:green:green:🦊' });
 });
 
-test('profile: a guest sees the card and a button that opens the login', async ({ page, tap }) => {
+test('profile: a guest sees the card and a button that opens the login', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/profile/');
   await expect(page.locator('#pf-guest')).toBeVisible();
   await expect(page.locator('#player-card')).toBeVisible();
@@ -135,7 +135,7 @@ test('profile: a guest sees the card and a button that opens the login', async (
   await expect(page.locator('#step-pick')).toBeVisible();
 });
 
-test('profile: Spanish site — no Cyrillic, logged in and as a guest', async ({ page, tap }) => {
+test('profile: Spanish site — no Cyrillic, logged in and as a guest', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/profile/', { lang: 'es' });
   await expectNoCyrillic(page, 'guest profile');
   await login(page, tap, '1234', 'es');
@@ -148,7 +148,7 @@ test('profile: Spanish site — no Cyrillic, logged in and as a guest', async ({
   }
 });
 
-test('profile: the parent switch opens every special shirt for testing (test mode only)', async ({ page, tap }) => {
+test('profile: the parent switch opens every special shirt for testing (test mode only)', { tag: '@laptop' }, async ({ page, tap }) => {
   await login(page, tap);
   await page.goto('/profile/');
   const sw = page.locator('#pf-unlock-all');

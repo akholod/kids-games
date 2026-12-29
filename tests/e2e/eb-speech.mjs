@@ -193,6 +193,8 @@ const myLine = async (page) => {
 export const sorryTurn = async (page) => {
   await expect(page.locator('#eb-cue')).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('.eb-talk')).not.toHaveClass(/is-locked/);
+  // the cue of a finished turn stays for half a second, with its lines switched off
+  await expect(page.locator('#eb-lines .eb-line:not([disabled])')).not.toHaveCount(0);
 };
 
 /** sorry: says (or picks) each of the child's two lines. */

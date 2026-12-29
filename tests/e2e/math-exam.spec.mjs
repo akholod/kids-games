@@ -141,10 +141,9 @@ test('math-exam station: 1st/2nd mistake = yellow + strikes left, the 3rd = red 
   await expect(fin).toBeHidden();
 });
 
-test('math-exam station: held coins — in the purse during the round, credited once at a normal finish; quitting mid-round (after the warning) pays nothing', async ({
-  page,
-  tap,
-}) => {
+test('math-exam station: held coins — in the purse during the round, credited once at a normal finish; quitting mid-round (after the warning) pays nothing', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await startValor1(page, tap);
   const c0 = await coins(page);
@@ -193,7 +192,10 @@ test('math-exam station: held coins — in the purse during the round, credited 
 
 // BUG (reported, not fixed here): math-exam's onEscape returns false, so the Esc that opens the leave warning is not
 // prevented and the same key press closes it at once (Esc = stay) — with coins in the purse Esc never leaves the round.
-test('math-exam: Esc in a round with coins in the purse opens the leave warning and it stays open', async ({ page, tap }) => {
+test('math-exam: Esc in a round with coins in the purse opens the leave warning and it stays open', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, `/games/${SLUG}/`);
   await startValor1(page, tap);
   await answerChoice(page);
@@ -203,10 +205,9 @@ test('math-exam: Esc in a round with coins in the purse opens the leave warning 
   await expect(leaveDialog(page)).toHaveJSProperty('open', true, { timeout: 2000 });
 });
 
-test('math-exam: mistake log — key topic.level.v1, r / w per task, the example of a wrong answer = task + the right answer shown', async ({
-  page,
-  tap,
-}) => {
+test('math-exam: mistake log — key topic.level.v1, r / w per task, the example of a wrong answer = task + the right answer shown', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await startValor1(page, tap);
   const q = (await mathTask(page)).es;
@@ -233,10 +234,9 @@ test('math-exam: mistake log — key topic.level.v1, r / w per task, the example
   expect(log.ex['valor.1.v1']).toMatchObject({ q, a: shown });
 });
 
-test('math-exam exam: coins per right answer into the purse at once, the 2nd mistake = red (purse lost) and «Почати знову» restarts; answers are logged', async ({
-  page,
-  tap,
-}) => {
+test('math-exam exam: coins per right answer into the purse at once, the 2nd mistake = red (purse lost) and «Почати знову» restarts; answers are logged', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await tap(page.locator('#exam-btn'));
@@ -291,7 +291,10 @@ test('math-exam exam: coins per right answer into the purse at once, the 2nd mis
   expect(await coins(page)).toBe(c0);
 });
 
-test('math-exam: after a mouse click on 🇺🇦 Enter checks the typed answer, the explanation stays open', async ({ page, hasTouch }) => {
+test('math-exam: after a mouse click on 🇺🇦 Enter checks the typed answer, the explanation stays open', { tag: '@laptop' }, async ({
+  page,
+  hasTouch,
+}) => {
   test.skip(hasTouch, 'a mouse and a keyboard');
   await open(page, `/games/${SLUG}/`);
   await page.evaluate((s) => KF.gameData(s, { v: 3, levels: { valor: 7 } }), SLUG);

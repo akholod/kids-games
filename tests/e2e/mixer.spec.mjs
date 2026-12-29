@@ -159,7 +159,7 @@ const plusRight = (mistakes, list) => {
 };
 const noStamps = (mistakes) => JSON.parse(JSON.stringify(mistakes, (k, v) => (k === 'lr' || k === 'lw' ? undefined : v)));
 
-test('without ?parent: to the catalog, the saved progress stays as it was', async ({ page }) => {
+test('without ?parent: to the catalog, the saved progress stays as it was', { tag: '@laptop' }, async ({ page }) => {
   await page.goto('/');
   const before = await page.evaluate(() => {
     KF.addCoins(7);
@@ -230,7 +230,7 @@ for (const lang of ['uk', 'es']) {
   });
 }
 
-test('one subject; a wrong answer: the right one is shown, w in the log, no coin', async ({ page, tap, hasTouch }) => {
+test('one subject; a wrong answer: the right one is shown, w in the log, no coin', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   test.slow();
   const keyboard = !hasTouch;
   await openFilled(page, tap);
@@ -405,7 +405,7 @@ test('math: a problem; a wrong operation first counts as wrong although the sum 
   expect(await logged(page, right)).toEqual({ r: 1, s: 0, w: 0 });
 });
 
-test('math: a wrong number and a wrong column show the right answer', async ({ page, tap, hasTouch }) => {
+test('math: a wrong number and a wrong column show the right answer', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   const keyboard = !hasTouch;
   await openMath(page);
   const [number, column] = await play(page, [
@@ -438,7 +438,7 @@ test('math: a wrong number and a wrong column show the right answer', async ({ p
   for (const t of [number, column]) expect(await logged(page, t)).toEqual({ r: 0, s: 0, w: 1 });
 });
 
-test('math: 💡 before the answer = with help; after it = nothing changes', async ({ page, tap, hasTouch }) => {
+test('math: 💡 before the answer = with help; after it = nothing changes', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   const keyboard = !hasTouch;
   await openMath(page);
   const [helped, late] = await play(page, [
@@ -466,7 +466,7 @@ test('math: 💡 before the answer = with help; after it = nothing changes', asy
 
 // ---------- leaving, listeners, Enter ----------
 
-test('quit asks; staying keeps the task as it is, leaving pays nothing', async ({ page, tap, hasTouch }) => {
+test('quit asks; staying keeps the task as it is, leaving pays nothing', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   const keyboard = !hasTouch;
   await openFilled(page, tap);
   const [first] = await rows(page);
@@ -530,7 +530,7 @@ for (const [name, click] of [
   ],
   ['💡', (page) => math(page, '.mix-help-btn').click()],
 ])
-  test(`Enter checks the typed answer after a click on ${name}`, async ({ page, tap, hasTouch }) => {
+  test(`Enter checks the typed answer after a click on ${name}`, { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
     test.skip(hasTouch, 'a keyboard');
     await openMath(page);
     const [first] = await play(page, [
@@ -561,7 +561,11 @@ const listeners = async (page) => {
   return out.filter((l) => LISTENED.includes(l.split(' ')[1])).sort();
 };
 
-test('destroy() leaves no listener and no element: every math kind, a stopped round, a finished round', async ({ page, tap, hasTouch }) => {
+test('destroy() leaves no listener and no element: every math kind, a stopped round, a finished round', { tag: '@laptop' }, async ({
+  page,
+  tap,
+  hasTouch,
+}) => {
   await openMath(page);
   await page.evaluate(() => document.getElementById('mixer').replaceChildren());
   const before = await listeners(page);
@@ -601,7 +605,7 @@ test('destroy() leaves no listener and no element: every math kind, a stopped ro
   await expect(page.locator('#mixer > *')).toHaveCount(0);
 });
 
-test('Enter held from the answer does not skip the feedback', async ({ page, hasTouch }) => {
+test('Enter held from the answer does not skip the feedback', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a keyboard');
   await openMath(page);
   const [task] = await play(page, [

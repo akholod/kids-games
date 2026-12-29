@@ -200,7 +200,7 @@ const roundId = async (page) => {
 
 // ---------- 1, 2: the first minutes ----------
 
-test('while it is a beta, without ?parent: to the catalog, nothing is written', async ({ page }) => {
+test('while it is a beta, without ?parent: to the catalog, nothing is written', { tag: '@laptop' }, async ({ page }) => {
   await routeGames(page, { statuses: { island: 'beta' } }); // also after the release
   await page.goto('/');
   const before = await page.evaluate(() => {
@@ -321,7 +321,11 @@ test('the whole loop: wish → round all right → coins, three cards → the bu
   expect(await coins(page)).toBe(WALLET + 8);
 });
 
-test('es: a weak round, 4 of 8: a gift and four roads, no building, the day is not counted', async ({ page, tap, hasTouch }) => {
+test('es: a weak round, 4 of 8: a gift and four roads, no building, the day is not counted', { tag: '@laptop' }, async ({
+  page,
+  tap,
+  hasTouch,
+}) => {
   test.slow();
   await showTasks(page);
   await openIsland(page, { island: save(STREET, { thanked: THANKED }), progress: MATH, query: '&view=2d&lang=es' });
@@ -347,7 +351,7 @@ test('es: a weak round, 4 of 8: a gift and four roads, no building, the day is n
   expect(await saved(page)).toEqual(town);
 });
 
-test('five buildings today: a gift although all is right', async ({ page, tap, hasTouch }) => {
+test('five buildings today: a gift although all is right', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   test.slow();
   await showTasks(page);
   const days = { [TODAY]: { a: 1, b: 1, c: 1, d: 1, e: 1 } };
@@ -370,7 +374,7 @@ for (const { name, lang, more, right, title } of [
   { name: '300 buildings', lang: 'uk', more: ['c', 'church', 298], right: 8, title: 'Місто збудовано!' }, // + h7 and the house of the gift
   { name: '80 decorations and a weak round', lang: 'es', more: ['t', 'tree', 80], right: 4, title: '¡Ronda terminada!' },
 ])
-  test(`${name}: the coins as always, but no building, no gift and no roads`, async ({ page, tap, hasTouch }) => {
+  test(`${name}: the coins as always, but no building, no gift and no roads`, { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
     test.slow();
     const [letter, kind, count] = more;
     const things = { ...STREET, ...TWELVE, ...Object.fromEntries(Array.from({ length: count }, (_, i) => [`${letter}${i}`, kind])) };
@@ -395,7 +399,10 @@ for (const { name, lang, more, right, title } of [
 
 // ---------- 6, 7: the offer and building ----------
 
-test('an offer with buildings of a newer page only does not hold back the next one, and is not lost', async ({ page, tap }) => {
+test('an offer with buildings of a newer page only does not hold back the next one, and is not lost', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   const town = save(STREET, { thanked: THANKED, offers: { r1: 'moonbase,rocket', r2: 'shop,park,cafe' } });
   await openIsland(page, { island: town });
   expect(await cards(page).evaluateAll((els) => els.map((el) => el.dataset.thing))).toEqual(['shop', 'park', 'cafe']);
@@ -407,7 +414,7 @@ test('an offer with buildings of a newer page only does not hold back the next o
   expect((await saved(page)).offers).toEqual({ r1: 'moonbase,rocket' });
 });
 
-test('an offer waits through a reload and is answered once', async ({ page, tap }) => {
+test('an offer waits through a reload and is answered once', { tag: '@laptop' }, async ({ page, tap }) => {
   // the family of h3 wants food
   const start = save({ h3: 'house:0:0:0', w1: 'road:0:1:0' }, { thanked: { 'h3:road': 1 }, offers: { r7: 'house,shop,cafe' } });
   await openIsland(page, { island: start });
@@ -432,13 +439,13 @@ test('an offer waits through a reload and is answered once', async ({ page, tap 
   expect(await saved(page)).toEqual(after);
 });
 
-test('an offer that came back after it was answered (a merge) is not asked again', async ({ page }) => {
+test('an offer that came back after it was answered (a merge) is not asked again', { tag: '@laptop' }, async ({ page }) => {
   const town = save({ ...STREET, 'r7-b-shop': 'shop:3:-2:0' }, { thanked: THANKED, offers: { r7: 'house,shop,cafe' } });
   await openIsland(page, { island: town });
   await expect(page.locator('#isl-offer')).toHaveCount(0);
 });
 
-test('the open offer is answered on another device: the cards close, nothing is taken twice', async ({ page }) => {
+test('the open offer is answered on another device: the cards close, nothing is taken twice', { tag: '@laptop' }, async ({ page }) => {
   await openIsland(page, { island: save(STREET, { thanked: THANKED, offers: { r7: 'house,shop,cafe' } }) });
   await expect(cards(page)).toHaveCount(3);
   const answered = save({ ...STREET, 'r7-b-shop': 'shop:3:-2:0' }, { thanked: THANKED });
@@ -450,7 +457,7 @@ test('the open offer is answered on another device: the cards close, nothing is 
   expect(await saved(page)).toEqual(answered);
 });
 
-test('one offer answered on two devices: one building, the one that stands, else the smaller id', async ({ page }) => {
+test('one offer answered on two devices: one building, the one that stands, else the smaller id', { tag: '@laptop' }, async ({ page }) => {
   const seen = () =>
     page.evaluate(() => [
       ...KFIsland.model.placed.map((p) => `${p.id} stands`),
@@ -533,7 +540,7 @@ test('from the bag with the mouse: onto a free cell; on a taken one it stays in 
   await expect(page.locator('.isl-drag')).toHaveCount(0);
 });
 
-test('keys do nothing while a thing is dragged; it stands where the mouse lets it go', async ({ page, hasTouch }) => {
+test('keys do nothing while a thing is dragged; it stands where the mouse lets it go', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a keyboard: laptop');
   await openIsland(page, { island: save({ ...STREET, s: 'shop', t: 'tree' }, { thanked: THANKED }) });
   const before = await saved(page);
@@ -557,6 +564,7 @@ test('keys do nothing while a thing is dragged; it stands where the mouse lets i
   await page.mouse.up();
   expect((await things(page)).s).toBe('shop:-3:-2:0');
   expect(await hand(page)).toBeNull();
+  await page.evaluate(() => new Promise((done) => setTimeout(done))); // the drag is over in the next task of the page
   await page.keyboard.press('p'); // and they work again
   await expect(page.locator('#isl-choose')).toBeVisible();
 });
@@ -602,7 +610,7 @@ test('one subject starts at once; leaving a round: stay goes on, leave pays and 
 test.describe('offline', () => {
   test.use({ expectedErrors: /ERR_INTERNET_DISCONNECTED|mixer: tasks did not load/ }); // the browser's own and the page's note
 
-  test('before the first round: a short line, the island stays; with the internet back the same button plays', async ({
+  test('before the first round: a short line, the island stays; with the internet back the same button plays', { tag: '@laptop' }, async ({
     page,
     tap,
     context,
@@ -622,7 +630,7 @@ test.describe('offline', () => {
     await mode(page, 'round');
   });
 
-  test('a running round ends, is paid and saved', async ({ page, tap, hasTouch, context }) => {
+  test('a running round ends, is paid and saved', { tag: '@laptop' }, async ({ page, tap, hasTouch, context }) => {
     test.slow();
     await showTasks(page);
     await openIsland(page, { island: save(STREET, { thanked: THANKED }), progress: MATH });
@@ -645,7 +653,7 @@ test.describe('offline', () => {
   });
 });
 
-test('the choice: all together or one of the started subjects', async ({ page, tap }) => {
+test('the choice: all together or one of the started subjects', { tag: '@laptop' }, async ({ page, tap }) => {
   await showTasks(page);
   await openIsland(page, { island: save(STREET, { thanked: THANKED }) }); // nothing started: the example history
   await tap(main(page));
@@ -665,7 +673,10 @@ const answered = (stations) => ({
 });
 
 for (const [slug, id] of Object.entries({ 'lengua-mundo': 'baobab', 'cultura-asturiana': 'lectura' }))
-  test(`only ${id} was played, which has no tasks for a round: first to the school, not an error`, async ({ page, tap }) => {
+  test(`only ${id} was played, which has no tasks for a round: first to the school, not an error`, { tag: '@laptop' }, async ({
+    page,
+    tap,
+  }) => {
     await openIsland(page, { island: save(STREET, { thanked: THANKED }), progress: answered({ [slug]: id }) });
     await tap(main(page));
     await expect(page.locator('#isl-none h2')).toHaveText('Спершу — до школи');
@@ -677,7 +688,10 @@ for (const [slug, id] of Object.entries({ 'lengua-mundo': 'baobab', 'cultura-ast
     await expect(page.locator('#isl-none')).toBeVisible();
   });
 
-test('a subject without tasks for a round is not in the choice; with only one other the round starts at once', async ({ page, tap }) => {
+test('a subject without tasks for a round is not in the choice; with only one other the round starts at once', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await showTasks(page);
   const progress = answered({ 'lengua-mundo': 'baobab', 'english-animals': 'animals' });
   await openIsland(page, { island: save(STREET, { thanked: THANKED }), progress: { ...MATH, ...progress } });
@@ -697,7 +711,7 @@ test('a subject without tasks for a round is not in the choice; with only one ot
 
 test.describe('the tasks do not load', () => {
   test.use({ expectedErrors: /ERR_FAILED|mixer: tasks did not load/ });
-  test('with the internet on: «try again», and it works then', async ({ page, tap }) => {
+  test('with the internet on: «try again», and it works then', { tag: '@laptop' }, async ({ page, tap }) => {
     await page.route('**/games/column-math/engine.js', (r) => r.abort());
     await openIsland(page, { island: save(STREET, { thanked: THANKED }), progress: MATH });
     await tap(main(page));
@@ -710,7 +724,7 @@ test.describe('the tasks do not load', () => {
   });
 });
 
-test('nothing started: first to the school', async ({ page, tap }) => {
+test('nothing started: first to the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await openIsland(page, { island: save(STREET, { thanked: THANKED }), query: '&view=2d&example=off' });
   await tap(main(page));
   await expect(page.locator('#isl-none h2')).toHaveText('Спершу — до школи');
@@ -720,11 +734,9 @@ test('nothing started: first to the school', async ({ page, tap }) => {
   await mode(page, 'island');
 });
 
-test('a save from another device: the island is redrawn, the thing in hand stays, or is let go when it is gone', async ({
-  page,
-  tap,
-  hasTouch,
-}) => {
+test('a save from another device: the island is redrawn, the thing in hand stays, or is let go when it is gone', {
+  tag: '@laptop',
+}, async ({ page, tap, hasTouch }) => {
   const town = save({ ...STREET, t: 'tree' }, { thanked: THANKED });
   await openIsland(page, { island: town });
   const sync = (next) => page.evaluate((value) => KF.gameData('island', value), next);
@@ -772,7 +784,7 @@ const expectReload = async (page, run) => {
   expect(await isSameLoad(page)).toBe(false);
 };
 
-test('«back» to a page the browser kept: it loads itself anew and shows what was saved meanwhile', async ({ page }) => {
+test('«back» to a page the browser kept: it loads itself anew and shows what was saved meanwhile', { tag: '@laptop' }, async ({ page }) => {
   await openIsland(page, { island: save(STREET, { thanked: THANKED }) });
   await mark(page);
   await page.evaluate(() => dispatchEvent(new PageTransitionEvent('pageshow', { persisted: false }))); // an ordinary load
@@ -789,7 +801,7 @@ test('«back» to a page the browser kept: it loads itself anew and shows what w
   expect(await page.evaluate(() => KFIsland.model.placed.map((p) => p.id).sort())).toEqual(['h7', 't', 'w1']);
 });
 
-test('another player: the page loads itself anew; a change of the same player does not', async ({ page }) => {
+test('another player: the page loads itself anew; a change of the same player does not', { tag: '@laptop' }, async ({ page }) => {
   await openIsland(page, { island: save(STREET, { thanked: THANKED }) });
   await expectReload(page, () => KF.auth.login(1, '1234'));
   expect(await page.evaluate(() => KF.auth.user?.id)).toBe(1);
@@ -811,7 +823,7 @@ test('another player: the page loads itself anew; a change of the same player do
 
 // ---------- 11: keyboard ----------
 
-test('keyboard only: from a waiting offer to the standing building, and «play»', async ({ page, hasTouch }) => {
+test('keyboard only: from a waiting offer to the standing building, and «play»', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a keyboard: laptop');
   await openIsland(page, { island: save(STREET, { thanked: THANKED, offers: { r7: 'house,library,cafe' } }) });
   const key = page.keyboard;
@@ -852,10 +864,9 @@ test('keyboard only: from a waiting offer to the standing building, and «play»
   await expect(page.locator('#isl-wish')).toHaveCount(0);
 });
 
-test('keyboard only on a land without one free cell: the cursor starts in the middle and a thing can be taken away', async ({
-  page,
-  hasTouch,
-}) => {
+test('keyboard only on a land without one free cell: the cursor starts in the middle and a thing can be taken away', {
+  tag: '@laptop',
+}, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'a keyboard: laptop');
   const roads = {};
   for (let x = -7; x <= 7; x++) for (let y = -7; y <= 7; y++) if (Math.hypot(x, y) <= 7.5 - 0.6) roads[`w${x},${y}`] = `road:${x}:${y}:0`; // the land of a hamlet
@@ -940,7 +951,7 @@ for (const lang of ['uk', 'es'])
 
 // ---------- 13: 3D ----------
 
-test('3D: ready, the first house is put, a reload keeps it', async ({ page, tap, hasTouch }) => {
+test('3D: ready, the first house is put, a reload keeps it', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   test.skip(hasTouch, 'software WebGL: once is enough');
   await openIsland(page, { query: '&view=3d&quality=0' });
   await expect(page.locator('#isl-view')).toHaveAttribute('data-kind', '3d');

@@ -83,7 +83,10 @@ test('?parent: three collections in the switch; Star Wars counts 0 / 200 and gro
   await expect(page.locator('#col-n-creatures')).toHaveText('0 / 300');
 });
 
-test('deep link #starwars opens the album on Star Wars; the choice is remembered after a reload', async ({ page, tap }) => {
+test('deep link #starwars opens the album on Star Wars; the choice is remembered after a reload', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await page.goto('/?parent#starwars');
   await expect(page.locator('#tab-album')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#col-starwars')).toBeVisible();
@@ -99,7 +102,10 @@ test('deep link #starwars opens the album on Star Wars; the choice is remembered
   await expect(page.locator('#col-starwars')).toBeVisible();
 });
 
-test('ready: without ?parent the kids get three buttons, #starwars, the choice remembered and the awards', async ({ page, tap }) => {
+test('ready: without ?parent the kids get three buttons, #starwars, the choice remembered and the awards', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await page.goto('/#starwars');
   await expect(page.locator('#col-starwars')).toBeVisible();
   await expect(page.locator('#col-football')).toBeHidden();
@@ -114,7 +120,10 @@ test('ready: without ?parent the kids get three buttons, #starwars, the choice r
   await expect(page.locator('#col-starwars')).toBeVisible();
 });
 
-test('beta copy: without ?parent two buttons, no Star Wars, and #starwars falls back to football', async ({ page, tap }) => {
+test('beta copy: without ?parent two buttons, no Star Wars, and #starwars falls back to football', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await routeStarwarsBeta(page);
   await page.goto('/#starwars');
   await expect(page.locator('#panel-album')).toBeVisible();
@@ -185,8 +194,11 @@ test('faction chips: all 9 in order; jedi = 27; faction × mine / missing; the c
 const reveal = async (page, tap) => {
   for (let i = 0; i < 6; i++) {
     await page.waitForFunction(() => !window.__album.pack?.busy);
-    if ((await page.evaluate(() => window.__album.pack.phase)) === 'front') return;
+    const phase = await page.evaluate(() => window.__album.pack.phase);
+    if (phase === 'front') return;
     await tap(page.locator('#pack-hit'));
+    // a tap reaches the page a little later: a second one would turn the card that the first has opened
+    await page.waitForFunction((before) => window.__album.pack.busy || window.__album.pack.phase !== before, phase);
   }
   throw new Error('no card revealed');
 };
@@ -232,6 +244,7 @@ test('pack: 10 coins once, 3 Star Wars cards; flip by tap / F / Space; magnifier
   await expect(page.locator('#pack-hit .cr-back-side img')).toHaveAttribute('src', new RegExp(`/starwars/uk/${got[0]}-b\\.webp$`));
   await tap(page.locator('#pack-hit')); // a tap turns it
   await packSide(page, got[0], 'back');
+  await page.waitForTimeout(150); // Chrome holds the button pressed for a moment after a touch: a key at once would click it too
   await page.locator('#pack-hit').focus();
   await page.keyboard.press('f');
   await packSide(page, got[0], 'front');
@@ -272,9 +285,10 @@ test('pack: 10 coins once, 3 Star Wars cards; flip by tap / F / Space; magnifier
 
   // buy again: another 10, the same collection
   await expect(page.locator('#pack-again')).toBeEnabled();
+  await page.waitForTimeout(400); // for 350 ms after the summary has come «one more» takes no press
   await tap(page.locator('#pack-again'));
   await expect(pd).toHaveAttribute('data-col', 'starwars');
-  expect(await coins(page)).toBe(c0 - 20);
+  await expect.poll(() => coins(page)).toBe(c0 - 20);
   expect(Object.values(await inventory(page, 'starwars')).reduce((a, b) => a + b, 0)).toBe(6);
   await tap(page.locator('#pack-skip'));
   await expect(page.locator('#pack-summary')).toBeVisible();
@@ -286,7 +300,10 @@ test('pack: 10 coins once, 3 Star Wars cards; flip by tap / F / Space; magnifier
   expect(creatureImgs, 'a Star Wars pack never asks for creature images').toEqual([]);
 });
 
-test('pack: not enough coins → disabled button + hint (1 coin short); the summary cannot buy again', async ({ page, tap }) => {
+test('pack: not enough coins → disabled button + hint (1 coin short); the summary cannot buy again', { tag: '@laptop' }, async ({
+  page,
+  tap,
+}) => {
   await open(page, '/');
   await page.evaluate(() => KF.spendCoins(KF.get().coins - 19)); // 19: one pack, then 9 left
   await toStarWars(page, tap);
@@ -386,7 +403,7 @@ test('sell: one duplicate from the big card (+2), sell all with a confirm (+2 +5
   await tap(page.locator('#sw-sell-all'));
   await tap(page.locator('#ask-yes'));
   await expect(page.locator('#ask-dialog')).toHaveJSProperty('open', false);
-  expect(await coins(page)).toBe(w0 + 2 + 22);
+  await expect.poll(() => coins(page)).toBe(w0 + 2 + 22); // sold just after the dialog has closed
   expect(await inventory(page, 'starwars')).toEqual({ [c0]: 1, [r0]: 1, [l0]: 1, [l1]: 1 });
   await expect(page.locator('#sw-sell-all')).toBeHidden();
   expect(await inventory(page, 'creatures')).toEqual({ c001: 3 });
@@ -476,7 +493,7 @@ for (const lang of [undefined, 'es']) {
 
 // ---------- Spanish site ----------
 
-test('?lang=es: the Star Wars album, pack and big card are Spanish only, Spanish images', async ({ page, tap }) => {
+test('?lang=es: the Star Wars album, pack and big card are Spanish only, Spanish images', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, '/', { lang: 'es' });
   const [h] = await ids(page, { fac: 'hunters' });
   await withCards(page, { starwars: { [h]: 2 } }, 'es');

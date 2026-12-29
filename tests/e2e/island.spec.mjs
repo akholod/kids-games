@@ -78,12 +78,12 @@ const expectKind = async (page, kind, reason) => {
 
 // ---------- the address ----------
 
-test('without ?parent the page goes to the catalog', async ({ page }) => {
+test('without ?parent the page goes to the catalog', { tag: '@laptop' }, async ({ page }) => {
   await page.goto('/games/island/test.html');
   await expect(page).toHaveURL(/^http:\/\/[^/]+\/$/);
 });
 
-test('three.js is loaded only for the 3D island', async ({ page, tap }) => {
+test('three.js is loaded only for the 3D island', { tag: '@laptop' }, async ({ page, tap }) => {
   const asked = [];
   page.on('request', (r) => r.url().includes('/vendor/three') && asked.push(new URL(r.url()).pathname));
   await page.goto('/?parent');
@@ -266,7 +266,7 @@ for (const kind of ['2d', '3d']) {
 
 // ---------- which view, and why ----------
 
-test('reduced motion → the drawn island; asked for or not needed → no reason', async ({ page }) => {
+test('reduced motion → the drawn island; asked for or not needed → no reason', { tag: '@laptop' }, async ({ page }) => {
   await openIsland(page);
   await expectKind(page, '2d', 'motion');
   await openIsland(page, '&view=2d');
@@ -276,7 +276,7 @@ test('reduced motion → the drawn island; asked for or not needed → no reason
   await expectKind(page, '3d', '');
 });
 
-test('no WebGL 2 → the drawn island, and it works', async ({ page, tap, hasTouch }) => {
+test('no WebGL 2 → the drawn island, and it works', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
   await page.addInitScript(() => {
     const real = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
@@ -292,7 +292,7 @@ test('no WebGL 2 → the drawn island, and it works', async ({ page, tap, hasTou
 
 test.describe('three.js does not load', () => {
   test.use({ expectedErrors: /ERR_FAILED.*vendor\/three\.js/ });
-  test('→ the drawn island; the button 3D keeps the island as it is', async ({ page, tap, hasTouch }) => {
+  test('→ the drawn island; the button 3D keeps the island as it is', { tag: '@laptop' }, async ({ page, tap, hasTouch }) => {
     await page.route(THREE, (r) => r.abort());
     await openIsland(page, '&view=3d');
     await expectKind(page, '2d', 'bundle');
@@ -304,7 +304,11 @@ test.describe('three.js does not load', () => {
   });
 });
 
-test('the graphics card is lost and does not come back → the drawn island with the same things', async ({ page, tap, hasTouch }) => {
+test('the graphics card is lost and does not come back → the drawn island with the same things', { tag: '@laptop' }, async ({
+  page,
+  tap,
+  hasTouch,
+}) => {
   await openIsland(page, '&view=3d&quality=0');
   await tap(tile(page, 'observatory'));
   await press(page, hasTouch, GRASS);
@@ -317,7 +321,11 @@ test('the graphics card is lost and does not come back → the drawn island with
   expect(await hand(page)).toEqual({ thing: 'observatory', turn: 0, id: 't6' });
 });
 
-test('2D ↔ 3D six times: one canvas, the same things, and they can be taken in both', async ({ page, tap, hasTouch }) => {
+test('2D ↔ 3D six times: one canvas, the same things, and they can be taken in both', { tag: '@laptop' }, async ({
+  page,
+  tap,
+  hasTouch,
+}) => {
   await openIsland(page, '&view=2d&quality=0');
   await tap(tile(page, 'observatory'));
   await press(page, hasTouch, GRASS);
@@ -463,7 +471,7 @@ for (const kind of ['2d', '3d']) {
   });
 }
 
-test('3D too slow even at the lowest quality → the drawn island', async ({ page, hasTouch }) => {
+test('3D too slow even at the lowest quality → the drawn island', { tag: '@laptop' }, async ({ page, hasTouch }) => {
   test.skip(hasTouch, 'software WebGL: once is enough');
   await slowFrames(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });

@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { runs } from './amount.mjs';
 
 const DIR = process.env.MIXER_DIR || fileURLToPath(new URL('../../shared/mixer', import.meta.url));
 const { planRound } = await import(pathToFileURL(path.join(DIR, 'plan.js')).href);
@@ -395,7 +396,7 @@ const repeats = (groups) => groups.filter((g, i) => i > 0 && g === groups[i - 1]
 
 test('any input: length, no duplicates, 3–4 subjects, caps, reviews before topics, no avoidable neighbours', () => {
   const met = { four: 0, short: 0, single: 0, over: 0 };
-  for (let seed = 1; seed <= 3000; seed++) {
+  for (let seed = 1; seed <= runs(3000, 600); seed++) {
     const make = seeded(seed);
     const sources = randomSources(make);
     const size = make() < 0.6 ? 8 : 1 + Math.floor(make() * 12);
@@ -451,7 +452,7 @@ test('any input: length, no duplicates, 3–4 subjects, caps, reviews before top
     if (available === 1) met.single++;
   }
   // the generator really reaches the interesting inputs
-  for (const [name, n] of Object.entries(met)) assert.ok(n >= 50, `only ${n} inputs of kind «${name}»`);
+  for (const [name, n] of Object.entries(met)) assert.ok(n >= runs(50, 10), `only ${n} inputs of kind «${name}»`);
 });
 
 test('a rnd stuck at an end still gives a full round', () => {
@@ -465,7 +466,7 @@ test('a rnd stuck at an end still gives a full round', () => {
 
 test('any input with `first`: it opens the round, the other rules stay; not started, null or nothing → no effect', () => {
   let brought = 0;
-  for (let seed = 1; seed <= 2000; seed++) {
+  for (let seed = 1; seed <= runs(2000, 300); seed++) {
     const make = seeded(seed);
     const sources = randomSources(make);
     const size = make() < 0.6 ? 8 : 1 + Math.floor(make() * 12);
@@ -496,5 +497,5 @@ test('any input with `first`: it opens the round, the other rules stay; not star
       }
     }
   }
-  assert.ok(brought > 100, `a left out subject was brought in only ${brought} times`);
+  assert.ok(brought > runs(100, 15), `a left out subject was brought in only ${brought} times`);
 });

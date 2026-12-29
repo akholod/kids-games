@@ -36,10 +36,9 @@ test('goalkeeper: loads and plays one full match', async ({ page, tap }) => {
   expect(await openRound(page)).toMatchObject({ slug: SLUG, coins: 0, status: 'open' });
 });
 
-test('goalkeeper: a match with no coins — no settlement row, #earned says «Зароблено 0 🪙», the wallet unchanged', async ({
-  page,
-  tap,
-}) => {
+test('goalkeeper: a match with no coins — no settlement row, #earned says «Зароблено 0 🪙», the wallet unchanged', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   test.setTimeout(90_000);
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
@@ -95,7 +94,9 @@ test('goalkeeper: the gloves shop pays from the wallet only — coins waiting in
 
 // BUG (reported, not fixed here): leaveMatch() re-checks `KF.round()?.id !== id` after KFUI.confirmLeave(), which has
 // already abandoned the round on «Вийти» — the purse is dropped but the match screen stays.
-test('goalkeeper: Esc in a match with coins in the purse → warning → «Вийти»: the start screen, the purse lost', async ({ page, tap }) => {
+test('goalkeeper: Esc in a match with coins in the purse → warning → «Вийти»: the start screen, the purse lost', {
+  tag: '@laptop',
+}, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   const c0 = await coins(page);
   await tap(page.locator('#start-btn'));
