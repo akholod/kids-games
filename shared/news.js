@@ -7,6 +7,34 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'school-alive',
+    date: '2026-12-29',
+    sites: ['uk', 'es'],
+    icon: '🐸',
+    uk: {
+      title: 'Школа ожила! 🐸',
+      text: 'У школі тепер живуть друзі: жаба, прибулець, цар Мідас. А за дверима великий двір: гойдалки, ставок і море. Загубишся, відкрий карту!',
+    },
+    es: {
+      title: '¡El cole cobra vida! 🐸',
+      text: 'Ahora en el cole viven amigos: la rana, el extraterrestre y el rey Midas. Y fuera hay un patio enorme: columpios, un estanque y el mar. ¿Te pierdes? ¡Abre el mapa!',
+    },
+  },
+  {
+    id: 'school-coins',
+    date: '2026-12-29',
+    sites: ['uk', 'es'],
+    icon: '🪙',
+    uk: {
+      title: 'Монетки у школі! 🪙',
+      text: 'Щодня у школі та у дворі зʼявляються монетки. Знайди їх усі! А інколи там чекає подарунок із карткою.',
+    },
+    es: {
+      title: '¡Monedas en el cole! 🪙',
+      text: 'Cada día aparecen monedas en el cole y en el patio. ¡Encuéntralas todas! Y a veces te espera un regalo con una carta.',
+    },
+  },
+  {
     id: 'school',
     date: '2026-12-28',
     sites: ['uk', 'es'],
