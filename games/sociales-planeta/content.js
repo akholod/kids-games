@@ -153,10 +153,11 @@ window.SP_CONTENT = /** @type {SPContent} */ (
           },
           {
             type: 'choice',
-            q: 'Mira la foto: la capa azul que envuelve la Tierra vista desde el espacio. ¿Qué capa es?',
+            q: 'Mira la foto: la flecha señala la capa fina que rodea toda la Tierra. ¿Qué capa es?',
             options: ['Atmósfera', 'Geosfera', 'Hidrosfera'],
             answer: 0,
             art: 'photo-space',
+            fact: 'La atmósfera es la capa de aire que rodea la Tierra.',
           },
           {
             type: 'tf',

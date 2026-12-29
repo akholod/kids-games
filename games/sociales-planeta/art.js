@@ -341,19 +341,20 @@ window.SPArt = (() => {
         ),
       );
     },
+    // the air is a bright line of its own, apart from the blue sea, and the arrow ends on it
     'photo-space'(u) {
       return svgEl(
         '0 0 320 210',
-        `<defs><radialGradient id="${u}glow" cx="50%" cy="100%" r="80%"><stop offset=".62" stop-color="#7fd0ff"/><stop offset=".7" stop-color="#3d8fd8" stop-opacity=".7"/><stop offset=".86" stop-color="#3d8fd8" stop-opacity="0"/></radialGradient></defs>
-        ${photo(
+        photo(
           u,
           `<rect width="220" height="140" fill="#07152b"/>
-        ${Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 47) % 220}" cy="${(i * 29) % 80}" r="${i % 3 ? 0.9 : 1.6}" fill="#fff" opacity=".85"/>`).join('')}
-        <ellipse cx="110" cy="200" rx="170" ry="122" fill="url(#${u}glow)"/>
-        <ellipse cx="110" cy="206" rx="150" ry="110" fill="#2a7cc4"/>
-        <path d="M30 140C40 120 70 110 90 118S120 140 110 140Z M130 112C150 104 180 110 190 126L196 140H140Z" fill="#7bb85c"/>
-        <path d="M70 108C90 100 120 104 128 112" stroke="#fff" stroke-width="5" stroke-linecap="round" opacity=".8" fill="none"/>`,
-        )}`,
+        ${Array.from({ length: 26 }, (_, i) => `<circle cx="${(i * 47) % 220}" cy="${(i * 29) % 62}" r="${i % 3 ? 0.9 : 1.6}" fill="#fff" opacity=".85"/>`).join('')}
+        <ellipse cx="110" cy="206" rx="172" ry="132" fill="#4fb4f0" opacity=".3"/>
+        <ellipse cx="110" cy="206" rx="164" ry="124" fill="#a5e4ff"/>
+        <ellipse cx="110" cy="206" rx="152" ry="112" fill="#1f5f9e"/>
+        <path d="M30 140C40 122 70 112 90 120S120 140 110 140Z M130 116C150 108 180 114 190 128L196 140H140Z" fill="#7bb85c"/>
+        <path d="M150 22L128 68" stroke="#ffd23f" stroke-width="6" stroke-linecap="round"/><path d="M122 82L120 60 138 68Z" fill="#ffd23f" stroke="#ffd23f" stroke-width="3" stroke-linejoin="round"/>`,
+        ),
       );
     },
     'water-cycle'(u) {
