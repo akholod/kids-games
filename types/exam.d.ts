@@ -193,7 +193,7 @@ interface ExamUnit {
    *  Default: `lang || 'es'`. */
   contentLang?: string;
   title: string;
-  /** Top-right line next to the back link, e.g. the subject. */
+  /** The school subject of the unit (content; no page shows it). */
   subject?: string;
   /** Hub eyebrow, e.g. «Unidad 1 · Examen de Sociales». */
   unitLabel?: string;

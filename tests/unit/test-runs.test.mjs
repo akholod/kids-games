@@ -16,6 +16,7 @@ const SPECS = {
   'island-game': '',
   catalog: '',
   rewards: '',
+  'back-button': '',
   keyboard: "test('a', () => {\n  open('/games/religion/');\n});\ntest('b', () => {\n  open('/games/dictado/');\n});",
 };
 const picked = (...files) => specsFor(files, SPECS).map((name) => name.replace('tests/e2e/', ''));
@@ -23,6 +24,11 @@ const picked = (...files) => specsFor(files, SPECS).map((name) => name.replace('
 for (const [what, files, expected] of [
   ['the school', ['home/walk.js'], ['school-map.spec.mjs', 'school.spec.mjs']],
   ['a game: its specs and its own tests in the common ones', ['games/religion/content.js'], ['keyboard.spec.mjs:1', 'religion.spec.mjs']],
+  [
+    'the page of a game: also its way back',
+    ['games/religion/index.html'],
+    ['back-button.spec.mjs', 'keyboard.spec.mjs:1', 'religion.spec.mjs'],
+  ],
   ['a game with several specs', ['games/island/town.js'], ['island-game.spec.mjs', 'island.spec.mjs']],
   ['the core of all games: one of every kind', ['shared/kf.js'], ['catalog.spec.mjs', 'rewards.spec.mjs']],
   ['a page file that no rule knows: like the core', ['new-page.js'], ['catalog.spec.mjs', 'rewards.spec.mjs']],

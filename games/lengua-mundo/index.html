@@ -1,31 +1,22 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-place="library">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#eaba78">
 <title>Lenguas por el mundo — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <link rel="stylesheet" href="../../shared/exam/exam.css">
 <link rel="stylesheet" href="../../shared/mistakes.css">
 <style>
 /* Hub hero: the airport window (art.js hero) — a passed station is a plane in the sky, the others wait at their gates */
-.hero{grid-template-columns:minmax(0,1fr) min(330px,42%)}
-.hero-art{width:100%;transform:rotate(-1deg)}
 @media(prefers-reduced-motion:no-preference){
   .le-hero .le-flying{animation:le-fly 4s ease-in-out infinite;animation-delay:calc(var(--d) * -1)}
   .le-hero .le-trail{animation:le-trail 1.2s linear infinite}
 }
 @keyframes le-fly{50%{transform:translateY(-4px)}}
 @keyframes le-trail{to{stroke-dashoffset:30}}
-
-/* Station tiles: boarding passes — a tinted stub with the icon, a perforation, a small plane in the corner */
-.stations .station{padding-right:34px;background:
-  radial-gradient(circle at 80px 0,var(--map) 8px,transparent 8.5px),
-  radial-gradient(circle at 80px 100%,var(--map) 8px,transparent 8.5px),
-  linear-gradient(90deg,color-mix(in srgb,var(--hue) 11%,#fff) 0 80px,#fff 80px)}
-.stations .station:before{content:"";position:absolute;left:79px;top:14px;bottom:14px;border-left:2px dashed color-mix(in srgb,var(--hue) 40%,#e3e8e0)}
-.stations .station:after{content:"✈";position:absolute;right:12px;top:10px;font-size:1rem;line-height:1;color:color-mix(in srgb,var(--hue) 75%,#fff);rotate:-35deg}
 
 /* Task art: postcards (art.js) */
 .art .le-card{max-width:400px}
@@ -102,7 +93,7 @@
 .le-reply{min-height:58px;font-size:clamp(1rem,3.4vw,1.12rem)}
 /* Stage directions («(Cuelgas sin decir nada.)») are actions, not words */
 .le-act{font-style:italic;font-weight:650;color:#5d6f78}
-.le-reply.is-action{border-style:dashed;background:#fbfaf6;box-shadow:0 5px 0 #e3e6df}
+.le-reply.is-action{border-style:dashed;background:#fbfaf6}
 .le-reply.is-action.right{background:var(--ok)}.le-reply.is-action.wrong{background:var(--miss)}
 .le-b.is-action{background:transparent;box-shadow:inset 0 0 0 1.5px #9aaeb8}
 @media(min-width:760px){
@@ -118,7 +109,7 @@
 /* ---------- tone: does the voice go up or down? ---------- */
 .le-tone{display:grid;gap:14px;justify-items:center;width:min(100%,640px)}
 .le-tone-top{display:grid;justify-items:center;gap:12px;width:100%}
-.le-tone-play{width:96px;height:96px;display:grid;place-items:center;border:0;border-radius:50%;background:var(--sea-d);color:#fff;font-size:2.5rem;line-height:1;box-shadow:0 6px 0 #0f3550;transition:transform .15s,box-shadow .2s}
+.le-tone-play{width:96px;height:96px;display:grid;place-items:center;border:0;background:var(--sea-d);color:#fff;font-size:2.5rem;line-height:1;box-shadow:var(--pix),var(--raised-next);transition:transform .15s,box-shadow .2s}
 .le-tone-play:hover{background:#245e88}
 .le-tone-play:active{transform:scale(.96)}
 .le-tone-play.is-playing{box-shadow:0 6px 0 #0f3550,0 0 0 9px #3f8fc94d}
@@ -147,17 +138,12 @@
   .le-tone-ans{min-height:88px}
 }
 
-@media(max-width:600px){
-  .hero{grid-template-columns:minmax(0,1fr)}
-  .hero-art{width:min(100%,280px);justify-self:center;align-self:auto;transform:none}
-  .stations .station{padding-right:28px}
-}
 </style>
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap game-shell" id="exam-root"></main>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main" id="exam-root"></main>
 
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
 <script src="../../shared/mistakes.js"></script>

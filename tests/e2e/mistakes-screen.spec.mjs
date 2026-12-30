@@ -2,7 +2,7 @@
 // math-exam. Expected values: .pi/plan-exam-mistakes.md «Phase 4 contract» (4b) and the task that ordered these tests.
 // The log is seeded with KF.mistake in ?parent mode, at fixed dates (page.clock.setFixedTime), so «today» / «yesterday» are known;
 // one test plays a real station round. A content-only fake unit is served in place of sociales-planeta's content.js.
-import { test, expect, open, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, expectNoCyrillic, backButton } from './helpers.mjs';
 
 const SLUG = 'exam-demo';
 const TODAY = '2026-11-25';
@@ -253,7 +253,7 @@ test('empty log: the empty state, no tabs, no rows; back returns to the hub', { 
   await expect(page.locator('#mistakes .kfm-empty h2')).toHaveText('Чистий аркуш ✨');
   await expect(page.locator('#mistakes .kfm-tab')).toHaveCount(0);
   await expect(rowsEl(page)).toHaveCount(0);
-  await tap(page.locator('#mistakes .kfm-back'));
+  await tap(backButton(page));
   await expect(page.locator('#hub')).toBeVisible();
   await expect(screen(page)).toBeHidden();
 });

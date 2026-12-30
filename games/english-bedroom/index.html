@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-place="english">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#f9b8c8">
 <title>Bedroom — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <link rel="stylesheet" href="../../shared/exam/exam.css">
 <link rel="stylesheet" href="../../shared/mistakes.css">
 <style>
@@ -13,8 +14,6 @@
 :root{--eb-night:#2b2160;--eb-night-2:#3b2f7a;--eb-lav:#efeafd;--eb-lav-d:#d9d2ec;--eb-mint:#7ef0b0;--eb-mint-l:#e3fbee;--eb-mint-d:#139a5e;--eb-coral:#ff5e57;--eb-coral-d:#b8322d}
 
 /* Hub hero: Oscar's bedroom fills up (art.js hero) */
-.hero{grid-template-columns:minmax(0,1fr) min(330px,42%)}
-.hero-art{width:100%;transform:rotate(-1.5deg)}
 @media(prefers-reduced-motion:no-preference){
   .eb-hero .eb-on{animation:eb-bob 2.8s ease-in-out infinite;animation-delay:calc(var(--d) * -1)}
 }
@@ -31,10 +30,6 @@
 }
 .scene.eb-scene .scene-svg{border-radius:18px;box-shadow:0 0 0 1px oklch(0 0 0 / .1)}
 .scene.eb-scene .slot{min-height:44px}
-
-/* Station tiles: a little star in the corner (night sky) */
-.stations .station{padding-right:36px}
-.stations .station:after{content:"✦";position:absolute;right:12px;top:8px;font-size:1.1rem;color:color-mix(in srgb,var(--hue) 60%,var(--eb-night));opacity:.5}
 
 /* ================= speaking tasks (types.js) ================= */
 .eb-game{display:grid;gap:12px;width:min(100%,940px);text-align:left}
@@ -156,18 +151,17 @@ button.eb-rcard:active{transform:scale(.96)}
 .eb-strip-row .btn{flex:none;min-width:0;min-height:48px;padding:6px 16px}
 .eb-erase{width:52px;font-size:1.25rem}
 .eb-chips{display:flex;flex-wrap:wrap;gap:6px}
-.eb-chip{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:5px 12px 5px 8px;border:0;border-radius:12px;background:#fff;color:var(--ink);
-  box-shadow:0 0 0 1.5px var(--eb-lav-d),0 3px 0 var(--eb-lav-d);font:850 1rem/1.15 var(--display);text-align:left;transition:transform .12s ease-out,box-shadow .12s ease-out,background-color .15s ease-out}
-.eb-chip:hover:not(:disabled){background:#f8f6ff;box-shadow:0 0 0 1.5px #b9addf,0 3px 0 #b9addf}
-.eb-chip:active:not(:disabled){transform:translateY(2px) scale(.96);box-shadow:0 0 0 1.5px #b9addf,0 1px 0 #b9addf}
+.eb-chip{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:42px;padding:5px 12px 5px 8px;border:0;background:#fff;color:var(--ink);box-shadow:var(--pix2),var(--raised);font:850 1rem/1.15 var(--display);text-align:left;transition:transform .12s ease-out,box-shadow .12s ease-out,background-color .15s ease-out}
+.eb-chip:hover:not(:disabled){background:#f8f6ff}
+.eb-chip:active:not(:disabled){transform:scale(.96);box-shadow:var(--pix2),var(--pressed)}
 .eb-chip kbd{flex:none;min-width:20px;text-align:center}
 .eb-chips[data-step=start] .eb-chip{background:var(--eb-lav)}
-.eb-chip.is-guess{background:#fff1c9!important;box-shadow:0 0 0 1.5px #e9c25a,0 3px 0 #e9c25a}
+.eb-chip.is-guess{background:#fff1c9!important;box-shadow:var(--pix2),var(--raised-gold)}
 .eb-chip:disabled{opacity:.55}
 .eb-chip.wrong:disabled,.eb-chip.right:disabled{opacity:1}
-.eb-chip.right{background:var(--ok)!important;box-shadow:0 0 0 2px var(--okd),0 3px 0 var(--okd);opacity:1}
-.eb-chip.wrong{background:var(--miss)!important;box-shadow:0 0 0 2px var(--missd),0 3px 0 var(--missd)}
-.eb-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.eb-chip.right{background:var(--ok)!important;box-shadow:var(--pix2),var(--raised-ok);opacity:1}
+.eb-chip.wrong{background:var(--miss)!important;box-shadow:var(--pix2),var(--raised-miss)}
+.eb-answers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .eb-answers .eb-chip{min-height:46px;font-size:1.02rem}
 .eb-lines{display:grid;gap:7px}
 .eb-lines .eb-chip{min-height:46px}
@@ -182,7 +176,7 @@ button.eb-rcard:active{transform:scale(.96)}
 .eb-crack{position:absolute;inset:0;background:no-repeat center/70% url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpath d='M18 30 L42 46 L34 56 L60 64 L54 74 L84 82' fill='none' stroke='%23fff' stroke-width='11' stroke-linejoin='round' stroke-linecap='round'/%3E%3Cpath d='M18 30 L42 46 L34 56 L60 64 L54 74 L84 82' fill='none' stroke='%23d9473b' stroke-width='5' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E")}
 .eb-broken-cap{margin:0;font-weight:800;color:var(--muted);font-size:.92rem}
 .eb-broken-cap b{font-family:var(--display);font-size:1.15rem;color:var(--ink)}
-.eb-cue{display:grid;gap:4px;justify-items:start;width:100%;padding:10px 14px 12px;border-radius:18px;background:#fff;box-shadow:0 0 0 2px var(--eb-coral),0 5px 0 #f3b2ad}
+.eb-cue{display:grid;gap:4px;justify-items:start;width:100%;padding:10px 14px 12px;background:#fff;box-shadow:0 0 0 3px var(--eb-coral)}
 .eb-cue-tag{padding:2px 9px;border-radius:100px;background:var(--eb-coral);color:#fff;font:900 .72rem/1.4 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase}
 .eb-cue-text{font:900 1.12rem/1.25 var(--display);text-wrap:balance}
 .eb-cue-who{display:inline-flex;align-items:center;gap:6px;padding:3px 12px 3px 6px;border-radius:100px;background:var(--eb-lav);font:900 1rem/1.3 var(--display)}
@@ -253,16 +247,12 @@ button.eb-rcard:active{transform:scale(.96)}
   .eb-mic-ico,.eb-mic-ico svg{width:28px;height:28px}
 }
 
-@media(max-width:600px){
-  .hero{grid-template-columns:minmax(0,1fr)}
-  .hero-art{width:min(100%,280px);justify-self:center;align-self:auto;transform:none}
-}
 </style>
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap game-shell" id="exam-root"></main>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main" id="exam-root"></main>
 
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
 <script src="../../shared/mistakes.js"></script>

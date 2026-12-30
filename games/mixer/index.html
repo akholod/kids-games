@@ -1,30 +1,29 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-place="hall">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#fcf8ea">
 <title>Мікс завдань — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <link rel="stylesheet" href="../../shared/exam/exam.css">
 <link rel="stylesheet" href="../../shared/mixer/mixer.css">
 <style>
 /* A check page for parents (?parent): what the mixer picks, why, and what a round writes. */
-.mx{max-width:1040px;padding-bottom:20px}
 .mx-start,.mx-result{display:grid;gap:22px;padding:clamp(16px,3vw,28px)}
 .mx h1{margin:0 0 8px;font-size:1.8rem;line-height:1.1}
 .mx h2{margin:0 0 8px;font-size:1.1rem;line-height:1.2}
 .mx-side>p{margin:0 0 18px;color:var(--muted);line-height:1.45}
-.mx-back{min-height:48px}
 .mx-actions{display:grid;gap:12px}
 .mx-actions .btn{width:100%}
-.mx-subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 20px;padding:0;border:0}
+.mx-subjects{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0 0 20px;padding:0;border:0}
 .mx-subjects legend{margin-bottom:8px;padding:0;font:900 1.1rem/1.2 var(--display)}
-.mx-subject{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;border:2px solid #c8d6d9;border-radius:14px;background:#fff;font-weight:800;line-height:1.15;cursor:pointer;transition:background-color .15s,border-color .15s}
+.mx-subject{position:relative;display:flex;align-items:center;gap:10px;min-height:46px;padding:4px 12px;background:var(--paper);box-shadow:var(--pix2),var(--raised);font-weight:800;line-height:1.15;cursor:pointer}
 .mx-subject:first-of-type{grid-column:1/-1}
-.mx-subject:hover{background:#f0f8ff;border-color:#8ec1e2}
-.mx-subject:has(:checked){border-color:var(--sea-d);background:#e3f1fc}
+.mx-subject:hover{background:#fff}
+.mx-subject:has(:checked){background:var(--gold);box-shadow:var(--pix2),var(--raised-gold)}
 .mx-subject:has(:focus-visible){outline:3px solid #e69b10;outline-offset:2px}
 .mx-subject input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--sea-d);cursor:pointer}
 .mx-subject input:focus-visible{outline:none}
@@ -60,21 +59,15 @@
 }
 
 /* A round: the page around it steps back, so the header and the round's head take about 100px */
-.is-playing .kf-test-ribbon,.is-playing .mx-back{display:none}
-.is-playing .mx{padding:0 0 12px}
-.is-playing .header-inner{min-height:46px}
-.is-playing .brand{min-height:44px}
-.is-playing .brand-mark{width:34px;height:34px;border-radius:11px;font-size:1.15rem}
-.is-playing .coin-pill{min-height:36px;box-shadow:none}
-.is-playing .kf-sound{width:44px;height:44px}
-.is-playing .kf-purse{padding-block:2px}
+html[data-place] .is-playing{--head:52px}
+.is-playing .kf-test-ribbon{display:none}
+.is-playing .mx{padding-block:6px 12px}
 </style>
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Монети" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap mx">
-  <a class="back-link mx-back" href="../../" data-i18n="back">← До каталогу</a>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Монети" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main mx">
   <div id="mixer"></div>
 </main>
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>

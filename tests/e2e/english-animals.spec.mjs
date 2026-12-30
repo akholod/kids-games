@@ -1,7 +1,7 @@
 // «Animals» (English, Open Up 3 Unit 1): an exam unit on the shared engine with content only (no own task types) — task texts are
 // English, the engine UI is Spanish, so the page has no Cyrillic on either site. These tests assert DOM hooks and state, not the
 // unit's texts. The sound is a stub (what the engine says is recorded in window.__said); the clips exist in the real manifest.
-import { test, expect, open, coins, record, expectNoCyrillic, visibleCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, visibleCyrillic, TO_SCHOOL } from './helpers.mjs';
 import { examPlayer, unitPage } from './drivers.mjs';
 
 const SLUG = 'english-animals';
@@ -332,20 +332,22 @@ test('Ukrainian site (default): the game page itself has no Cyrillic either (hub
   await open(page, URL);
   await quiet(page);
   await expect(page.locator('#stations .station')).toHaveCount(9);
-  // The only Cyrillic allowed: the «my mistakes» button, which follows the site language (the screen is for the parent too).
-  const onlyMistakesBtn = async (label) =>
+  // The only Cyrillic allowed, both in the language of the site: the «my mistakes» button (its screen is for the parent too) and
+  // the way back to the school.
+  const ALLOWED = ['📋 Мої помилки', TO_SCHOOL.uk, `@aria-label: ${TO_SCHOOL.uk}`];
+  const onlySiteWords = async (label) =>
     expect(
-      (await visibleCyrillic(page)).filter((t) => t !== '📋 Мої помилки'),
+      (await visibleCyrillic(page)).filter((t) => !ALLOWED.includes(t)),
       `Cyrillic ${label}`,
     ).toEqual([]);
   await expect(page.locator('#mistakes-btn')).toHaveText('📋 Мої помилки');
-  await onlyMistakesBtn('on the hub (uk)');
+  await onlySiteWords('on the hub (uk)');
   await tap(page.locator('#stations .station').nth(0));
   await expect(page.locator('#intro-dlg')).toHaveJSProperty('open', true);
-  await onlyMistakesBtn('in the intro dialog (uk)');
+  await onlySiteWords('in the intro dialog (uk)');
   await tap(page.locator('#intro-go'));
   await expect(page.locator('#play')).toBeVisible();
-  await onlyMistakesBtn('on the first task (uk)');
+  await onlySiteWords('on the first task (uk)');
   await expect(page.locator('#play-vocab')).toHaveCount(0); // no glossary
 });
 

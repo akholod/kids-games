@@ -16,11 +16,12 @@ const biggest = async (page, type, ok = () => true) =>
   (await allTasks(page)).filter((t) => t.type === type && ok(t)).sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length)[0];
 const examData = (page) => page.evaluate((s) => KF.gameData(s).exam ?? null, SLUG);
 
-test('hub: eight stations, the stadium hero, the exam card warns about the send-off', async ({ page }) => {
+test('hub: eight stations, the stadium hero, the exam card warns about the send-off', async ({ page, isMobile }) => {
   await open(page, URL);
   await expect(page.locator('#stations .station')).toHaveCount(8);
   await expect(page.locator('#hub h1')).toHaveText('La liga de las palabras');
-  await expect(page.locator('#hero-art svg.lp-hero')).toBeVisible();
+  // a phone has no picture on the hub: the stations come first (KG-24)
+  if (!isMobile) await expect(page.locator('#hero-art svg.lp-hero')).toBeVisible();
   const info = page.locator('#exam-info');
   await expect(info).toContainText('14 preguntas');
   await expect(info).toContainText('4.ª');

@@ -107,13 +107,21 @@
     deadline,
     callIndex = 0,
     shopOrigin = 'start',
+    /** @type {HTMLElement | null} */
+    shopOpener = null,
     lessonAuto = false;
   // Clean-sheet bonus grows with the level: on rookie the dashed line shows where the ball goes.
   const CLEAN_BONUS = { rookie: 1, academy: 3, pro: 5 };
   const save = () => KF.gameData(slug, data);
   const show = KFG.screens(['start', 'lesson', 'match', 'end', 'shop'], {
     idOf: (name) => `${name}-screen`,
-    onShow: (name) => (screen = name),
+    onShow: (name) => {
+      screen = name;
+      // the lesson and the shop are screens of the page: the header's button leads out of them, like Esc
+      const run = name === 'lesson' ? () => closeLesson() : name === 'shop' ? () => closeShop() : null;
+      KFUI.setBack(run && { label: 'Назад', run });
+      KFUI.setTitle(name === 'lesson' ? 'Урок Тібо' : name === 'shop' ? 'Рукавиці' : null);
+    },
   });
   const coachSvg = `<svg class="coach-art" viewBox="0 0 140 185" role="img" aria-label="Усміхнений високий воротар Тібо у формі номер один"><ellipse cx="70" cy="176" rx="53" ry="7" fill="#153d2c33"/><path d="M47 117 42 169 62 170 71 124 78 170 98 169 93 117" fill="#244c3e" stroke="#18372c" stroke-width="3"/><path d="M42 169 34 178 65 178 63 169 M78 169 77 178 107 178 98 169" fill="#213128"/><path d="M48 63 Q70 56 92 63 L99 126 Q70 134 41 126Z" fill="#e2a840" stroke="#174d37" stroke-width="3"/><path d="M52 68 88 68 M51 75 89 75" stroke="#ffdd79" stroke-width="3"/><text x="70" y="110" text-anchor="middle" font-size="37" font-weight="900" fill="#174d37">1</text><path d="M48 72 Q31 78 28 112 M92 72 Q109 80 112 112" fill="none" stroke="#e2a840" stroke-width="17" stroke-linecap="round"/><path d="M26 107 Q14 98 13 106 L16 119 27 130 36 122 36 108 Q32 102 28 109Z M114 107 Q126 98 127 106 L124 119 113 130 104 122 104 108 Q108 102 112 109Z" fill="var(--glove)" stroke="#174d37" stroke-width="3"/><path d="M21 113 31 122 M119 113 109 122" stroke="#fff" stroke-width="2"/><rect x="61" y="51" width="18" height="16" rx="6" fill="#b98260"/><ellipse cx="70" cy="32" rx="23" ry="27" fill="#b98260" stroke="#6b4938" stroke-width="2"/><path d="M47 32 Q43 8 64 6 Q90 0 93 25 Q81 22 74 15 Q64 28 47 32Z" fill="#362a28"/><path d="M54 35 60 35 M79 35 85 35" stroke="#342a28" stroke-width="2" stroke-linecap="round"/><path d="M62 45 Q70 52 78 45" fill="none" stroke="#704637" stroke-width="2.5" stroke-linecap="round"/></svg>`;
   document.querySelectorAll('.coach-figure').forEach((el) => (el.innerHTML = coachSvg));
@@ -174,12 +182,13 @@
     ]
       .map(([id, label]) => `<button class="chip" data-level="${id}" aria-pressed="${data.level === id}">${label}</button>`)
       .join('');
-    $('level-hint').textContent =
+    const hint =
       {
         rookie: 'Пунктир підкаже шлях м’яча. Часу більше.',
         academy: 'На перших двох ударах побачиш стрілку біля ноги.',
         pro: 'Лише поза нападника. М’яч летить швидше.',
       }[data.level] + ` Сухий матч: +${CLEAN_BONUS[data.level]} 🪙.`;
+    $('level-hint').replaceChildren(...KFUI.icons(hint));
     $('topics').innerHTML = [
       ['mix', 'Мікс'],
       ['multiply', '×'],
@@ -234,6 +243,7 @@
   }
   $('lesson-btn').onclick = () => openLesson();
   $('lesson-close').onclick = () => closeLesson(true);
+  const COIN = '<kf-ico data-icon="coin">🪙</kf-ico>';
   function renderShop() {
     renderStats();
     $('shop-list').innerHTML = tiers
@@ -241,7 +251,7 @@
         const owned = data.gloves.owned.includes(id),
           equipped = id === data.gloves.equipped,
           afford = KF.get().coins >= price;
-        return `<div class="item ${equipped ? 'equipped' : ''}" style="--swatch:${data.gloves.color}">${gloveSvg(id)}<div class="item-info"><strong>${name}</strong><small>+${bonus}% часу · ${price ? price + ' 🪙' : 'безкоштовно'}</small></div><button class="shop-action" data-tier="${id}" ${equipped || (!owned && !afford) ? 'disabled' : ''}>${equipped ? 'На руках' : owned ? 'Надіти' : afford ? 'Купити' : 'Не вистачає 🪙'}</button></div>`;
+        return `<div class="item ${equipped ? 'equipped' : ''}" style="--swatch:${data.gloves.color}">${gloveSvg(id)}<div class="item-info"><strong>${name}</strong><small>+${bonus}% часу · ${price ? `${price} ${COIN}` : 'безкоштовно'}</small></div><button class="shop-action" data-tier="${id}" ${equipped || (!owned && !afford) ? 'disabled' : ''}>${equipped ? 'На руках' : owned ? 'Надіти' : afford ? 'Купити' : `Не вистачає ${COIN}`}</button></div>`;
       })
       .join('');
     $('colors').innerHTML = colors
@@ -289,14 +299,16 @@
     (b) =>
       (b.onclick = () => {
         shopOrigin = screen;
+        shopOpener = b;
         show('shop');
         renderShop();
       }),
   );
-  $('shop-back').onclick = () => {
+  function closeShop() {
     show(shopOrigin);
     renderStats();
-  };
+    shopOpener?.focus({ preventScroll: true });
+  }
   function clearTimers() {
     clearTimeout(shotTimer);
     clearTimeout(flightTimer);
@@ -643,7 +655,7 @@
     $('sticker').hidden = !card;
     $('end-tip').textContent = clean ? 'Тібо: «Оце так стіна! Пишаюся тобою.»' : 'Тібо: «Дивись на ноги суперника. Наступний м’яч твій!»';
     // the settlement row («+N 🪙 тепер твої!») already says it; the text only for a round with no coins
-    $('earned').textContent = res.credited ? '' : `Зароблено ${res.credited} 🪙`;
+    $('earned').replaceChildren(...KFUI.icons(res.credited ? '' : `Зароблено ${res.credited} 🪙`));
     KFUI.roundResult($('end-screen'), res, { into: $('earned'), win: saves >= 3 });
     if (clean) KFUI.confetti();
     renderStats();
@@ -667,7 +679,7 @@
     nativeButtons: false,
     onEscape: () => {
       if (screen === 'shop') {
-        $('shop-back').click();
+        closeShop();
         return true;
       }
       if (screen === 'lesson') {

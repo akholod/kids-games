@@ -6,7 +6,6 @@ const es2 = (n, one, many) => (n === 1 ? one : many);
 const T = KF.i18n({
   uk: {
     title: 'Keeper Fun Games — грай і збирай картки',
-    brand: 'Keeper Fun Games, головна',
     coins: 'Монети',
     nCoins: ({ n }) => `${n} ${plural(n, 'монета', 'монети', 'монет')}`,
     nCards: ({ n }) => `${n} ${plural(n, 'картка', 'картки', 'карток')}`,
@@ -399,7 +398,7 @@ const T = KF.i18n({
     'tr.guest': 'Мінятися можна у своєму профілі. Увійди — і вперед!',
     'tr.login': '👤 Увійти',
     'tr.notEligible': 'Спочатку зроби вправу або відкрий пакунок — і можна мінятися!',
-    'tr.toGames': '⚽ До ігор',
+    'tr.toGames': 'До школи',
     'tr.offline': '📶 Для обміну потрібен інтернет. Перевір Wi‑Fi і спробуй ще.',
     'tr.unsafe': 'У цьому браузері обмінник не працює. Онови браузер або візьми інший пристрій.',
     'tr.retry': 'Спробувати ще',
@@ -463,7 +462,6 @@ const T = KF.i18n({
   },
   es: {
     title: 'Keeper Fun Games — juega y colecciona cartas',
-    brand: 'Keeper Fun Games, inicio',
     coins: 'Monedas',
     nCoins: ({ n }) => `${n} ${es2(n, 'moneda', 'monedas')}`,
     nCards: ({ n }) => `${n} ${es2(n, 'carta', 'cartas')}`,
@@ -860,7 +858,7 @@ const T = KF.i18n({
     'tr.guest': 'Para intercambiar, entra en tu perfil. ¡Y a por ello!',
     'tr.login': '👤 Entrar',
     'tr.notEligible': 'Primero haz un ejercicio o abre un sobre, ¡y ya podrás intercambiar!',
-    'tr.toGames': '⚽ A los juegos',
+    'tr.toGames': 'Al cole',
     'tr.offline': '📶 Para intercambiar hace falta internet. Mira el wifi y prueba otra vez.',
     'tr.unsafe': 'En este navegador el intercambio no funciona. Actualiza el navegador o usa otro dispositivo.',
     'tr.retry': 'Probar otra vez',
@@ -948,6 +946,8 @@ for (const [prop, key] of [
   ['--t-hide', 'code.hide'],
 ])
   document.documentElement.style.setProperty(prop, JSON.stringify(T(key)));
+/** Writes a text with 🪙 🔁 🏆 … drawn as the school's icons. @param {Element | null} el @param {string} text */
+const putText = (el, text) => el?.replaceChildren(...KFUI.icons(text));
 // Small question dialog (sell duplicates, guest merge, logout warning). Resolves 'primary' | 'secondary' | null (Esc).
 function askDialog({ icon, title, text, primary, secondary }) {
   const d = /** @type {HTMLDialogElement} */ (document.getElementById('ask-dialog'));
@@ -958,7 +958,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     ['ask-yes', primary],
     ['ask-no', secondary],
   ])
-    document.getElementById(id).textContent = value;
+    putText(document.getElementById(id), value);
   d.returnValue = '';
   d.showModal();
   document.getElementById('ask-yes').focus();
@@ -972,6 +972,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const tabs = [.../** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll('.tabs > [role="tab"]'))]; // the main sections only (the exchanger has its own tabs)
   function showTab(name) {
     document.body.classList.toggle('games-view', name === 'games');
+    KFUI.setTitle(T(`tab.${name}`)); // the sign in the header
     tabs.forEach((tab) => {
       const active = tab.dataset.tab === name;
       tab.setAttribute('aria-selected', String(active));
@@ -1006,7 +1007,9 @@ function askDialog({ icon, title, text, primary, secondary }) {
               const ready = KF.isPlayable(g);
               const beta = g.status === 'beta' ? `<span class="beta-tag">${T('game.beta')}</span>` : '';
               const review =
-                ready && g.reviewRound ? `<a class="game-review" href="games/${g.slug}/?fallos" data-slug="${g.slug}" hidden></a>` : '';
+                ready && g.reviewRound
+                  ? `<a class="game-review kf-key" href="games/${g.slug}/?fallos" data-slug="${g.slug}" hidden></a>`
+                  : '';
               return `<div class="game-item"><${ready ? 'a href="games/' + g.slug + '/"' : 'div'} class="game-card ${ready ? 'ready' : 'soon'}"><span class="game-icon" aria-hidden="true">${g.emoji}</span><strong>${g.title}${beta}</strong><p>${g.desc}</p><span class="game-bottom"><span>${ready && g.noRecord ? '' : record ? T('game.record', { best: safeCount(record.best), max: safeCount(record.max), plays: safeCount(record.plays) }) : T(ready ? 'game.first' : 'game.wip')}</span><span class="${ready ? 'game-go' : 'soon-label'}">${T(ready ? 'game.play' : 'game.soon')}</span></span></${ready ? 'a' : 'div'}>${review}</div>`;
             })
             .join('')}</div></div>`;
@@ -1024,7 +1027,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       const g = siteGames.find((x) => x.slug === el.dataset.slug);
       const n = g ? KFMistakes.reviewRows(KF.mistakes(g.slug), today).length : 0;
       el.hidden = n === 0;
-      el.textContent = `🔁 ${n}`;
+      el.replaceChildren(...KFUI.icons(`🔁 ${n}`));
       el.setAttribute('aria-label', T('game.review', { title: g?.title || '', n }));
     }
   }
@@ -1313,7 +1316,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const cls = key === 'all' ? '' : key === 'ua' ? ' cat-ua' : ` ${catClass(key)}`;
     const b = h(
       'button',
-      { type: 'button', className: `cat-chip${cls}` },
+      { type: 'button', className: `cat-chip${cls} kf-key` },
       h('b', { textContent: T.has(`chip.${key}`) ? T(`chip.${key}`) : GROUP[key] }),
       n,
       bar,
@@ -1400,7 +1403,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     packButton($('open-pack'), $('pack-hint'));
     const d = KF.duplicates();
     $('sell-all').hidden = !d;
-    $('sell-all').textContent = T('sell.all', { n: d, coins: dupValue() });
+    putText($('sell-all'), T('sell.all', { n: d, coins: dupValue() }));
     switchCount('football', total, all);
     if (changed) applyFilter();
   }
@@ -1434,7 +1437,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     updateHeads();
     for (const b of $('own-filter').querySelectorAll('[data-own]')) b.setAttribute('aria-pressed', b.dataset.own === ownFilter);
     $('album-empty').hidden = !!shown;
-    $('album-empty').textContent = T(ownFilter === 'mine' ? 'empty.mine' : 'empty.done');
+    putText($('album-empty'), T(ownFilter === 'mine' ? 'empty.mine' : 'empty.done'));
     const list = shownOwned($('album'));
     rove($('album'), list.find((b) => b.tabIndex === 0) || list[0]);
   }
@@ -1505,7 +1508,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       bar.setAttribute('aria-hidden', 'true');
       const b = h(
         'button',
-        { type: 'button', className: 'cat-chip el-chip' },
+        { type: 'button', className: 'cat-chip el-chip kf-key' },
         h(
           'b',
           {},
@@ -1596,7 +1599,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       packButton(x.openBtn, $(`${pre}-pack-hint`));
       const d = KF.duplicates(key);
       $(`${pre}-sell-all`).hidden = !d;
-      $(`${pre}-sell-all`).textContent = T('sell.all', { n: d, coins: x.dupValue() });
+      putText($(`${pre}-sell-all`), T('sell.all', { n: d, coins: x.dupValue() }));
       switchCount(key, total, all);
       if (changed) apply();
     }
@@ -1611,7 +1614,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       for (const [g, c] of Object.entries(chips)) c.b.setAttribute('aria-pressed', g === gFilter);
       for (const b of $(`${pre}-own`).querySelectorAll('[data-own]')) b.setAttribute('aria-pressed', b.dataset.own === own);
       $(`${pre}-empty`).hidden = !!shown;
-      $(`${pre}-empty`).textContent = tx(own === 'mine' ? 'emptyMine' : 'emptyDone');
+      putText($(`${pre}-empty`), tx(own === 'mine' ? 'emptyMine' : 'emptyDone'));
       const list = shownOwned(root);
       rove(root, list.find((b) => b.tabIndex === 0) || list[0]);
     }
@@ -1862,7 +1865,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     if (deal.open) drawDeal();
     dd.classList.toggle('has-dups', cr && (n > 1 || deal.open) && !gift); // narrow screens: a smaller card leaves room for the buttons
     dd.classList.toggle('deal-on', deal.open); // narrow screens: smaller still while the exchanger panel is open
-    $('detail-sell').textContent = T('detail.sell', { coins: c.sell(card.cat) });
+    putText($('detail-sell'), T('detail.sell', { coins: c.sell(card.cat) }));
     $('detail-pos').textContent = gift ? T('gift.title') : at >= 0 ? T(c.pos, { i: at + 1, n: list.length }) : '';
     $('detail-done').hidden = !gift;
     $('detail-new').hidden = !gift?.isNew;
@@ -2292,7 +2295,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   function statusTag(c, card, n) {
     return card.isNew
       ? h('span', { className: 'new-tag', textContent: T('tag.new') })
-      : h('span', { className: 'dup-tag', textContent: T('tag.dup', { n, coins: c.sell(card.cat) }) });
+      : h('span', { className: 'dup-tag' }, ...KFUI.icons(T('tag.dup', { n, coins: c.sell(card.cat) })));
   }
   function showInfo(p) {
     const c = p.col,
@@ -2359,7 +2362,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const can = KF.canBuyPack(),
       need = KF.PACK_PRICE - KF.get().coins;
     $('pack-again').disabled = !can;
-    $('pack-again').textContent = T('pack.again', { price: KF.PACK_PRICE });
+    putText($('pack-again'), T('pack.again', { price: KF.PACK_PRICE }));
     $('again-hint').hidden = can;
     $('again-hint').textContent = T('pack.againNeed', { n: need });
   }
@@ -2513,7 +2516,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     return el;
   }
   function btn(cls, text, fn, key = '') {
-    const b = h('button', { type: 'button', className: cls, textContent: text });
+    const b = h('button', { type: 'button', className: cls }, ...KFUI.icons(text));
     if (key) b.dataset.k = key;
     b.addEventListener('click', fn);
     return b;
@@ -2672,7 +2675,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   function dealDest(ic, title, sub, fn, key) {
     const b = h(
       'button',
-      { type: 'button', className: 'deal-dest', disabled: deal.busy },
+      { type: 'button', className: 'deal-dest kf-key', disabled: deal.busy },
       ic,
       h('span', {}, h('b', { textContent: title }), h('small', { textContent: sub })),
     );
@@ -2684,7 +2687,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
     const p = $('deal-panel');
     repaint(p, () => {
       const kids = [];
-      const back = btn('btn deal-back', T('back'), () => closeDeal(), 'back');
+      const back = btn('btn btn-light', T('back'), () => closeDeal(), 'back');
       const d = deal.done;
       if (d) {
         const msg = h('p', { className: 'deal-msg', textContent: d.text });
@@ -2706,7 +2709,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
               'see',
             ),
           );
-        row.push(btn('btn deal-back', T('tr.ok'), () => closeDeal(), 'back'));
+        row.push(btn('btn btn-light', T('tr.ok'), () => closeDeal(), 'back'));
         kids.push(h('div', { className: 'deal-row' }, ...row));
       } else {
         const g = gate();
@@ -3036,7 +3039,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       const closing = x.status === 'closing';
       const b = h(
         'button',
-        { type: 'button', className: 'tr-row' },
+        { type: 'button', className: 'tr-row kf-key' },
         shirtOf(x.friend),
         text(closing ? T('st.closing', { left: dur((x.closesAt || 0) - now()) }) : T('st.active'), closing ? 'gold' : ''),
         h('span', { className: 'tr-row-go', textContent: T('tr.go') }),
@@ -3101,7 +3104,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       const has = p.exchanger && p.exchanger.status !== 'closed';
       const b = h(
         'button',
-        { type: 'button', className: `player${has ? ' is-has' : ''}`, disabled: S.busy },
+        { type: 'button', className: `player kf-key${has ? ' is-has' : ''}`, disabled: S.busy },
         ...(i < 9 ? [h('kbd', { textContent: String(i + 1) })] : []),
         kit,
         h('b', { textContent: p.name }),
@@ -3575,7 +3578,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   }
   function noteFrame(headKids, bodyKids, acts) {
     tn.replaceChildren(
-      h('div', { className: 'tn-head' }, ...headKids),
+      h('div', { className: 'tn-head kf-band' }, ...headKids),
       h('div', { className: 'tn-body' }, ...bodyKids),
       h('div', { className: 'tn-foot' }, ...acts),
     );
@@ -3614,7 +3617,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       noteFrame(
         [
           avatar,
-          h('span', { className: 'eyebrow', textContent: T('tr.eyebrow') }),
+          h('span', { className: 'eyebrow' }, ...KFUI.icons(T('tr.eyebrow'))),
           h('h2', { id: 'tn-title', textContent: T('iv.title', { name }) }),
         ],
         [h('ul', { className: 'tn-lines' }, ...lines)],
@@ -3713,7 +3716,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       const more = rows.length - MAX;
       noteFrame(
         [
-          h('span', { className: 'eyebrow', textContent: T('tr.eyebrow') }),
+          h('span', { className: 'eyebrow' }, ...KFUI.icons(T('tr.eyebrow'))),
           h('h2', { id: 'tn-title', textContent: T(awards ? 'nt.award' : 'nt.title') }),
         ],
         [
@@ -3829,7 +3832,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
       const btn = user
         ? h(
             'button',
-            { type: 'button', className: 'who-btn', id: 'who-btn' },
+            { type: 'button', className: 'who-btn kf-key', id: 'who-btn' },
             (() => {
               const a = avatar(user);
               a.append(h('i', { className: 'kf-sync-dot' }));
@@ -3849,7 +3852,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
           )
         : h(
             'button',
-            { type: 'button', className: 'who-btn who-login', id: 'who-btn' },
+            { type: 'button', className: 'who-btn who-login kf-key', id: 'who-btn' },
             h('span', { className: 'who-icon', textContent: '👤' }),
             T('who.login'),
           );
@@ -4057,7 +4060,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
         const kit = h('span', { className: 'kit' }, shirt(u));
         const card = h(
           'button',
-          { type: 'button', className: 'player' },
+          { type: 'button', className: 'player kf-key' },
           ...(i < 9 ? [h('kbd', { textContent: i + 1 })] : []),
           kit,
           h('b', { textContent: u.name }),
@@ -4228,7 +4231,7 @@ function askDialog({ icon, title, text, primary, secondary }) {
   const firstColor = () => KFKit.legacyColor({ id: users.reduce((m, u) => Math.max(m, parseInt(u.id, 10) || 0), 0) + 1 });
   const nameInput = $('new-name');
   const avatarBtns = MARKS.map((a, i) => {
-    const b = h('button', { type: 'button', textContent: a });
+    const b = h('button', { type: 'button', className: 'kf-key', textContent: a });
     b.setAttribute('role', 'radio');
     b.addEventListener('click', () => pickAvatar(i));
     return b;

@@ -7,8 +7,6 @@
     uk: {
       title: 'Пенальті-множення — Keeper Fun Games',
       coins: 'Монети',
-      back: '← До каталогу',
-      eyebrow: 'Математика · ⚽',
       h1: 'Пенальті-множення',
       sub: 'Розв’яжи приклад і натисни правильну відповідь у воротах. Попереду 12 ударів!',
       tables: 'Які таблиці тренуємо?',
@@ -37,13 +35,11 @@
       'earned.bonus': 'Зароблено {n} 🪙 (є бонус за {total} голів!)',
       'earned.hint': 'Зароблено {n} 🪙. Додай таблицю 6, 7, 8 чи 9 — і за {total} голів буде бонус!',
       again: 'Ще раз ↗',
-      catalog: 'До каталогу',
+      school: 'До школи',
     },
     es: {
       title: 'Penaltis de multiplicar — Keeper Fun Games',
       coins: 'Monedas',
-      back: '← Al catálogo',
-      eyebrow: 'Mates · ⚽',
       h1: 'Penaltis de multiplicar',
       sub: 'Resuelve la multiplicación y chuta a la respuesta correcta. ¡Tienes 12 penaltis!',
       tables: '¿Qué tablas practicamos?',
@@ -72,7 +68,7 @@
       'earned.bonus': 'Has ganado {n} 🪙 (¡con premio extra por {total} goles!)',
       'earned.hint': 'Has ganado {n} 🪙. Añade la tabla del 6, 7, 8 o 9 y con {total} goles ganarás un premio extra.',
       again: 'Otra vez ↗',
-      catalog: 'Al catálogo',
+      school: 'Al cole',
     },
   });
   document.title = T('title');
@@ -170,7 +166,7 @@
     $('final-score').textContent = `${score} / ${total}`;
     const fin = score === total ? 'fin.perfect' : score > 0 ? 'fin.good' : 'fin.zero';
     const tail = result.bonus ? 'earned.bonus' : result.perfect ? 'earned.hint' : 'earned';
-    $('final-message').textContent = `${T(fin)} ${T(tail, { n: earned, total })}`;
+    $('final-message').replaceChildren(...KFUI.icons(`${T(fin)} ${T(tail, { n: earned, total })}`));
     KFUI.roundResult($('finish'), result);
     if (score > 0) KFUI.confetti();
   }

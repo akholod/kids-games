@@ -2,10 +2,16 @@
    the feedback sheet are the exam engine's; here is only what it does not have. */
 
 /* ---------- Round ---------- */
-.mix-round .play-head{flex-wrap:nowrap;padding-block:4px}
+.mix-round .play-head{flex-wrap:nowrap;padding-block:6px}
+/* the round's own way out (round.js): the mixer is played on the island and on the check page, not behind a header button */
+.play-quit{position:relative;flex:none;width:44px;height:44px;margin-inline:2px;display:grid;place-items:center;border:0;background:#d63f45;color:#fff;font-size:1.3rem;font-weight:900;line-height:1;box-shadow:var(--pix2),inset 0 3px 0 #f3907f,inset 0 -4px 0 #97283c}
+.play-quit:before{content:"";position:absolute;inset:-2px}
+.play-quit:hover{filter:brightness(1.08)}
+.play-quit:active{transform:scale(.96)}
+.play-quit:focus-visible{outline-color:#ffc63e}
 .mix-label{flex:1 1 auto;display:grid;gap:1px;min-width:0;line-height:1.15}
 .mix-subject,.mix-topic{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.mix-subject{color:#bfe6ff;font-size:.78rem;font-weight:800}
+.mix-subject{color:#ffeb90;font-size:.78rem;font-weight:800}
 .mix-topic{font-size:1rem;font-weight:900}
 .mix-count{flex:none;font-weight:900;font-variant-numeric:tabular-nums}
 .mix-round .dots{flex:0 1 300px;flex-wrap:nowrap}
@@ -30,11 +36,11 @@
 /* ---------- Math task ---------- */
 .mix-math .prompt{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 14px;align-items:center}
 .mix-math .prompt-text{font-variant-numeric:tabular-nums}
-.mix-help-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:48px;min-height:44px;padding:4px 14px;border:2px solid #c8d6d9;border-radius:14px;background:#fff;color:var(--ink);font-weight:800;line-height:1.1;box-shadow:0 4px 0 #b9d2e4;transition:transform .14s,background-color .14s,border-color .14s}
-.mix-help-btn:hover{background:#f0f8ff;border-color:#8ec1e2}
-.mix-help-btn:active{transform:scale(.96)}
-.mix-help-btn[aria-expanded=true]{border-color:var(--sea-d);background:#e3f1fc}
-.mix-help{grid-column:1/-1;padding:8px 14px;border-radius:12px;background:#fff;font-weight:700;line-height:1.4;text-wrap:pretty}
+.mix-help-btn{position:relative;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-width:48px;min-height:44px;margin:2px;padding:4px 14px;border:0;background:var(--paper);color:var(--ink);font-weight:800;line-height:1.1;box-shadow:var(--pix2),var(--raised)}
+.mix-help-btn:hover{background:#fff}
+.mix-help-btn:active{transform:scale(.96);box-shadow:var(--pix2),var(--pressed)}
+.mix-help-btn[aria-expanded=true]{background:#bdeaf4;box-shadow:var(--pix2),var(--raised-pick)}
+.mix-help{grid-column:1/-1;padding:8px 14px;background:#f0e8d0;font-weight:700;line-height:1.4;text-wrap:pretty}
 .mix-help p{margin:0}
 .mix-help p+p{margin-top:4px}
 
@@ -42,13 +48,13 @@
 .mix-math .choices:not(.words,.tf) .choice{padding-inline:38px;font-size:1.4rem;font-variant-numeric:tabular-nums;text-align:center}
 
 /* Keypad: equal keys, 4 × 3 on phones, the usual 3 × 4 with ⌫ 0 OK from 760px */
-.mix-pad{--key:52px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;width:min(100%,360px)}
-.mix-key{min-height:var(--key);padding:0;border:2px solid #c8d6d9;border-radius:16px;background:#fff;color:var(--ink);font:900 1.5rem/1 var(--display);font-variant-numeric:tabular-nums;box-shadow:0 4px 0 #d3dfe2;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .12s,background-color .12s,border-color .12s}
-.mix-key:hover:not(:disabled){background:#f0f8ff;border-color:#8ec1e2}
-.mix-key:active:not(:disabled){transform:scale(.96)}
-.mix-key.ok{border-color:var(--green);background:var(--green);color:#fff;font-size:1.2rem;box-shadow:0 4px 0 #0b3021}
-.mix-key.ok:hover:not(:disabled){background:#286c4b;border-color:#286c4b}
-.mix-key:disabled{border-color:#dfe6df;background:#eef1ea;color:#8b9a90;box-shadow:none}
+.mix-pad{--key:52px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;width:min(100%,360px);padding:3px}
+.mix-key{min-height:var(--key);padding:0;border:0;background:var(--paper);color:var(--ink);font:900 1.5rem/1 var(--display);font-variant-numeric:tabular-nums;box-shadow:var(--pix2),var(--raised);touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.mix-key:hover:not(:disabled){background:#fff}
+.mix-key:active:not(:disabled){transform:scale(.96);box-shadow:var(--pix2),var(--pressed)}
+.mix-key.ok{background:#2262aa;color:#fff;font-size:1.2rem;box-shadow:var(--pix2),var(--raised-next)}
+.mix-key.ok:hover:not(:disabled){background:#2a70bd}
+.mix-key:disabled{background:#e6e2d4;color:#6c6980;box-shadow:var(--pix2)}
 .mix-math.is-done .mix-pad{display:none}
 @media(min-width:760px){
   .mix-pad{--key:56px;grid-template-columns:repeat(3,minmax(0,1fr));width:288px}
@@ -60,7 +66,7 @@
 
 /* Number: what is typed; after a miss the right one stands beside it */
 .mix-nums{display:flex;flex-wrap:wrap;justify-content:center;gap:12px}
-.mix-num{display:grid;place-items:center;min-width:200px;min-height:64px;padding:4px 20px;border-radius:16px;background:#fff;box-shadow:inset 0 0 0 3px var(--sea);font:900 2.2rem/1 var(--display);font-variant-numeric:tabular-nums}
+.mix-num{display:grid;place-items:center;min-width:200px;min-height:64px;padding:4px 20px;background:#fff;box-shadow:inset 0 0 0 3px var(--sea);font:900 2.2rem/1 var(--display);font-variant-numeric:tabular-nums}
 .mix-num.is-empty{color:#9aaeb8}
 .mix-num.is-right{background:var(--ok);box-shadow:inset 0 0 0 3px var(--okd)}
 .mix-num.is-wrong{background:var(--miss);box-shadow:inset 0 0 0 3px var(--missd);text-decoration:line-through;text-decoration-thickness:3px}
@@ -68,18 +74,18 @@
 /* Column on squared paper. --cell: three rows of digits (+ letters, line and paddings = 82px) fit the height left; on phones the keypad
    (3 keys and gaps = 172px + 12px) stands below in the same height, and the row never gets wider than the screen. */
 .mix-column{display:grid;gap:12px;justify-items:center;width:100%}
-.mix-sheet{--cell:clamp(40px,min((var(--room) - 266px)/3,(100vw - 90px)/(var(--cols,4) + .8)),58px);padding:10px 18px 14px 12px;border-radius:16px;background-color:#fffef8;background-image:linear-gradient(#cfe0f066 1px,transparent 1px),linear-gradient(90deg,#cfe0f066 1px,transparent 1px);background-size:24px 24px;box-shadow:0 0 0 1px #d5dfe8}
+.mix-sheet{--cell:clamp(40px,min((var(--room) - 266px)/3,(100vw - 90px)/(var(--cols,4) + .8)),58px);padding:10px 18px 14px 12px;background-color:#fffef8;background-image:linear-gradient(#cfe0f066 1px,transparent 1px),linear-gradient(90deg,#cfe0f066 1px,transparent 1px);background-size:24px 24px;box-shadow:0 0 0 1px #d5dfe8}
 .mix-grid{display:grid;grid-template-columns:calc(var(--cell)*.8) repeat(var(--cols),var(--cell));justify-items:center;align-items:center;font-family:var(--display);font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
 .mix-place{height:22px;color:#4a6c98;font-size:.85rem}
 .mix-digit{display:grid;place-items:center;height:var(--cell);font-size:calc(var(--cell)*.64)}
 .mix-sign{color:var(--sea-d)}
-.mix-line{grid-column:1/-1;width:100%;height:4px;margin:2px 0 6px;border-radius:2px;background:var(--ink)}
-.mix-cell{position:relative;display:grid;place-items:center;width:calc(var(--cell) - 6px);height:var(--cell);border-radius:10px;background:#fff;box-shadow:inset 0 0 0 2px #c8d6d9;font-size:calc(var(--cell)*.64)}
+.mix-line{grid-column:1/-1;width:100%;height:4px;margin:2px 0 6px;background:var(--ink)}
+.mix-cell{position:relative;display:grid;place-items:center;width:calc(var(--cell) - 6px);height:var(--cell);background:#fff;box-shadow:inset 0 0 0 2px #c8d6d9;font-size:calc(var(--cell)*.64)}
 .mix-cell.is-next{background:#e3f1fc;box-shadow:inset 0 0 0 3px var(--sea)}
 .mix-cell.is-right{background:var(--ok);box-shadow:inset 0 0 0 2px var(--okd)}
 .mix-cell.is-fixed{background:var(--miss);box-shadow:inset 0 0 0 2px var(--missd)}
 /* the digit that was typed, crossed out in the corner of the right one */
-.mix-cell s{position:absolute;top:-7px;right:-7px;min-width:22px;padding:3px 5px;border-radius:8px;background:#fff;box-shadow:0 0 0 1.5px var(--missd);color:#8a5a00;font-size:.88rem;text-align:center;text-decoration-thickness:2px}
+.mix-cell s{position:absolute;top:-7px;right:-7px;min-width:22px;padding:3px 5px;background:#fff;box-shadow:0 0 0 1.5px var(--missd);color:#8a5a00;font-size:.88rem;text-align:center;text-decoration-thickness:2px}
 @media(min-width:760px){
   .mix-column{grid-template-columns:auto auto;justify-content:center;align-items:center;gap:40px}
   .mix-math.is-done .mix-column{grid-template-columns:auto}

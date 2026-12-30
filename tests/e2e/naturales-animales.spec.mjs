@@ -40,12 +40,13 @@ const OPT_LABEL = {
   invertebrado: 'invertebrado',
 };
 
-test('hub: eight stations, the jeep hero with 8 empty photos, the exam card warns about the flat tyre', async ({ page }) => {
+test('hub: eight stations, the jeep hero with 8 empty photos, the exam card warns about the flat tyre', async ({ page, isMobile }) => {
   await open(page, URL);
   await expect(page.locator('#stations .station')).toHaveCount(8);
   await expect(page.locator('#hub h1')).toHaveText('Expedición safari');
   const hero = page.locator('#hero-art svg.na-hero');
-  await expect(hero).toBeVisible();
+  // a phone has no picture on the hub: the stations come first (KG-24)
+  if (!isMobile) await expect(hero).toBeVisible();
   await expect(hero).toHaveAttribute('data-passed', '0');
   await expect(page.locator('#hero-art g.na-photo')).toHaveCount(8);
   await expect(page.locator('#hero-art g.na-photo.is-on')).toHaveCount(0);

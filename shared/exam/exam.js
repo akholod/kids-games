@@ -31,7 +31,6 @@
   /** @type {ExamStrings} */
   const DEFAULT_STRINGS = {
     coins: 'Monedas',
-    back: '← Juegos',
     stationsTitle: 'Estaciones',
     examEyebrow: 'Partido final',
     examTitle: 'Examen final',
@@ -873,13 +872,7 @@
     root.replaceChildren(
       h(
         'div',
-        { class: 'game-top' },
-        h('a', { class: 'back-link', href: '../../', text: T('back') }),
-        unit.subject && h('span', { class: 'eyebrow muted', text: unit.subject }),
-      ),
-      h(
-        'div',
-        { class: 'panel' },
+        { class: 'panel kf-panel' },
         h(
           'section',
           { class: 'hub', id: 'hub' },
@@ -890,7 +883,8 @@
               'div',
               {},
               unit.unitLabel && h('p', { class: 'eyebrow', text: unit.unitLabel }),
-              h('h1', { text: unit.title }),
+              // the header's sign shows it
+              h('h1', { class: 'kf-sr', text: unit.title }),
               unit.intro && h('p', { text: unit.intro }),
               h('div', { class: 'tally', id: 'tally' }),
             ),
@@ -905,16 +899,6 @@
           h(
             'div',
             { class: 'play-head' },
-            // The page's «← back» row is hidden while playing (it costs a whole row on laptops): this asks like Esc does.
-            h('button', {
-              class: 'play-quit',
-              type: 'button',
-              id: 'play-quit',
-              'aria-label': T('backBtn'),
-              title: T('backBtn'),
-              text: '←',
-              onclick: () => askQuit(),
-            }),
             h('span', { class: 'label', id: 'play-label' }),
             h('div', { class: 'dots', id: 'dots', 'aria-hidden': 'true' }),
             h('span', { class: 'cards', id: 'cards', 'aria-label': T('cardsLabel') }),
@@ -1005,7 +989,7 @@
         'div',
         {},
         h('p', { class: 'eyebrow', text: T('examEyebrow') }),
-        h('h2', {}, `${EXAM.icon || '🏆'} `, h('span', { text: EXAM_TITLE })),
+        h('h2', {}, KFUI.icons(`${EXAM.icon || '🏆'} `), h('span', { text: EXAM_TITLE })),
         h('p', { id: 'exam-info' }),
         h('div', { class: 'exam-best', id: 'exam-best', hidden: true }),
       ),
@@ -1077,7 +1061,7 @@
       const stars = STATIONS.reduce((n, s) => n + (data.st[s.id]?.stars || 0), 0);
       $('tally').replaceChildren(
         h('span', { text: T('tallyPassed', { n: passed, total: STATIONS.length }) }),
-        h('span', { text: T('tallyStars', { n: stars, total: STATIONS.length * 3 }) }),
+        h('span', {}, KFUI.icons(T('tallyStars', { n: stars, total: STATIONS.length * 3 }))),
         // replaceChildren keeps a `false` as text: only add the button where the log is kept
         ...(MISTAKES
           ? [
@@ -1533,6 +1517,12 @@
         textBtn = null;
       }
       showScreen(name);
+      // One way back, in the header: from a round (it asks, like Esc) and from a reading to the stations, else to the school.
+      // The mistakes screen takes the button itself (mistakes.js).
+      if (name === 'play') KFUI.setBack({ label: T('backBtn'), run: () => askQuit() });
+      else if (name === 'read') KFUI.setBack({ label: T('backBtn'), run: () => toHub() });
+      else if (name !== 'mistakes') KFUI.setBack(null);
+      if (name !== 'mistakes') KFUI.setTitle(null);
     };
 
     // From the intro dialog (`read`) a station with a text first shows it; «again» and the test hook go straight to the questions.
@@ -1578,7 +1568,7 @@
       if (session.mode === 'review') {
         const st = stationOf(task.station);
         $('play-label').replaceChildren(
-          h('span', { class: 'label-title', text: `${T('reviewLabel')} · ` }),
+          h('span', { class: 'label-title' }, KFUI.icons(`${T('reviewLabel')} · `)),
           h('span', { class: 'label-station', style: `--hue:${hueOf(task.station)}`, text: `${st.icon} ${st.title}` }),
           ' · ',
           h('b', { text: `${session.index + 1}/${n}` }),
@@ -1735,7 +1725,7 @@
           h(
             'button',
             { class: 'btn btn-light', type: 'button', id: 'var-btn', disabled: poor, onclick: useVar },
-            T('varBtn', { n: VAR_COST }),
+            KFUI.icons(T('varBtn', { n: VAR_COST })),
           )
         );
         actions.append(varBtn);
@@ -1926,7 +1916,7 @@
       const el = $('finish');
       el.dataset.review = '1';
       el.replaceChildren(
-        h('p', { class: 'eyebrow', text: T('reviewLabel') }),
+        h('p', { class: 'eyebrow' }, KFUI.icons(T('reviewLabel'))),
         h('h1', { id: 'review-done', text: T('reviewDone') }),
         h('div', { class: 'score-pill' }, `${score} / ${n}`, h('small', { text: T('scoreIcon') })),
         // one tile per question: its station's icon, ✓ right or ↻ to practise again (the text above already says the score)
@@ -1937,7 +1927,7 @@
             h('li', { class: session.results[i] ? 'ok' : 'again', style: `--i:${i}`, text: stationOf(t.station)?.icon || '•' }),
           ),
         ),
-        h('p', { class: 'msg', id: 'review-result', text: T('reviewResult', { score, n, coins }) }),
+        h('p', { class: 'msg', id: 'review-result' }, KFUI.icons(T('reviewResult', { score, n, coins }))),
         h(
           'div',
           { class: 'actions' },
@@ -2018,10 +2008,11 @@
             [0, 1, 2].map((i) => starSvg(i < stars)),
           ),
           h('div', { class: 'score-pill' }, `${score} / ${max}`, h('small', { text: T('scoreIcon') })),
-          h('p', {
-            class: 'msg',
-            text: `${passed ? T('stationGreat') : T('stationKeep', { need, n: max })} ${T('stationMsg', { coins })}${bonus}`,
-          }),
+          h(
+            'p',
+            { class: 'msg' },
+            KFUI.icons(`${passed ? T('stationGreat') : T('stationKeep', { need, n: max })} ${T('stationMsg', { coins })}${bonus}`),
+          ),
           h('div', { class: 'actions' }, buttons),
         );
         if (stars >= 2) KFUI.confetti();
@@ -2055,10 +2046,13 @@
           ),
           h('br'),
           h('div', { class: 'score-pill' }, `${score} / ${max}`, h('small', { text: T('scoreIcon') })),
-          h('p', {
-            class: 'msg',
-            text: `${g.i >= 4 ? T('examMsgTop') : g.i >= 2 ? T('examMsgOk') : T('examMsgLow')} ${session.cards ? T('examCards', { y, r }) : T('noCards')} ${T('stationMsg', { coins })}${bonus}`,
-          }),
+          h(
+            'p',
+            { class: 'msg' },
+            KFUI.icons(
+              `${g.i >= 4 ? T('examMsgTop') : g.i >= 2 ? T('examMsgOk') : T('examMsgLow')} ${session.cards ? T('examCards', { y, r }) : T('noCards')} ${T('stationMsg', { coins })}${bonus}`,
+            ),
+          ),
           h('div', { class: 'report' }, h('h2', { text: T('byTopic') }), rows),
           h(
             'div',
@@ -2075,22 +2069,31 @@
     };
 
     // ---------- Renderer context ----------
-    const ctx = makeCtx({
-      unit,
-      art,
-      types,
-      T,
-      resolve,
-      answered: () => !session || !!session.answered,
-      setKeys: (onKey) => {
-        ctrl = { onKey };
-      },
-    });
+    // One per task: an answer that comes late (a talk, a pause) must not answer the task that is on the screen by then.
+    let shown = 0;
+    const taskCtx = () => {
+      const mine = ++shown;
+      const isGone = () => mine !== shown;
+      return makeCtx({
+        unit,
+        art,
+        types,
+        T,
+        resolve: (correct, info) => {
+          if (!isGone()) resolve(correct, info);
+        },
+        answered: () => isGone() || !session || !!session.answered,
+        setKeys: (onKey) => {
+          if (!isGone()) ctrl = { onKey };
+        },
+      });
+    };
 
     const renderTask = (/** @type {ExamTask} */ task) => {
       const work = $('work');
       work.replaceChildren();
       ctrl = null;
+      const ctx = taskCtx();
       (types[task.type] || types.choice)(task, work, ctx);
     };
 

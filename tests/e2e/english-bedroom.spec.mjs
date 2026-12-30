@@ -1,7 +1,7 @@
 // «Bedroom» (English, Open Up 3 Unit 2): the two speaking task types (guessRoom, sorry) with a fake microphone, the fallbacks
 // (tiles / options), station rounds, the exam and the Spanish site. Expected lines come from the teacher's speaking sheet
 // (books/english/SPEAKING (2).pdf) and .pi/plan-english-bedroom.md, not from the game.
-import { test, expect, open, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, record, purse, backButton, expectNoCyrillic } from './helpers.mjs';
 import { examPlayer, unitPage } from './drivers.mjs';
 import {
   fakeSpeech,
@@ -341,6 +341,31 @@ for (const id of ['guess', 'sorry']) {
     expect(await page.evaluate((st) => KF.gameData('english-bedroom').st[st], id)).toMatchObject({ best: 4, max: 4, plays: 1 });
   });
 }
+
+// The talk after a won guess answers about a second later: by then a quick child is in another station, whose question must stay open.
+test('money: a guess won, then quickly another station: its first question waits for an answer, no coin', { tag: '@laptop' }, async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await start(page, { mode: 'none' });
+  const guess = await taskWhere(page, 'guessRoom', (t) => t.role === 'ask' && t.set === 'exam');
+  await page.evaluate((t) => __eb.play([t, t]), guess);
+  await page.clock.runFor(1000);
+  const secret = await game(page).getAttribute('data-secret');
+  for (const value of ['room', secret]) await page.locator(`#eb-chips .eb-chip[data-value="${value}"]`).click();
+  await page.locator('#eb-ask').click();
+  await expect(game(page)).toHaveAttribute('data-phase', 'won');
+  await page.clock.runFor(200);
+  await backButton(page).click();
+  await page.locator('#stations .station').first().click();
+  await page.locator('#intro-go').click();
+  await expect(page.locator('#play')).toBeVisible();
+  await page.clock.runFor(3000);
+  expect(await page.evaluate(() => __eb.session.station)).toBe('things');
+  expect(await page.evaluate(() => __eb.session.answered)).toBe(false);
+  expect(await purse(page)).toBe(0);
+});
 
 test('the exam to the finish: speaking tasks by voice, the rest by the driver; full score', { tag: '@laptop' }, async ({ page, tap }) => {
   test.setTimeout(180_000);

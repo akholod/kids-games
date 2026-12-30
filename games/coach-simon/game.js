@@ -8,8 +8,6 @@
     uk: {
       title: 'Тренер-Саймон — Keeper Fun Games',
       coins: 'Монети',
-      back: '← До каталогу',
-      eyebrow: 'Тренування воротаря',
       h1: 'Тренер-Саймон',
       lead: 'Ти — воротар, у воротах світяться вогники, а тренер свистить. Ліво й право — як у тебе.',
       'mode.aria': 'Режим гри',
@@ -67,13 +65,11 @@
       'fin.record': '🏅 Новий рекорд!',
       again: 'Ще раз ↻',
       change: 'Змінити режим',
-      catalog: 'До каталогу',
+      school: 'До школи',
     },
     es: {
       title: 'Simón dice — Keeper Fun Games',
       coins: 'Monedas',
-      back: '← Al catálogo',
-      eyebrow: 'Entreno de portero',
       h1: 'Simón dice',
       lead: 'Tú eres el portero: en la portería se encienden luces y el entrenador pita. Izquierda y derecha son las tuyas.',
       'mode.aria': 'Modo de juego',
@@ -131,7 +127,7 @@
       'fin.record': '🏅 ¡Nuevo récord!',
       again: 'Otra vez ↻',
       change: 'Cambiar modo',
-      catalog: 'Al catálogo',
+      school: 'Al cole',
     },
   });
   document.title = T('title');
@@ -641,14 +637,14 @@
     show('finish');
     KFUI.roundResult($('finish'), res);
     const perfect = score === ROUND;
-    $('finish-art').textContent = perfect ? '🏆' : mode === 'memory' ? '🚦' : '🧤';
+    $('finish-art').replaceChildren(...KFUI.icons(perfect ? '🏆' : mode === 'memory' ? '🚦' : '🧤'));
     $('finish-mode').textContent =
       `${T(`mode.${mode}`)} · ${T(`lvl.${level}`)}${mode === 'commands' ? ` · ${lang === 'mix' ? 'ES + EN' : lang.toUpperCase()}` : ''}`;
     $('finish-title').textContent = T(perfect ? 'fin.perfect' : 'fin.title');
     $('final-score').textContent = `${score} / ${ROUND}`;
     $('record').hidden = !(record && prev > 0);
     const earned = res.credited;
-    $('final-message').textContent = [
+    const message = [
       T(perfect ? `fin.${mode === 'memory' ? 'mem' : 'cmd'}.top` : score >= 6 ? 'fin.good' : 'fin.ok'),
       T('fin.earned', { n: earned }),
       res.bonus ? T('fin.bonus', { n: res.bonus }) : '',
@@ -656,6 +652,7 @@
     ]
       .filter(Boolean)
       .join(' ');
+    $('final-message').replaceChildren(...KFUI.icons(message));
     if (perfect || (record && prev > 0)) KFUI.confetti();
     $('again').focus({ preventScroll: true });
   }
@@ -738,7 +735,7 @@
         return true;
       },
     }),
-    // Esc: from the round back to the intro (nothing to lose), from the intro / finish to the catalog.
+    // Esc: from the round back to the intro (nothing to lose), from the intro / finish to the school.
     onEscape: () => {
       if (screen === 'play') leave();
       else location.href = '../../';

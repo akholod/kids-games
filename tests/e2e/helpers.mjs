@@ -127,8 +127,38 @@ export const expectSettledOnce = async (page, { wallet0, held, credited }) => {
   expect(await openRound(page), 'no purse after the finish').toBeNull();
 };
 
+// The one way back of a page with the school's look (KG-24): to the school, or out of a screen inside the page (KFUI.setBack).
+export const backButton = (page) => page.locator('.site-header a.kf-back');
+/** The button ignores the second press of a double one: 0.4 s after it left a screen (shared/kf-ui.js). Before the next press on purpose. */
+export const notDouble = (page) => page.waitForTimeout(450);
+// Its words when it leads to the school, by the language of the site.
+export const TO_SCHOOL = { uk: 'До школи', es: 'Al cole' };
+/** home/pixel.js that writes the words of every picture on its canvas: `data-words`, the lines of the sign. */
+export const readableSigns = (page) =>
+  page.route(/\/home\/pixel\.js$/, (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `import { Pixels as Real } from '/home/pixel.js?real';
+        export * from '/home/pixel.js?real';
+        export class Pixels extends Real {
+          text(words, ...rest) { (this.lines ||= []).push(words); return super.text(words, ...rest); }
+          toCanvas(...options) { const canvas = super.toCanvas(...options); canvas.dataset.words = (this.lines || []).join(' '); return canvas; }
+        }`,
+    }),
+  );
 // The shared «Вийти з матчу?» dialog (KFUI.confirmLeave).
 export const leaveDialog = (page) => page.locator('dialog.kf-leave');
+// Two keys within one frame, faster than any hand. (1) A focused button that has just been hidden keeps the focus until the next frame:
+// Enter would press it. (2) A dialog is closed at once, but its `close` event, where the page takes the answer, comes a moment later.
+export const focusSettled = (page) => page.waitForFunction(() => document.activeElement?.checkVisibility() ?? true);
+/** Closes the dialog with `act` and waits for its `close` event. */
+export const closing = async (dialog, act) => {
+  await dialog.evaluate((d) => {
+    window.__closed = new Promise((done) => d.addEventListener('close', () => done(true), { once: true }));
+  });
+  await act();
+  await dialog.page().evaluate(() => window.__closed);
+};
 export const pursePill = (page) => page.locator('.site-header .kf-purse');
 export const record = (page, slug) => page.evaluate((s) => KF.get().games[s] || null, slug);
 

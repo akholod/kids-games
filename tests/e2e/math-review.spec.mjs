@@ -2,7 +2,7 @@
 // Expected values: .pi/plan-math-review.md (§1 pool, §2 plan, §3 answers / coins / hints, §4 UI and strings, §5 catalog, §6 tests)
 // and the user's decisions (one fresh task per skill, ≤ 8 skills; in review only, opening 🇺🇦 / 💡 before answering = 's').
 // The log is seeded with KF.mistake at fixed clock times (page.clock.setFixedTime), so days and the order stamps lr / lw are known.
-import { test, expect, open, coins, record, expectNoCyrillic, purse, openRound, leaveDialog } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, purse, openRound, leaveDialog, backButton } from './helpers.mjs';
 import { solveMathTask } from './drivers.mjs';
 
 const SLUG = 'math-exam';
@@ -352,10 +352,10 @@ test('leaving a review round with a coin in the purse (warning → «Вийти�
   await next(page, tap);
   await answer(page, tap);
   expect(await purse(page)).toBe(1);
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   await expect(leaveDialog(page)).toHaveJSProperty('open', true);
   await tap(leaveDialog(page).locator('[data-yes]'));
-  await expect(page.locator('#tab-games')).toBeVisible(); // the catalog
+  await expect(page.locator('#hub')).toBeVisible(); // its stations
   expect(await coins(page)).toBe(c0);
   expect(await openRound(page)).toBeNull();
   expect(await units(page)).toBe(1);

@@ -19,6 +19,8 @@
       'test.sync.short': 'Тест',
       'test.sync.long': 'Тест-режим: гравець і прогрес живуть лише в цій вкладці, на сервер нічого не йде.',
       'test.exit': 'Вийти',
+      'test.short': 'Тест',
+      school: 'До школи',
       'purse.label': 'за матч',
       'purse.aria': 'Монети цього матчу: {n}. Вони стануть твоїми, коли дограєш до кінця.',
       'settle.text': 'тепер твої!',
@@ -47,6 +49,8 @@
       'sync.expired.long': 'Escribe tu PIN otra vez para que tu progreso se guarde.',
       'test.label': '🧪 Modo de prueba · el progreso no se guarda',
       'test.exit': 'Salir',
+      'test.short': 'Prueba',
+      school: 'Al cole',
       'test.sync.short': 'Prueba',
       'test.sync.long': 'Modo de prueba: el jugador y el progreso solo viven en esta pestaña, no se envía nada al servidor.',
       'purse.label': 'en el partido',
@@ -67,6 +71,33 @@
    * @param {string} key @param {Record<string, unknown>} [vars] */
   const word = (key, vars) => T(document.documentElement.dataset?.kfRound === 'round' ? `round.${key}` : key, vars);
   const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const SCRIPT = /** @type {HTMLScriptElement | null} */ (document.currentScript);
+  // Emoji that shared code draws as the school's pixel icons (kf.css `kf-ico`); the emoji stays in the text.
+  const ICONS = { '🪙': 'coin', '⭐': 'star', '🏆': 'awards', '🏅': 'awards', '🔁': 'review', '📒': 'album' };
+  /** A text as children for an element, those emoji wrapped: textContent stays the same. @param {string} text @returns {(string | Node)[]} */
+  const icons = (text) =>
+    String(text)
+      .split(/([+−]?\d+ 🪙|🪙|⭐|🏆|🏅|🔁|📒)/u)
+      .filter(Boolean)
+      .map((part) => {
+        const name = ICONS[/** @type {keyof typeof ICONS} */ (part)];
+        if (name) {
+          const el = document.createElement('kf-ico');
+          el.dataset.icon = name;
+          el.textContent = part;
+          return el;
+        }
+        if (!part.endsWith(' 🪙') || !/^[+−]?\d+ 🪙$/u.test(part)) return part;
+        const price = document.createElement('span'); // «60 🪙» never breaks in two
+        price.className = 'kf-n';
+        price.append(part.slice(0, -2), ...icons('🪙'));
+        return price;
+      });
+  /** Writes a text into an element, those emoji as icons. @param {HTMLElement} el @param {string} text */
+  const write = (el, text) => {
+    el.textContent = text;
+    el.replaceChildren?.(...icons(text));
+  };
   const stack = document.createElement('div');
   stack.className = 'kf-toast-stack';
   stack.setAttribute('role', 'status');
@@ -84,18 +115,34 @@
     const target = modal || document.body;
     if (el.parentNode !== target) target.append(el);
   }
-  function toast(message, kind = '') {
+  // Where the page leaves no free wall beside it a toast lies over the header (kf.css), so they come one after the other there.
+  const isNarrow = () => matchMedia('(max-width: 1279px), (max-height: 480px)').matches;
+  /** @type {HTMLElement[]} */
+  const waiting = [];
+  /** @param {HTMLElement} node */
+  function showToast(node) {
     host(stack);
-    const node = document.createElement('div');
-    node.className = `kf-toast ${kind}`;
-    node.textContent = message;
     stack.append(node);
     // Keep celebrations visible without covering the match on small screens.
     while (stack.children.length > 2) stack.firstElementChild.remove();
-    setTimeout(() => {
-      node.classList.add('out');
-      setTimeout(() => node.remove(), 300);
-    }, 2300);
+    setTimeout(
+      () => {
+        node.classList.add('out');
+        setTimeout(() => {
+          node.remove();
+          const next = waiting.shift();
+          if (next) showToast(next);
+        }, 300);
+      },
+      waiting.length ? 1700 : 2300,
+    );
+  }
+  function toast(message, kind = '') {
+    const node = document.createElement('div');
+    node.className = `kf-toast ${kind}`;
+    write(node, message);
+    if (stack.children.length && isNarrow()) waiting.push(node);
+    else showToast(node);
   }
   function confetti() {
     if (reduced()) return;
@@ -234,6 +281,7 @@
       const name = SOUND_NAMES[document.documentElement.lang === 'es' ? 'es' : 'uk'][sfx.muted ? 1 : 0];
       for (const b of buttons) {
         b.textContent = sfx.muted ? '🔇' : '🔊';
+        b.dataset.muted = String(sfx.muted);
         b.title = name;
         b.setAttribute('aria-label', b.title);
       }
@@ -322,6 +370,7 @@
     bar.setAttribute('role', 'note');
     const label = document.createElement('span');
     label.textContent = T('test.label');
+    label.dataset.short = T('test.short'); // the tag shows this word only (kf.css)
     const exit = document.createElement('a');
     exit.href = `${location.pathname}?parent=off`;
     exit.textContent = T('test.exit');
@@ -390,7 +439,7 @@
     row.setAttribute('role', 'status');
     const amount = document.createElement('b');
     amount.className = 'kf-settle-amount';
-    amount.textContent = `+${credited} 🪙`;
+    write(amount, `+${credited} 🪙`);
     const text = document.createElement('span');
     text.textContent = T('settle.text');
     row.append(amount, ' ', text);
@@ -430,7 +479,7 @@
       const fly = document.createElement('div');
       fly.className = 'kf-fly';
       fly.setAttribute('aria-hidden', 'true');
-      fly.textContent = amount.textContent;
+      write(fly, amount.textContent || '');
       fly.style.left = `${from.left}px`;
       fly.style.top = `${from.top}px`;
       host(fly);
@@ -522,17 +571,149 @@
         return;
       }
       leaveDialog ||= buildLeaveDialog();
-      /** @type {HTMLElement} */ (leaveDialog.querySelector('.kf-leave-stake')).textContent = `+${n} 🪙`;
+      write(/** @type {HTMLElement} */ (leaveDialog.querySelector('.kf-leave-stake')), `+${n} 🪙`);
       kfg.confirm(leaveDialog, { onYes: () => done(true), onNo: () => done(false), focus: 'no' });
     });
     return leaving;
   }
 
-  // Ordinary same-tab clicks on «back to catalog» links and the header brand ask first while the purse holds coins.
+  // ---- The header of the pages behind the school's doors (KG-24): one way back and the title on a sign ----
+  //   <header class="site-header"> … <a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true">
+  // A screen inside the page takes the button over with setBack({ label, run }); setBack(null) gives it back to the school.
+  const [header] = document.querySelectorAll('.site-header');
+  const backLink = /** @type {HTMLAnchorElement | null} */ (header?.querySelector('a.kf-back') ?? null);
+  const board = /** @type {HTMLElement | null} */ (header?.querySelector('.kf-board') ?? null);
+  /** @type {{ label: string, run: () => void } | null} */
+  let step = null;
+  const drawBack = () => {
+    if (!backLink) return;
+    const label = step ? step.label : T('school');
+    const word = backLink.querySelector('span');
+    if (word) word.textContent = label;
+    backLink.setAttribute('aria-label', label);
+    // the school is named in the language of the site, a screen of the page in the language of the page
+    if (step) backLink.removeAttribute('lang');
+    else backLink.lang = KF.lang;
+  };
+  /** The second press of a double one, when the first has left a screen and given the button its other meaning: it would leave the page. */
+  const DOUBLE_MS = 400;
+  let pressedAt = Number.NEGATIVE_INFINITY;
+  let isChanged = false;
+  /** @param {{ label: string, run: () => void } | null} next */
+  const setBack = (next) => {
+    step = next;
+    isChanged = true;
+    drawBack();
+  };
+  backLink?.addEventListener('click', (e) => {
+    // with a modifier the link stays a link: the school opens in another tab and the round goes on
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (isChanged && e.timeStamp - pressedAt < DOUBLE_MS) return e.preventDefault();
+    if (!step) return;
+    e.preventDefault();
+    pressedAt = e.timeStamp;
+    isChanged = false; // until the screen is left: at once or a moment later
+    step.run();
+  });
+
+  // The title sign. The page keeps its own <h1> for screen readers; the sign shows the same words in the school's pixel letters,
+  // plain text when a letter is missing, it does not fit or the module does not come. The board has a fixed size: nothing shifts.
+  let pageTitle = '';
+  /** @type {string | null} */
+  let screenTitle = null;
+  let lettered = '';
+  /** @typedef {typeof import('../home/pixel.js').Pixels} PixelsClass */
+  /** @returns {Promise<PixelsClass | null>} null = not here (yet): plain text */
+  const loadPixels = () =>
+    Promise.race([
+      import(new URL('../home/pixel.js', SCRIPT?.src).href).then(
+        (m) => /** @type {PixelsClass} */ (m.Pixels),
+        () => null,
+      ),
+      new Promise((resolve) => setTimeout(resolve, 1500, null)),
+    ]);
+  /** The words in pixel letters, at the first size that fits. @param {PixelsClass} Pixels @param {string} words @param {number} room */
+  const letter = (Pixels, words, room) => {
+    const text = words.toLocaleUpperCase('uk');
+    const ruler = new Pixels(8, 14);
+    for (const ch of new Set(text.replaceAll(' ', ''))) {
+      ruler.ink.fill(0);
+      ruler.text(ch, 0, 4, 'k0');
+      if (!ruler.ink.some(Boolean)) return null; // the font has no such letter
+    }
+    /** @type {[number, number][]} scale, lines */
+    const tries =
+      innerWidth < 620
+        ? [
+            [2, 1],
+            [2, 2],
+          ]
+        : [
+            [3, 1],
+            [2, 1],
+            [2, 2],
+          ];
+    for (const [scale, lines] of tries) {
+      const most = Math.floor(room / scale);
+      const rows = [''];
+      // no lookbehind here: Safari before 16.4 cannot read a file that has one
+      for (const part of text.match(/[^ -]+-?|-/g) || []) {
+        const last = rows[rows.length - 1];
+        const longer = last ? `${last}${last.endsWith('-') ? '' : ' '}${part}` : part;
+        if (!last || ruler.textWidth(longer) <= most) rows[rows.length - 1] = longer;
+        else rows.push(part);
+      }
+      if (rows.length > lines || rows.some((row) => ruler.textWidth(row) > most)) continue;
+      const picture = new Pixels(Math.max(...rows.map((row) => ruler.textWidth(row))), rows.length * 11 - 1);
+      rows.forEach((row, i) => picture.text(row, 0, i * 11 + 3, 'k0'));
+      const canvas = picture.toCanvas({});
+      Object.assign(canvas.style, { width: `${picture.width * scale}px`, height: `${picture.height * scale}px` });
+      return canvas;
+    }
+    return null;
+  };
+  const drawTitle = async () => {
+    if (!board) return;
+    const words = (screenTitle ?? pageTitle)
+      .replace(/\p{Extended_Pictographic}|\u{FE0F}/gu, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    const room = board.clientWidth - (innerWidth < 620 ? 22 : 30); // the padding and the frame of the sign (kf.css)
+    if (room < 0) return; // behind the school: drawn when the header comes into view
+    const now = `${words}|${room}|${innerWidth < 620}`;
+    if (now === lettered) return;
+    lettered = now;
+    if (!words) return board.replaceChildren();
+    const Pixels = await loadPixels();
+    if (now !== lettered) return;
+    const canvas = Pixels && letter(Pixels, words, room);
+    const sign = document.createElement('span');
+    sign.className = canvas ? 'kf-sign' : 'kf-sign is-text';
+    sign.append(canvas || words);
+    // a phone in a round with coins has no room for words cut in the middle: the screen names itself below
+    board.replaceChildren(...(canvas || room > 80 ? [sign] : []));
+  };
+  /** The title of a screen inside the page; null = the page's own again. @param {string | null} text */
+  const setTitle = (text) => {
+    screenTitle = text;
+    drawTitle();
+  };
+  if (board) {
+    // after every script of the page: the <h1> is built (exam units) and translated
+    const start = () => {
+      pageTitle = document.querySelector('main h1')?.textContent || '';
+      new ResizeObserver(() => drawTitle()).observe(board);
+    };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  }
+  drawBack();
+
+  // Ordinary same-tab clicks on the way back to the school ask first while the purse holds coins.
   document.addEventListener('click', (e) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     const a = e.target instanceof Element ? e.target.closest('a[href]') : null;
-    if (!(a instanceof HTMLAnchorElement) || !a.matches('a[href="../../"], .back-link, .site-header .brand')) return;
+    if (!(a instanceof HTMLAnchorElement) || !a.matches('a[href="../../"], a.kf-back')) return;
     if ((a.target && a.target !== '_self') || a.hasAttribute('download')) return;
     if (!purseOf(round())) return;
     e.preventDefault();
@@ -544,6 +725,6 @@
   updateCoins();
   soundButtons();
   testRibbon();
-  const api = { toast, confetti, updateCoins, updateSync, SYNC, updatePurse, roundResult, confirmLeave };
+  const api = { toast, confetti, updateCoins, updateSync, SYNC, updatePurse, roundResult, confirmLeave, setBack, setTitle, icons };
   window.KFUI = api;
 })();

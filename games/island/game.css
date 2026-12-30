@@ -3,7 +3,25 @@
 html{background:#38b3d8}
 html[data-light=evening]{background:#1b3874}
 html:not(.is-round),html:not(.is-round) body{height:100%;overflow:hidden;overscroll-behavior:none}
-.kf-test-ribbon{display:none}
+body>.kf-test-ribbon{display:none}
+
+/* ---------- Colours and buttons of the island: round and soft, unlike the school's (kf.css); a round, the leave question and the
+   toasts look like in the school ---------- */
+:root{--ink:#122b24;--muted:#557066;--paper:#fffdf5;--line:#dce4d4;--green:#174d37;--pitch:#236c43;--gold:#ffc448}
+:where(.isl) .btn{border-radius:16px;background:var(--lime);font-size:1rem;box-shadow:0 5px 0 #85ad3d;transition:transform .16s ease,box-shadow .16s ease,background-color .16s ease}
+:where(.isl) .btn:hover:not(:disabled){background:#dafb8e;transform:translateY(-2px)}
+:where(.isl) .btn:active:not(:disabled){transform:scale(.96);box-shadow:0 2px 0 #85ad3d}
+:where(.isl) .btn:disabled{background:#e0e7d7;color:#6e8073;box-shadow:none}
+:where(.isl) .btn-light{background:#fff;box-shadow:0 5px 0 #cdd7c8}
+:where(.isl) .btn-light:active:not(:disabled){box-shadow:0 2px 0 #cdd7c8}
+.isl .kf-settle{padding:5px 16px 5px 5px;border-radius:100px;background:#fff3cf;color:#6b4300}
+.isl .kf-settle-amount{border-radius:100px;box-shadow:0 3px 0 #d89a1c}
+.isl-top .coin-pill{padding:0 16px;border-radius:100px;background:#fff;color:var(--ink)}
+.isl-top .coin-pill [data-kf-coins]{font-size:1.14rem}
+.isl-top .kf-purse{margin:0 -8px 0 3px;padding:5px 11px 5px 9px;border-color:#e0a526;border-radius:100px;background:#fff3cf;color:#6b4300}
+.isl-top .kf-sound{margin:0;font-size:1.35rem;line-height:1}
+.isl-top .kf-sound:before{content:none}
+@media(max-width:600px){.isl-top .coin-pill{padding:0 12px}}
 .isl,.isl-top{--edge:12px;--top:max(var(--edge),env(safe-area-inset-top));--low:max(var(--edge),env(safe-area-inset-bottom))}
 .isl{position:fixed;inset:0;overflow:hidden;color:var(--ink);touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
 .isl [hidden]{display:none!important}
@@ -31,7 +49,7 @@ html:not(.is-round),html:not(.is-round) body{height:100%;overflow:hidden;overscr
 .isl-camera{position:absolute;right:var(--edge);top:50%;display:grid;gap:10px;transform:translateY(calc(-50% - 22px))}
 
 /* Coins and sound: the page's own header, here just the two of them in the corner */
-.isl-top{position:fixed;top:var(--top);right:var(--edge);z-index:4;display:flex;align-items:center;gap:8px;border:0;background:none}
+.isl-top{position:fixed;top:var(--top);right:var(--edge);z-index:4;display:flex;align-items:center;gap:8px;box-shadow:none;background:none}
 .isl-top .coin-pill{min-height:48px;box-shadow:0 3px 0 #a9ccd3}
 .isl-top .kf-sound{width:48px;height:48px;border-radius:15px;background:#fff;box-shadow:0 3px 0 #a9ccd3}
 @media(hover:hover){.isl-top .kf-sound:hover{background:#f1fbe0}}

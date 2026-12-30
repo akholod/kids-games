@@ -1,17 +1,16 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-place="lab">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#4cc8b2">
 <title>Conozco mi entorno — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <link rel="stylesheet" href="../../shared/exam/exam.css">
 <link rel="stylesheet" href="../../shared/mistakes.css">
 <style>
 /* Hub hero: the pond under a glass dome (art.js hero) — unpassed parts are flat silhouettes (empty album slots), passed ones in colour */
-.hero{grid-template-columns:minmax(0,1fr) min(320px,40%)}
-.hero-art{width:100%;transform:none}
 .cn-hero .cn-sk [fill]:not([fill=none]){fill:#dcd3b8!important;fill-opacity:1!important}
 .cn-hero .cn-sk [stroke]:not([stroke=none]){stroke:#dcd3b8!important;stroke-opacity:1!important}
 .cn-hero .cn-sk [opacity]{opacity:1}
@@ -120,16 +119,12 @@
 @keyframes cn-fill{0%,40%{transform:scaleY(0)}100%{transform:none}}
 @keyframes cn-rise{0%,40%{opacity:0;transform:translateY(44px)}45%{opacity:1}100%{opacity:1;transform:none}}
 
-@media(max-width:600px){
-  .hero{grid-template-columns:minmax(0,1fr)}
-  .hero-art{width:min(100%,250px);justify-self:center;align-self:auto}
-}
 </style>
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap game-shell" id="exam-root"></main>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main" id="exam-root"></main>
 
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
 <script src="../../shared/mistakes.js"></script>

@@ -16,12 +16,13 @@ const examData = (page) => page.evaluate((s) => KF.gameData(s).exam ?? null, SLU
 const visibleText = (page) => page.evaluate(() => document.getElementById('exam-root').innerText);
 const expectNoFootball = async (page, what) => expect(await visibleText(page), what).not.toMatch(FOOTBALL);
 
-test('hub: eight stations, the balloon hero with 8 empty stamps, the exam card warns about the storm', async ({ page }) => {
+test('hub: eight stations, the balloon hero with 8 empty stamps, the exam card warns about the storm', async ({ page, isMobile }) => {
   await open(page, URL);
   await expect(page.locator('#stations .station')).toHaveCount(8);
   await expect(page.locator('#hub h1')).toHaveText('La vuelta al mundo en globo');
   const hero = page.locator('#hero-art svg.sc-hero');
-  await expect(hero).toBeVisible();
+  // a phone has no picture on the hub: the stations come first (KG-24)
+  if (!isMobile) await expect(hero).toBeVisible();
   await expect(hero).toHaveAttribute('data-passed', '0');
   await expect(page.locator('#hero-art g.sc-stamp')).toHaveCount(8);
   await expect(page.locator('#hero-art g.sc-stamp.is-on')).toHaveCount(0);

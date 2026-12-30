@@ -113,11 +113,9 @@ export const start = async (wanted = () => true) => {
   if (!wanted()) return;
 
   const root = Object.assign(document.createElement('div'), { id: 'school', className: 'school' });
-  const back = Object.assign(document.createElement('button'), {
-    type: 'button',
-    className: 'home-back',
-    textContent: `← ${text.toSchool}`,
-  });
+  // the way back of the site's header (kf.css); a button: it uses the history
+  const back = Object.assign(document.createElement('button'), { type: 'button', className: 'kf-back home-back' });
+  back.append(Object.assign(document.createElement('span'), { textContent: text.toSchool }));
   document.body.prepend(root);
   // a failed stylesheet may look loaded: without its rules the list is better than a heap of buttons
   if (!getComputedStyle(root).getPropertyValue('--u')) {
@@ -191,11 +189,11 @@ export const start = async (wanted = () => true) => {
     });
   };
 
-  /** The bar over the page (Android, the app without an address bar) takes the colour of the sky; the other pages keep their green. */
+  /** The bar over the page (Android, the app without an address bar) takes the colour of the sky; album and awards keep that of their header. */
   const bar = /** @type {HTMLMetaElement} */ (document.querySelector('meta[name="theme-color"]'));
-  const green = bar.content;
+  const wall = bar.content;
   const paintBar = () => {
-    bar.content = view !== 'school' ? green : ambienceNow().evening ? '#1b1830' : '#6cc8ee';
+    bar.content = view !== 'school' ? wall : ambienceNow().evening ? '#1b1830' : '#6cc8ee';
   };
 
   const showSchool = () => {
@@ -226,7 +224,7 @@ export const start = async (wanted = () => true) => {
     back.remove();
     root.remove();
     delete page.dataset.home;
-    bar.content = green;
+    bar.content = wall;
     document.getElementById('tab-games').click();
   };
   let broken = false;

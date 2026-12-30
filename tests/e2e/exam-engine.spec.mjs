@@ -177,7 +177,6 @@ test('a fake unit with generic tasks plays a station and the exam on the shared 
   // Hub: everything comes from the unit
   await expect(page.locator('#stations .station')).toHaveCount(3);
   await expect(page.locator('#hub h1')).toHaveText('Unidad de prueba');
-  await expect(page.locator('.game-top .eyebrow')).toHaveText('Pruebas');
   await expect(page.locator('#hub .section-label')).toHaveText('Zonas'); // unit.strings override
   await expect(page.locator('#exam-info')).toContainText('5 preguntas');
   expect(await record(page, SLUG)).toBeNull();

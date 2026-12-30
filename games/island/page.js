@@ -18,7 +18,7 @@ const T = KF.i18n({
   uk: {
     page: 'Острів',
     island: 'Острів. Стрілки ведуть по клітинках, Enter ставить і бере.',
-    back: 'До каталогу',
+    back: 'До школи',
     loading: 'Готую острів…',
     left: 'Повернути острів ліворуч',
     right: 'Повернути острів праворуч',
@@ -66,7 +66,7 @@ const T = KF.i18n({
   es: {
     page: 'La isla',
     island: 'La isla. Las flechas recorren las casillas; Intro pone y coge.',
-    back: 'Al catálogo',
+    back: 'Al cole',
     loading: 'Preparando la isla…',
     left: 'Girar la isla a la izquierda',
     right: 'Girar la isla a la derecha',

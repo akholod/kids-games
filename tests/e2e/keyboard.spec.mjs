@@ -1,5 +1,5 @@
 // Laptop only: every game must be playable with the keyboard (AGENTS.md conventions).
-import { test, expect, open, record, purse, openRound, leaveDialog } from './helpers.mjs';
+import { test, expect, open, record, purse, openRound, leaveDialog, focusSettled, closing } from './helpers.mjs';
 import {
   examPlayer,
   unitPage,
@@ -513,6 +513,7 @@ test('column-math: Enter starts, digits fill from the units, Backspace, ↑ = «
   expect(await record(page, 'column-math')).toMatchObject({ plays: 1, best: 12 });
 
   // Enter = again; with coins in the purse Esc asks first
+  await focusSettled(page);
   await page.keyboard.press('Enter');
   await expect(page.locator('#round-label')).toHaveText('ПРИКЛАД 1 ІЗ 12');
   for (let i = 0; i < 2; i++) {
@@ -526,11 +527,12 @@ test('column-math: Enter starts, digits fill from the units, Backspace, ↑ = «
   await expect(leaveDialog(page)).toHaveJSProperty('open', true);
   await expect(leaveDialog(page).locator('.kf-leave-stake')).toHaveText(`+${held} 🪙`);
   // Esc in the dialog = stay
-  await page.keyboard.press('Escape');
+  await closing(leaveDialog(page), () => page.keyboard.press('Escape'));
   await expect(leaveDialog(page)).toHaveJSProperty('open', false);
   await expect(page.locator('#play')).toBeVisible();
   expect(await purse(page)).toBe(held);
   await page.keyboard.press('Escape');
+  await expect(leaveDialog(page)).toHaveJSProperty('open', true);
   await leaveDialog(page).locator('[data-yes]').focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('#intro')).toBeVisible();
@@ -968,6 +970,7 @@ test('column-math v2: 1–4 pick the mode, m10 digits / Backspace / Enter / 1–
   await expect(page.locator('#modes .mode[data-mode="m10"]')).toHaveAttribute('aria-checked', 'true');
   await page.keyboard.press('Enter');
   await expect(page.locator('#round-label')).toHaveText('ПРИКЛАД 1 ІЗ 6');
+  await focusSettled(page);
   const field = page.locator('#m10-field');
   const fb = page.locator('#feedback');
   const typeNum = async (n) => {
@@ -1015,6 +1018,7 @@ test('column-math v2: 1–4 pick the mode, m10 digits / Backspace / Enter / 1–
   await page.keyboard.press('3');
   await page.keyboard.press('Enter');
   await expect(page.locator('#build')).toBeVisible();
+  await focusSettled(page);
   await typeNum(5000);
   await page.keyboard.press('-');
   await typeNum(1234);
@@ -1040,7 +1044,7 @@ test('column-math v2: 1–4 pick the mode, m10 digits / Backspace / Enter / 1–
   await page.keyboard.press('Escape');
   await expect(leaveDialog(page)).toHaveJSProperty('open', true);
   await expect(leaveDialog(page).locator('.kf-leave-stake')).toHaveText('+2 🪙');
-  await page.keyboard.press('Escape');
+  await closing(leaveDialog(page), () => page.keyboard.press('Escape'));
   await expect(leaveDialog(page)).toHaveJSProperty('open', false);
   await page.keyboard.press('Enter');
   await expect(fb).toHaveClass(/\bgood\b/);
@@ -1095,6 +1099,7 @@ test('english-bedroom with a mic: Space talks, Esc stops listening (not the roun
     await expect(page.locator('#eb-log .eb-me.is-ok')).toHaveCount(n + 1);
   }
   await expect(root).toHaveAttribute('data-phase', 'won');
+  await expect(page.locator('#feedback .fb.ok')).toBeVisible(); // a moment after the win
 
   // sorry: the alien's line again with R; Space says the line
   await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'sorry' && t.role === 'B'));
@@ -1128,16 +1133,18 @@ test('english-bedroom without a mic: tiles by digits / letters, Backspace erases
   await page.keyboard.press(await ebKey(page, `#eb-chips .eb-chip[data-value="${secret}"]`));
   await page.keyboard.press('Enter');
   await expect(root).toHaveAttribute('data-phase', 'won');
+  await expect(page.locator('#feedback .fb.ok')).toBeVisible(); // a moment after the win
 
   await page.evaluate((t) => __eb.play([t]), await ebTask(page, (t) => t.type === 'sorry' && t.role === 'A'));
   for (let k = 0; k < 2; k++) {
     await expect(page.locator('#eb-cue')).toBeVisible();
-    await expect(page.locator('#eb-lines .eb-line')).toHaveCount(3);
+    await expect(page.locator('#eb-lines .eb-line:not([disabled])')).toHaveCount(3); // not the used lines of the last turn
     const n = await page.locator('#eb-log .eb-me.is-ok').count();
     const i = await page.locator('#eb-lines .eb-line').evaluateAll((els) => els.findIndex((e) => e.dataset.ok === 'true'));
     await page.keyboard.press(String(i + 1));
     await expect(page.locator('#eb-log .eb-me.is-ok')).toHaveCount(n + 1);
   }
+  await expect(page.locator('#feedback .fb.ok')).toBeVisible();
   await expect(root).toHaveAttribute('data-phase', 'won');
   // Enter = next: the one-task round is over
   await page.keyboard.press('Enter');

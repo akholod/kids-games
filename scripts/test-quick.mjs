@@ -17,11 +17,17 @@ const ACROSS = ['keyboard', 'no-scroll', 'screenshots', 'sounds'];
 /** The first match decides. A name = the specs that start with it. @type {[RegExp, string[]][]} */
 const RULES = [
   [/^home\//, ['school']],
-  [/^profile\//, ['profile']],
-  [/^(catalog\.js|index\.html)$/, ['catalog', 'creatures', 'starwars', 'card-fx', 'trade', 'news', 'app', 'review-reminder', 'school.']],
-  [/^shared\/exam\//, ['exam', 'mixer', 'mistakes', 'sociales-planeta', 'naturales-entorno', 'english-animals']],
+  [/^profile\//, ['profile', 'school-look-pages']],
+  [
+    /^(catalog\.js|index\.html)$/,
+    ['catalog', 'creatures', 'starwars', 'card-fx', 'trade', 'news', 'app', 'review-reminder', 'school.', 'school-look-pages'],
+  ],
+  [
+    /^shared\/exam\//,
+    ['exam', 'mixer', 'mistakes', 'sociales-planeta', 'naturales-entorno', 'english-animals', 'back-button', 'school-look'],
+  ],
   [/^shared\/mixer\//, ['mixer', 'island-game']],
-  [/^shared\/mistakes/, ['mistakes', 'exam-review', 'math-review', 'review-reminder']],
+  [/^shared\/mistakes/, ['mistakes', 'exam-review', 'math-review', 'review-reminder', 'back-button']],
   [/^shared\/card-fx/, ['card-fx', 'catalog', 'creatures', 'starwars']],
   [/^shared\/cards\.js/, ['catalog', 'card-fx']],
   [/^shared\/creatures/, ['creatures']],
@@ -32,7 +38,8 @@ const RULES = [
   [/^shared\/sfx/, ['sounds', 'school-pad']],
   [/^(shared\/audio\.js|audio\/)/, ['word-match', 'dictado', 'chytanka', 'coach-simon', 'english-animals']],
   [/^shared\/vendor\//, ['island']],
-  [/^shared\/kf-ui/, [...CORE, 'sounds', 'trade']],
+  [/^shared\/kf-ui/, [...CORE, 'sounds', 'trade', 'back-button', 'school-look']],
+  [/^shared\/kf\.css/, [...CORE, 'school-look', 'back-button']],
   [/^(shared\/|tests\/e2e\/(helpers|drivers)|tests\/(serve|e2e-queue)|playwright\.config)/, CORE],
   [/^tests\/e2e\/school-/, ['school']],
   [/^tests\/e2e\/eb-speech/, ['english-bedroom', 'keyboard', 'sounds']],
@@ -70,6 +77,7 @@ export const specsFor = (files, specs) => {
       add(slug);
       if (slug === 'math-exam') picked.add('math-review');
       if (slug === 'mixer') add('island-game');
+      if (/\/(index\.html|game\.js)$/.test(file) && slug !== 'island') add('back-button'); // the header is in every page
       for (const name of ACROSS) if (name in specs) for (const line of testsAbout(specs[name], slug)) tests.add(`${name}.spec.mjs:${line}`);
     } else for (const start of RULES.find(([path]) => path.test(file))?.[1] ?? CORE) add(start);
   }

@@ -1,11 +1,12 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-place="globe">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#2262aa">
 <title>El planeta donde vivimos — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <link rel="stylesheet" href="../../shared/exam/exam.css">
 <link rel="stylesheet" href="../../shared/mistakes.css">
 <style>
@@ -72,12 +73,12 @@
 .crayon-bg.c-azul{fill:#a6d2f5}.crayon-line.c-azul{stroke:#2f86d6}
 .palette{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .palette h3{grid-column:1/-1;margin:0;font:900 .78rem/1 system-ui;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
-.swatch{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;min-height:52px;padding:6px 26px 6px 10px;border:2px solid #d5dccf;border-radius:14px;background:#fff;color:var(--ink);text-align:left;font-weight:800;font-size:.9rem;line-height:1.2;transition:border-color .16s,background-color .16s}
+.swatch{position:relative;display:grid;grid-template-columns:30px minmax(0,1fr);gap:10px;align-items:center;min-height:52px;padding:6px 26px 6px 10px;border:0;background:#fff;color:var(--ink);text-align:left;font-weight:800;font-size:.9rem;line-height:1.2;transition:border-color .16s,background-color .16s;box-shadow:var(--pix2),var(--raised)}
 .swatch i{width:30px;height:30px;border-radius:9px;background:var(--c);box-shadow:inset 0 -3px 0 #0002}
 .swatch small{display:block;color:var(--muted);font-weight:700;font-size:.78rem}
 .swatch kbd{position:absolute;right:8px;top:8px}
-.swatch:hover:not(:disabled){border-color:#8ec1e2;background:#f0f8ff}
-.swatch[aria-pressed=true]{border-color:var(--c);background:color-mix(in srgb,var(--c) 14%,#fff);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 45%,transparent)}
+.swatch:hover:not(:disabled){background:#fff}
+.swatch[aria-pressed=true]{background:color-mix(in srgb,var(--c) 14%,#fff);box-shadow:var(--pix),inset 0 0 0 4px var(--c)}
 .swatch.done{opacity:.6}
 .swatch.done:after{content:"✓";position:absolute;right:10px;bottom:6px;font-weight:900;color:var(--okd)}
 
@@ -109,14 +110,14 @@
 .trail .arrow{fill:none;stroke:var(--sea-d);stroke-width:5;stroke-linecap:round;vector-effect:non-scaling-stroke}
 .token{position:absolute;width:calc(100% / var(--n));aspect-ratio:1;display:grid;place-items:start end;pointer-events:none;transition:left .22s ease-out,top .22s ease-out;z-index:3}
 .token span{width:50%;aspect-ratio:1;display:grid;place-items:center;margin:-8% -8% 0 0;border-radius:50% 50% 50% 8%;background:var(--red);color:#fff;box-shadow:0 0 0 2.5px #fff,0 4px 8px #0005;font-family:var(--display);font-weight:900;font-size:clamp(.62rem,2.4vw,.85rem)}
-.dpad{display:grid;grid-template-columns:repeat(3,minmax(64px,84px));grid-template-rows:repeat(3,64px);gap:8px;justify-content:center}
-.dir{display:grid;place-items:center;align-content:center;gap:0;border:2px solid #c8d6d9;border-radius:16px;background:#fff;color:var(--ink);font-weight:900;font-size:.85rem;line-height:1.05;box-shadow:0 4px 0 #d3dfe2;transition:transform .12s,background-color .12s}
+.dpad{display:grid;grid-template-columns:repeat(3,minmax(64px,84px));grid-template-rows:repeat(3,64px);gap:10px;justify-content:center}
+.dir{display:grid;place-items:center;align-content:center;gap:0;border:0;background:#fff;color:var(--ink);font-weight:900;font-size:.85rem;line-height:1.05;box-shadow:var(--pix2),var(--raised);transition:transform .12s,background-color .12s}
 .dir b{font-size:1.35rem;font-family:var(--display)}
-.dir:hover:not(:disabled){background:#f0f8ff;border-color:#8ec1e2}
+.dir:hover:not(:disabled){background:#fff}
 .dir:active:not(:disabled){transform:scale(.96)}
 .dir.n{grid-area:1/2}.dir.o{grid-area:2/1}.dir.e{grid-area:2/3}.dir.s{grid-area:3/2}
-.dir.right{background:var(--ok);border-color:var(--okd)}
-.dir.wrong{background:var(--miss);border-color:#f0c56a}
+.dir.right{background:var(--ok);box-shadow:var(--pix2),var(--raised-ok)}
+.dir.wrong{background:#ffd98a;box-shadow:var(--pix2),var(--raised-miss)}
 .dpad .hub-dot{grid-area:2/2;display:grid;place-items:center;font-size:1.8rem}
 .dir.undo{grid-area:3/3;padding:4px;font-size:.8rem;line-height:1.15}
 .dir.undo:disabled{opacity:.45}
@@ -127,11 +128,6 @@
 .places{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;width:min(100%,420px)}
 .places .choice{padding-left:34px;font-size:1rem;min-height:60px}
 .places .choice .pi{font-size:1.4rem;margin-right:6px;vertical-align:-3px}
-
-
-/* Station tile 10 spans two columns (10-station unit) */
-@media(min-width:640px){.stations .station:nth-child(10){grid-column:span 2}}
-@media(min-width:940px){.stations .station:nth-child(10){grid-column:auto}}
 @media(max-width:600px){
   .dpad{grid-template-columns:repeat(3,72px);grid-template-rows:repeat(3,60px)}
 }
@@ -139,8 +135,8 @@
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap game-shell" id="exam-root"></main>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Monedas" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main" id="exam-root"></main>
 
 <script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
 <script src="../../shared/mistakes.js"></script>

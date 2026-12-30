@@ -23,7 +23,7 @@ const script = (src) => `<script src="${src}"></script>`;
 const SHARED = ['site', 'cards', 'kf', 'sfx', 'kf-ui', 'audio', 'kf-game', 'exam/exam', 'exam/types'];
 const HTML = `<!doctype html><html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>one</title><link rel="stylesheet" href="../../shared/kf.css"><link rel="stylesheet" href="../../shared/exam/exam.css"></head>
-<body><main class="game-shell"><div class="panel" id="root"></div></main>
+<body><main class="kf-main"><div class="kf-panel" id="root"></div></main>
 ${SHARED.map((name) => script(`../../shared/${name}.js`)).join('')}${script('../sociales-planeta/maps.js')}${script('../english-bedroom/rooms.js')}
 ${Object.keys(UNITS)
   .map((slug) => script(`../${slug}/content.js`) + script(`../${slug}/art.js`))
@@ -445,8 +445,11 @@ test('a scene fits the height that the page leaves for it', { tag: '@laptop' }, 
   };
   const low = await under(100);
   const high = await under(240);
+  const higher = await under(280);
   expect(low.over, 'no page scroll').toBeLessThanOrEqual(0);
-  expect(high.height, 'less room, a smaller scene').toBeLessThan(low.height - 50);
+  // the scene is not at its limits here: it gives away exactly what the header takes
+  expect(low.height - high.height, 'less room, a smaller scene').toBeGreaterThan(20);
+  expect(Math.abs(high.height - higher.height - 40), `${high.height} → ${higher.height}`).toBeLessThanOrEqual(1);
 });
 
 test('the texts are the ones of the task’s unit; the box is added after what the page has', { tag: '@laptop' }, async ({ page }) => {

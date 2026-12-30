@@ -11,7 +11,6 @@
   const T = KF.i18n({
     uk: {
       coins: 'Монети',
-      back: '← До каталогу',
       hubIntro: 'Тренуємось до іспиту. Завдання іспанською, як у школі. Кнопка 🇺🇦 пояснить українською.',
       examInfo:
         '12 завдань з усіх тем, як справжня контрольна. Перша помилка — 🟨 жовта картка, друга — 🟥 червона, і матч починається знову.',
@@ -39,7 +38,6 @@
     },
     es: {
       coins: 'Monedas',
-      back: '← Volver al catálogo',
       hubIntro: 'Vamos a entrenar para el examen. Los ejercicios son como los del cole. El botón 💡 te da una pista.',
       examInfo:
         '12 ejercicios de todos los temas, como un examen de verdad. El primer fallo es 🟨 tarjeta amarilla, el segundo 🟥 tarjeta roja y el partido empieza otra vez.',
@@ -245,10 +243,14 @@
   let session = null;
   let ctrl = null; // current input controller: { onKey(e) => handled }
 
-  // body.playing compacts the page chrome so a task fits on a laptop screen.
   const show = KFG.screens(['hub', 'play', 'finish', 'mistakes'], {
     scroll: 'smooth',
-    onShow: (id) => document.body.classList.toggle('playing', id === 'play'),
+    onShow: (id) => {
+      if (id === 'mistakes') return; // it takes the header's button and sign itself (mistakes.js)
+      // a round goes back to the stations, exactly like Esc; the hub and the finish lead to the school
+      KFUI.setBack(id === 'play' ? { label: L('Назад', 'Volver'), run: () => toHub() } : null);
+      KFUI.setTitle(null);
+    },
   });
   // The feedback box moves into the controls column of split tasks (see split()), so keep a reference.
   const FB = $('feedback');
@@ -470,7 +472,7 @@
       ),
     );
     $('finish-text').classList.add('msg');
-    $('finish-text').textContent = T('reviewResult', { score, n, coins });
+    $('finish-text').replaceChildren(...KFUI.icons(T('reviewResult', { score, n, coins })));
     $('finish-report').hidden = true;
     $('again-btn').textContent = T('reviewMistakes');
     show('finish');
@@ -516,9 +518,10 @@
     }
     $('finish-title').textContent = mode === 'exam' ? 'Fin del partido' : '¡Entrenamiento terminado!';
     $('finish-score').textContent = `${score} / ${max}`;
-    $('finish-text').textContent = ES
+    const message = ES
       ? `${text} Has ganado ${earned} 🪙${res.bonus ? ' (¡con bonus por ronda perfecta!)' : '.'}`
       : `${text} Зароблено ${earned} 🪙${res.bonus ? ' (з бонусом за ідеальний раунд!)' : '.'}`;
+    $('finish-text').replaceChildren(...KFUI.icons(message));
     if (mode === 'exam') {
       const rows = Object.entries(session.byTopic).map(([t, v]) =>
         h(

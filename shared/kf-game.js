@@ -193,6 +193,8 @@
         if (onEscape?.(e)) e.preventDefault();
         return;
       }
+      // Enter on the way back in the header is always the way back, never «next» of the game.
+      if (e.key === 'Enter' && e.target instanceof Element && e.target.closest('.kf-back')) return;
       if (onKey?.(e)) {
         e.preventDefault();
         return;

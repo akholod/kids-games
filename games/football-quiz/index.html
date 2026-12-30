@@ -1,52 +1,42 @@
 <!doctype html>
-<html lang="uk">
+<html lang="uk" data-place="stadium">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#174d37">
+<meta name="theme-color" content="#2262aa">
 <title>Футбольний квіз — Keeper Fun Games</title>
 <link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../home/pixel.js">
 <style>
-.game-shell{max-width:900px;margin:0 auto;padding:17px 0 24px}
-.game-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
 /* clip, not hidden: a hidden overflow would make the panel a scroll box and break the sticky feedback sheet */
-.panel{background:var(--paper);border:1px solid var(--line);border-radius:28px;box-shadow:var(--shadow);overflow:hidden;overflow:clip}
 [hidden]{display:none!important}
 .tnum{font-variant-numeric:tabular-nums}
 
 /* Start */
-.hub{padding:clamp(22px,5vw,44px)}
-.hub-head{display:flex;gap:18px;align-items:center;margin-bottom:24px}
-.hub-icon{flex:none;width:84px;height:84px;display:grid;place-items:center;background:#fff1d1;border-radius:24px;font-size:2.8rem;transform:rotate(-7deg)}
-.hub h1{font-size:clamp(1.9rem,6vw,3rem);line-height:1.05;margin:0 0 6px}
-.hub-head p{margin:0;color:var(--muted);font-size:1.02rem;line-height:1.45}
-.hub h2{font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}
-.level{min-height:96px;padding:14px 12px;border-radius:20px;border:3px solid #d3dfcf;background:#fff;color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:3px;box-shadow:0 5px 0 #dfe7da;transition:transform .16s,background-color .16s,border-color .16s}
+.levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px}
+.level{min-height:96px;padding:14px 12px;border:0;background:var(--paper);color:var(--ink);text-align:left;display:flex;flex-direction:column;gap:3px;box-shadow:var(--pix),var(--raised)}
 .level b{font-size:1.25rem;letter-spacing:-.02em}
 .level b span{margin-right:6px}
 .level small{color:var(--muted);font-weight:700;line-height:1.3}
-.level .count{margin-top:auto;font-size:.78rem;color:#7a8f82;font-weight:800}
-.level:hover:not(:disabled){border-color:#9fca6a;background:#f6fbec;transform:translateY(-2px)}
+.level .count{margin-top:auto;font-size:.78rem;color:var(--muted);font-weight:800}
+.level:hover:not(:disabled){background:#fff}
 .level:active:not(:disabled){transform:scale(.96)}
-.level[aria-checked=true]{border-color:var(--green);background:#e8f7d5;box-shadow:0 5px 0 #9fca6a}
+.level[aria-checked=true]{background:var(--gold);box-shadow:var(--pix),var(--raised-gold)}
 .level:disabled{opacity:.45}
-.rules{display:grid;gap:10px;margin:0 0 22px;padding:0;list-style:none}
-.rules li{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:16px;background:#f3f6ea;font-weight:700;line-height:1.4}
+.rules{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.rules li{display:flex;gap:12px;align-items:center;padding:12px 16px;background:#f0e8d0;font-weight:700;line-height:1.4}
 .rules .ico{flex:none;display:flex;gap:4px;align-items:center;min-width:40px}
 .rules .ico i{display:block;width:14px;height:20px;border-radius:3px;box-shadow:0 2px 0 #0002}
-.start-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between}
 .stats{display:flex;gap:10px;flex-wrap:wrap}
-.stat{min-width:92px;padding:9px 14px;border-radius:16px;background:#fff;border:1px solid var(--line)}
+.stat{min-width:92px;padding:9px 14px;background:var(--k1);color:#fff6cc}
 .stat b{display:block;font-size:1.4rem;font-variant-numeric:tabular-nums;line-height:1.1}
-.stat span{font-size:.78rem;color:var(--muted);font-weight:800}
-.start-btn{min-width:220px;font-size:1.15rem}
+.stat span{font-size:.78rem;color:#ccd4e0;font-weight:800}
+/* lying phone: one row under the start button */
+@media(min-width:620px) and (max-height:480px){.kf-startbar .stats{flex-wrap:nowrap;gap:5px}.kf-startbar .stat{flex:1;min-width:0;padding:6px 2px;text-align:center}.kf-startbar .stat span{font-size:.75rem}}
 
 /* Match head (same as the exam) */
-.match-head{background:#123d2d;color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;gap:10px 14px;flex-wrap:wrap}
-.match-head strong{color:var(--lime);font-size:.92rem;letter-spacing:.08em;text-transform:uppercase;font-variant-numeric:tabular-nums}
 .dots{display:flex;gap:6px;flex-wrap:wrap}
-.dot{width:14px;height:14px;border:2px solid #c6d8c6;border-radius:50%}
+.dot{width:14px;height:14px;border:2px solid #c6d8c6}
 .dot.ok{background:var(--lime);border-color:var(--lime)}
 .dot.miss{background:var(--gold);border-color:var(--gold)}
 .dot.now{border-color:#fff;box-shadow:0 0 0 3px #ffffff3b}
@@ -56,8 +46,8 @@
 .cards i.red,.rules i.red{background:#e2453c;border-color:#e2453c}
 
 /* Status strip: scoreboard, mini pitch, coin meter */
-.strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 22px;background:#0f3526;color:#fff;border-top:1px solid #ffffff14}
-.board{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#081f16;box-shadow:inset 0 0 0 1px #ffffff1a;font-weight:900;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase}
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 22px;background:#0f3526;color:#fff;margin-top:3px}
+.board{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:#081f16;box-shadow:inset 0 0 0 1px #ffffff1a;font-weight:900;font-size:.82rem;letter-spacing:.08em;text-transform:uppercase}
 .board .sc{font-size:1.3rem;color:var(--lime);font-variant-numeric:tabular-nums;letter-spacing:.04em;min-width:3.4em;text-align:center}
 .board.goal{animation:goal 1s ease}
 @keyframes goal{20%{background:var(--lime);color:var(--ink)}20%,60%{transform:scale(1.06)}}
@@ -70,7 +60,7 @@
 .pitch .ball{position:absolute;top:50%;z-index:1;font-size:20px;line-height:1;transform:translate(-50%,-50%);transition:left .55s cubic-bezier(.2,.8,.3,1)}
 .pitch .lab{position:absolute;inset:0;display:grid;place-items:center;font-size:.72rem;font-weight:900;letter-spacing:.14em;color:var(--ink);background:var(--lime);border-radius:7px;opacity:0;transition:opacity .2s}
 .pitch.scored .lab{opacity:1}
-.meter{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:12px;background:#ffffff12;font-weight:800;font-size:.86rem;white-space:nowrap}
+.meter{margin-left:auto;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;background:#ffffff12;font-weight:800;font-size:.86rem;white-space:nowrap}
 .meter .slots{display:inline-flex;gap:3px}
 .meter .slot{width:20px;height:20px;display:grid;place-items:center;font-size:16px;line-height:1}
 .meter .slot.empty:before{content:"";width:12px;height:12px;border-radius:50%;border:2px solid #ffffff80}
@@ -78,9 +68,9 @@
 @keyframes drop{25%{background:var(--gold);color:var(--ink);transform:scale(1.06)}}
 
 /* Question */
-.prompt{background:#eaf5db;padding:20px 22px;display:flex;gap:14px;align-items:flex-start;justify-content:space-between}
+.prompt{background:#fff;padding:20px 22px;display:flex;gap:14px;align-items:flex-start;justify-content:space-between;box-shadow:0 2px 0 #1b183026}
 .tags{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
-.lang{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;border-radius:8px;font-size:.78rem;font-weight:950;letter-spacing:.1em}
+.lang{display:inline-flex;align-items:center;min-height:26px;padding:0 10px;font-size:.78rem;font-weight:950;letter-spacing:.1em}
 .lang.uk{background:#0057b7;color:#ffd500}
 .lang.es{background:#c60b1e;color:#ffc400}
 .lang.en{background:#1d2c6b;color:#fff}
@@ -88,30 +78,30 @@
 .q-text{font-size:clamp(1.35rem,4.6vw,1.95rem);font-weight:900;line-height:1.25;margin:0;letter-spacing:-.02em;text-wrap:pretty}
 .q-text.long{font-size:clamp(1.15rem,3.8vw,1.55rem);line-height:1.32}
 .q-text:focus,.q-text:focus-visible{outline:none}
-.q-ua{margin:12px 0 0;padding:10px 14px;border-radius:14px;background:#fff;font-weight:700;line-height:1.4}
-.ua-btn{flex:none;min-width:56px;min-height:56px;border:2px solid #c5d4c1;border-radius:16px;background:#fff;font-size:1.5rem;transition:background-color .16s,border-color .16s,transform .16s}
-.ua-btn:hover{background:#f1f8e6;border-color:#9fca6a}
+.q-ua{margin:12px 0 0;padding:10px 14px;background:#f0e8d0;font-weight:700;line-height:1.4}
+.ua-btn{flex:none;min-width:56px;min-height:56px;border:0;background:var(--paper);font-size:1.5rem;box-shadow:var(--pix2),var(--raised)}
+.ua-btn:hover{background:#fff}
 .ua-btn:active{transform:scale(.96)}
-.ua-btn[aria-pressed=true]{border-color:var(--green);background:#e3f4cb}
+.ua-btn[aria-pressed=true]{background:#bdeaf4;box-shadow:var(--pix2),var(--raised-pick)}
 .work{padding:22px clamp(14px,4vw,28px) 8px;display:grid;justify-items:center;gap:10px}
-.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:min(100%,640px)}
-.choice{min-height:72px;padding:12px 16px 12px 40px;border:2px solid #c5d4c1;border-radius:18px;background:#fff;color:var(--ink);font-size:clamp(1.05rem,3.4vw,1.3rem);font-weight:900;line-height:1.25;text-align:left;box-shadow:0 5px 0 #d6e0d1;position:relative;overflow-wrap:anywhere;transition:transform .16s,background-color .16s,border-color .16s}
-.choice:hover:not(:disabled){background:#f1f8e6;border-color:#9fca6a;transform:translateY(-2px)}
+.choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:min(100%,640px);padding:3px}
+.choice{min-height:72px;padding:12px 16px 12px 40px;border:0;background:var(--paper);color:var(--ink);font-size:clamp(1.05rem,3.4vw,1.3rem);font-weight:900;line-height:1.25;text-align:left;box-shadow:var(--pix),var(--raised);position:relative;overflow-wrap:anywhere}
+.choice:hover:not(:disabled){background:#fff}
 .choice:active:not(:disabled){transform:scale(.96)}
 .choice:disabled{cursor:default}
-.choice kbd{position:absolute;top:50%;left:12px;transform:translateY(-50%);width:20px;height:20px;display:grid;place-items:center;border-radius:6px;background:#eef3e8;font:800 .75rem system-ui;color:var(--muted)}
-.choice.right{background:var(--lime);border-color:#9fca6a;color:var(--ink)}
+.choice kbd{position:absolute;top:50%;left:12px;transform:translateY(-50%);width:20px;height:20px;display:grid;place-items:center;background:#eef3e8;font:800 .75rem system-ui;color:var(--muted)}
+.choice.right{background:#c9f269;box-shadow:var(--pix2),var(--raised-ok)}
 .choice.right kbd{background:#ffffff99}
-.choice.wrong{background:#ffe5ad;border-color:#f4c563}
-.choice.dim{opacity:.5}
+.choice.wrong{background:#ffd98a;box-shadow:var(--pix2),var(--raised-miss)}
+.choice.dim{opacity:.6}
 .kbd-hint{margin:4px 0 0;color:var(--muted);font-size:.85rem;text-align:center}
 
 /* Feedback: a sheet stuck to the bottom of the screen, so the next button is always in view without scrolling */
-.feedback{position:sticky;bottom:0;z-index:4;padding:12px 22px 14px;text-align:center;background:var(--paper);box-shadow:0 -1px 0 var(--line),0 -12px 18px -16px #12302040}
+.feedback{position:sticky;bottom:0;z-index:4;padding:12px 22px 14px;text-align:center;background:var(--paper);box-shadow:0 -2px 0 #1b183026}
 .feedback:empty{display:none}
-.fb-box{display:block;max-width:640px;margin:0 auto;padding:14px 18px;border-radius:18px;text-align:left;font-weight:700;line-height:1.4}
-.fb-box.ok{background:#e3f4cb}
-.fb-box.miss{background:#fff1d1}
+.fb-box{display:block;max-width:640px;margin:0 auto;padding:14px 18px;text-align:left;font-weight:700;line-height:1.4}
+.fb-box.ok{background:#e6f7c4;box-shadow:inset 5px 0 0 #7fae2e}
+.fb-box.miss{background:#ffefc9;box-shadow:inset 5px 0 0 #e5a12a}
 .fb-box p{margin:0 0 6px}
 .fb-box p:last-child{margin-bottom:0}
 .fb-title{font-size:1.25rem;font-weight:950}
@@ -135,8 +125,7 @@
 }
 /* Short laptop screens: a slimmer match head and question, so the question and all four answers fit without scrolling */
 @media(min-width:700px) and (max-height:860px){
-  .game-shell:has(#play:not([hidden])){padding-top:6px;padding-bottom:12px}
-  .match-head{padding:8px 22px}
+
   .strip{padding:8px 22px}
   .pitch{height:36px}
   .pitch .net{top:7px}
@@ -148,41 +137,28 @@
   .choice{min-height:64px}
   .kbd-hint{margin:0}
   /* start screen */
-  .game-shell{padding-top:10px}
-  .hub{padding:24px 36px}
-  .hub-head{margin-bottom:14px}
-  .hub-icon{width:68px;height:68px;font-size:2.3rem}
-  .hub h1{font-size:2.6rem}
-  .levels{margin-bottom:14px}
+
   .level{min-height:78px;padding:10px 12px}
   .rules{gap:8px;margin-bottom:16px}
   .rules li{padding:8px 14px}
 }
 
 /* Finish */
-.finish{padding:clamp(25px,6vw,50px);text-align:center}
-.finish h1{font-size:clamp(2rem,6vw,3rem);margin:0 0 12px}
-.finish .score{display:inline-block;background:var(--green);color:var(--lime);padding:12px 29px;border-radius:18px;font-size:2.8rem;font-weight:950;margin-bottom:18px;font-variant-numeric:tabular-nums}
-.finish p{color:var(--muted);font-size:1.08rem;max-width:520px;margin:0 auto 20px;line-height:1.5}
 .sum{display:flex;justify-content:center;flex-wrap:wrap;gap:10px;margin:0 auto 22px}
 .sum .stat{text-align:center;min-width:104px}
 .sum .stat b{display:flex;justify-content:center;align-items:center;gap:4px;min-height:1.6rem}
 .sum .stat i{display:block;width:14px;height:20px;border-radius:3px}
 .sum .stat i.yellow{background:#ffd23f}
-.finish .actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
-.finish .actions .btn{min-width:180px}
 
 @media(max-width:600px){
-  .game-shell{padding-top:8px}
-  .panel{border-radius:22px}
-  .hub-icon{width:64px;height:64px;font-size:2.1rem}
-  .levels{grid-template-columns:minmax(0,1fr);gap:10px}
+
+  .levels{grid-template-columns:minmax(0,1fr);gap:15px}
   .level{min-height:64px;display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:12px}
   .level small{grid-column:2}
   .level .count{grid-column:2;margin-top:0}
   .level b{grid-row:span 3}
-  .start-btn{width:100%}
-  .match-head,.strip{padding:12px 16px}
+  
+  .strip{padding:12px 16px}
   .meter{margin-left:0}
   .pitch{max-width:none}
   .prompt{padding:16px}
@@ -192,33 +168,34 @@
   .sum .stat{min-width:0;padding:9px 6px}
 }
 @media(hover:none){.kbd-hint,.choice kbd{display:none}.choice{padding-left:16px;text-align:center}}
+.kf-intro .eyebrow{margin:0;color:var(--muted)}
 </style>
 <script src="../../shared/site.js"></script>
 </head>
 <body>
-<header class="site-header"><div class="wrap header-inner"><a class="brand" href="../../"><span class="brand-mark"><span>⚽</span></span><span><small>Keeper Fun</small>Games</span></a><div class="coin-pill" aria-label="Монети" data-i18n-aria-label="coins">🪙 <span data-kf-coins>0</span></div></div></header>
-<main class="wrap game-shell">
-  <div class="game-top"><a class="back-link" href="../../" data-i18n="back">← До каталогу</a><span class="eyebrow muted" data-i18n="eyebrow">UA · ES · EN</span></div>
-  <div class="panel">
-    <section class="hub" id="start">
-      <div class="hub-head">
-        <div class="hub-icon" aria-hidden="true">🏆</div>
-        <div><h1 data-i18n="h1">Футбольний квіз</h1><p data-i18n="sub">Чемпіонати, клуби, зірки й правила. Питання українською, español та English.</p></div>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Монети" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="kf-main">
+  <div class="kf-panel">
+    <section class="kf-intro" id="start">
+      <div class="kf-intro-body">
+        <div class="kf-about"><div class="kf-icon" aria-hidden="true"><kf-ico data-icon="awards">🏆</kf-ico></div><div><h1 class="kf-sr" data-i18n="h1">Футбольний квіз</h1><p class="kf-lead" data-i18n="sub">Чемпіонати, клуби, зірки й правила. Питання українською, español та English.</p></div></div>
+        <div>
+          <h2 id="levels-title" data-i18n="level">Рівень</h2>
+          <div class="levels" id="levels" role="radiogroup" aria-labelledby="levels-title"></div>
+        </div>
+        <ul class="rules">
+          <li><span class="ico" aria-hidden="true"><i class="yellow"></i><i class="red"></i></span><span data-i18n="rule1">Перша помилка — жовта картка, друга — червона, і раунд починається знову.</span></li>
+          <li><span class="ico" aria-hidden="true"><kf-ico data-icon="coin">🪙</kf-ico></span><span><span data-i18n="rule2">Кожні 5 правильних відповідей — 1 монета.</span> <b class="tnum" id="start-meter"></b></span></li>
+        </ul>
       </div>
-      <h2 id="levels-title" data-i18n="level">Рівень</h2>
-      <div class="levels" id="levels" role="radiogroup" aria-labelledby="levels-title"></div>
-      <ul class="rules">
-        <li><span class="ico" aria-hidden="true"><i class="yellow"></i><i class="red"></i></span><span data-i18n="rule1">Перша помилка — жовта картка, друга — червона, і раунд починається знову.</span></li>
-        <li><span class="ico" aria-hidden="true">🪙</span><span><span data-i18n="rule2">Кожні 5 правильних відповідей — 1 монета.</span> <b class="tnum" id="start-meter"></b></span></li>
-      </ul>
-      <div class="start-row">
+      <div class="kf-startbar">
         <div class="stats" id="stats"></div>
-        <button class="btn btn-dark start-btn" type="button" id="start-btn" data-i18n="start">Почати матч ▶</button>
+        <button class="btn btn-dark kf-start" type="button" id="start-btn" data-i18n="start">Почати матч ▶</button>
       </div>
     </section>
 
     <section id="play" hidden>
-      <div class="match-head"><strong id="play-label"></strong><div class="cards" id="cards" aria-label="Картки" data-i18n-aria-label="cards.aria"></div><div class="dots" id="dots" aria-hidden="true"></div></div>
+      <div class="kf-bar"><strong id="play-label"></strong><div class="cards" id="cards" aria-label="Картки" data-i18n-aria-label="cards.aria"></div><div class="dots" id="dots" aria-hidden="true"></div></div>
       <div class="strip">
         <div class="board" id="board" aria-live="polite"><span data-i18n="board">Наші</span><span class="sc" id="score-board">0 : 0</span></div>
         <div class="pitch" id="pitch" aria-hidden="true" title="3 правильні поспіль — гол!" data-i18n-title="pitch.title"><span class="net"></span><span class="ball" id="ball">⚽</span><span class="lab" data-i18n="goal">ГОЛ!</span></div>
@@ -239,12 +216,12 @@
       <div class="feedback" id="feedback" role="status" aria-live="polite"></div>
     </section>
 
-    <section class="finish" id="finish" hidden>
+    <section class="kf-finish" id="finish" hidden>
       <h1 id="finish-title"></h1>
-      <div class="score" id="finish-score"></div>
+      <div class="kf-score" id="finish-score"></div>
       <div class="sum" id="finish-sum"></div>
       <p id="finish-text"></p>
-      <div class="actions"><button class="btn btn-dark" type="button" id="again-btn" data-i18n="again">Ще раунд ↺</button><a class="btn btn-light" href="../../" data-i18n="catalog">До каталогу</a></div>
+      <div class="actions"><button class="btn btn-dark" type="button" id="again-btn" data-i18n="again">Ще раунд ↺</button><a class="btn btn-light" href="../../" data-i18n="school">До школи</a></div>
     </section>
   </div>
 </main>

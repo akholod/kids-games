@@ -340,13 +340,16 @@
     const pager = h('div', { class: 'kfm-pager' }, prev, pnum, next);
     const go =
       review && review.count > 0
-        ? h('button', {
-            type: 'button',
-            class: 'kfm-review',
-            id: 'kfm-review',
-            text: T('reviewStart', { n: review.count }),
-            onclick: () => review.onStart(),
-          })
+        ? h(
+            'button',
+            {
+              type: 'button',
+              class: 'kfm-review',
+              id: 'kfm-review',
+              onclick: () => review.onStart(),
+            },
+            window.KFUI?.icons(T('reviewStart', { n: review.count })) ?? T('reviewStart', { n: review.count }),
+          )
         : null;
     const foot = h(
       'div',
@@ -366,15 +369,13 @@
       h(
         'div',
         { class: 'kfm-head' },
-        h('button', {
-          type: 'button',
-          class: 'kfm-back',
-          'aria-label': T('back'),
-          title: T('back'),
-          text: '←',
-          onclick: () => opts.onBack(),
-        }),
-        h('div', { class: 'kfm-title' }, h('p', { class: 'eyebrow', text: T('eyebrow') }), h('h1', { id: 'kfm-title', text: T('title') })),
+        // the header's sign shows the title, its button leads back
+        h(
+          'div',
+          { class: 'kfm-title kf-sr' },
+          h('p', { class: 'eyebrow', text: T('eyebrow') }),
+          h('h1', { id: 'kfm-title', text: T('title') }),
+        ),
         !empty && tabs,
       ),
       ...(empty
@@ -442,7 +443,7 @@
                 h('span', { ...lang, text: d.a }),
               ),
             fixed && h('span', { class: 'kfm-fixed', text: T('fixed') }),
-            due && h('span', { class: 'kfm-due', text: T('due') }),
+            due && h('span', { class: 'kfm-due' }, window.KFUI?.icons(T('due')) ?? T('due')),
             extra.length > 0 && h('span', { class: 'kfm-extra', text: extra.join(' · ') }),
           ),
       );
@@ -537,6 +538,8 @@
       draw();
     };
 
+    window.KFUI?.setBack({ label: T('back'), run: () => opts.onBack() });
+    window.KFUI?.setTitle(T('title'));
     draw();
     redraws.set(root, draw);
     if (!resizeWired) {
@@ -549,7 +552,9 @@
         });
       });
     }
-    const first = /** @type {HTMLElement | null} */ (root.querySelector('.kfm-tab[aria-selected=true]') || root.querySelector('.kfm-back'));
+    const first = /** @type {HTMLElement | null} */ (
+      root.querySelector('.kfm-tab[aria-selected=true]') || document.querySelector('.site-header a.kf-back')
+    );
     if (opts.focus !== false) first?.focus();
   };
 

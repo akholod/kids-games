@@ -11,6 +11,7 @@ import {
   expectSettledOnce,
   leaveDialog,
   budgetUnits,
+  backButton,
 } from './helpers.mjs';
 import { playMathSession, solveMathTask } from './drivers.mjs';
 
@@ -164,15 +165,15 @@ test('math-exam station: held coins — in the purse during the round, credited 
   await expect(page.locator('#hub')).toBeVisible();
   expect(await coins(page)).toBe(c0 + 6);
 
-  // a round left by «← До каталогу» after 4 right answers: the warning first (Esc on it = keep playing), then nothing
-  // (in play this link and Esc are the only ways out; Esc: see the BUG test below)
+  // a round left by the header button «Назад» after 4 right answers: the warning first (Esc on it = keep playing), then nothing
+  // (in play this button and Esc are the only ways out; Esc: see the BUG test below)
   await startValor1(page, tap);
   for (let i = 0; i < 4; i++) {
     await answerChoice(page);
     await page.keyboard.press('Enter');
   }
   expect(await purse(page)).toBe(4);
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   const dlg = leaveDialog(page);
   await expect(dlg).toHaveJSProperty('open', true);
   await expect(dlg.locator('.kf-leave-stake')).toHaveText('+4 🪙');
@@ -181,10 +182,10 @@ test('math-exam station: held coins — in the purse during the round, credited 
   await expect(dlg).toHaveJSProperty('open', false);
   await expect(page.locator('#play')).toBeVisible();
   expect(await purse(page)).toBe(4);
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   await tap(dlg.locator('[data-yes]'));
-  await expect(page).toHaveURL(/\/$/); // the catalog
-  await expect(page.locator('#tab-games')).toBeVisible();
+  await expect(page.locator('#hub')).toBeVisible(); // its stations, as Esc
+  await expect(page.locator('#play')).toBeHidden();
   expect(await openRound(page)).toBeNull();
   expect(await coins(page)).toBe(c0 + 6);
   expect(await budgetUnits(page, SLUG)).toBe(6); // the left training round used no budget

@@ -1,6 +1,6 @@
 // «Cultura asturiana · 1.er trimestre»: an exam unit on the shared engine with six own task types (feed, cook, wordsearch, clues,
 // calendar, cascayu). Answers come from the content itself (never hardcoded texts).
-import { test, expect, open, coins, record, expectNoCyrillic } from './helpers.mjs';
+import { test, expect, open, coins, record, expectNoCyrillic, backButton } from './helpers.mjs';
 import { examPlayer, unitPage } from './drivers.mjs';
 
 const SLUG = 'cultura-asturiana';
@@ -339,7 +339,7 @@ test('Spanish site (?lang=es): hub, dialog, reading, one task of every own type 
   await tap(page.locator('#intro-go'));
   await expect(page.locator('#play')).toBeVisible();
   await expect(page.locator('.vocab, .vocab-list, #vocab-dlg, #play-vocab')).toHaveCount(0);
-  await tap(page.locator('#play-quit'));
+  await tap(backButton(page));
   const tasks = [];
   for (const type of ['feed', 'cook', 'wordsearch', 'clues', 'calendar', 'cascayu']) tasks.push(await taskWhere(page, type));
   await playOnly(page, ...tasks);

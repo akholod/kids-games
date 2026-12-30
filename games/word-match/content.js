@@ -287,7 +287,6 @@ window.WM_CONTENT = /** @type {WMContent} */ (
 
     const UK_STRINGS = {
       coins: 'Монети',
-      back: '← До каталогу',
       stationsTitle: 'Теми',
       examEyebrow: 'Фінальний матч',
       examTitle: 'Матч слів',

@@ -1,27 +1,16 @@
-/* Keeper Fun Games — the «📋 My mistakes» screen (KFMistakes.render in shared/mistakes.js): a coach's ruled notebook of what to
-   practise. Standalone (only kf.css variables), shared by the KFExam units and math-exam. Fits 1280×650 without page scroll:
+/* Keeper Fun Games — the «📋 My mistakes» screen (KFMistakes.render in shared/mistakes.js): what to practise, on the school's
+   paper. Its title is the header's sign and its way back the header's button. Standalone (only kf.css variables), shared by the KFExam units and math-exam. Fits 1280×650 without page scroll:
    the list pages instead (mistakes.js perPage), every card is clamped to a fixed number of lines. */
 .kfm{--kfm-display:ui-rounded,'SF Pro Rounded','Arial Rounded MT Bold','Trebuchet MS',system-ui,sans-serif;--kfm-amber:#8a5a00;--kfm-amber-bg:#fff1d1;--kfm-pad:clamp(12px,2.6vw,24px);
-  display:flex;flex-direction:column;gap:10px;padding:14px var(--kfm-pad) 14px;
-  background:repeating-linear-gradient(180deg,transparent 0 31px,#cfe0f047 31px 32px),var(--paper)}
-/* While the screen is open the page's «← catalogue» row gives way to the screen's own back button (as while playing). */
-.game-shell:has(>.panel>.kfm:not([hidden])){padding-top:10px;padding-bottom:16px}
-.game-shell:has(>.panel>.kfm:not([hidden]))>.game-top{display:none}
+  display:flex;flex-direction:column;gap:10px;padding:16px var(--kfm-pad) 18px}
 .kfm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
-/* Head: back, title, view tabs (one row on wide screens, tabs below on phones) */
+/* Head: the view tabs */
 .kfm-head{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap}
-.kfm-back{position:relative;flex:none;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#fff;color:var(--green);font-size:1.3rem;font-weight:900;line-height:1;box-shadow:0 0 0 1px var(--line),0 3px 0 #dfe6d9;transition:background-color .16s ease,transform .16s ease}
-.kfm-back:before{content:"";position:absolute;inset:-2px;border-radius:inherit}
-.kfm-back:hover{background:#f1f8e6}
-.kfm-back:active{transform:scale(.96)}
-.kfm-title{flex:1 1 220px;min-width:0}
-.kfm-title .eyebrow{margin:0 0 2px;color:var(--pitch)}
-.kfm-title h1{margin:0;font-family:var(--kfm-display);font-size:clamp(1.4rem,3.4vw,1.85rem);line-height:1.1;letter-spacing:-.025em}
-.kfm-tabs{display:flex;gap:4px;padding:4px;border-radius:16px;background:#e9efe0;box-shadow:inset 0 0 0 1px #dce4d4}
-.kfm-tab{min-height:44px;padding:0 16px;border:0;border-radius:12px;background:transparent;color:var(--muted);font-weight:900;font-size:.95rem;white-space:nowrap;transition:background-color .15s ease,color .15s ease,box-shadow .15s ease}
-.kfm-tab:hover{color:var(--ink);background:#ffffff8c}
-.kfm-tab[aria-selected=true]{background:#fff;color:var(--green);box-shadow:0 1px 0 #0000000f,0 2px 8px #1230201a}
+.kfm-tabs{display:flex;gap:12px;padding:3px}
+.kfm-tab{min-height:44px;padding:0 16px;border:0;background:var(--paper);color:var(--ink);font-weight:900;font-size:.95rem;white-space:nowrap;box-shadow:var(--pix2),var(--raised)}
+.kfm-tab:hover{background:#fff}
+.kfm-tab[aria-selected=true]{background:var(--gold);box-shadow:var(--pix2),var(--raised-gold)}
 @media(max-width:640px){
   .kfm-tabs{flex:1 1 100%}
   .kfm-tab{flex:1 1 0;padding:0 6px}
@@ -31,27 +20,26 @@
 .kfm-panel{display:flex;flex-direction:column;gap:10px;min-width:0}
 .kfm-bar{min-height:50px;display:flex;align-items:center;min-width:0}
 /* Room around the chips for the focus outline inside the scroll box */
-.kfm-days{display:flex;gap:8px;overflow-x:auto;padding:5px;margin:-5px;scroll-padding-inline:5px;scrollbar-width:thin}
-.kfm-day{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 14px;border:0;border-radius:100px;background:#fff;color:var(--ink);font-weight:800;font-size:.92rem;box-shadow:0 0 0 1px var(--line);transition:background-color .15s ease,color .15s ease}
-.kfm-day b{min-width:28px;height:28px;padding:0 7px;display:grid;place-items:center;border-radius:100px;background:var(--kfm-amber-bg);color:var(--kfm-amber);font-size:.85rem;font-variant-numeric:tabular-nums}
-.kfm-day:hover{background:#f1f8e6}
-.kfm-day[aria-selected=true]{background:var(--green);color:#fff;box-shadow:none}
-.kfm-day[aria-selected=true] b{background:var(--lime);color:var(--ink)}
+.kfm-days{display:flex;gap:12px;overflow-x:auto;padding:5px;margin:-5px;scroll-padding-inline:5px;scrollbar-width:thin}
+.kfm-day{flex:none;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 8px 0 14px;border:0;background:var(--paper);color:var(--ink);font-weight:800;font-size:.92rem;box-shadow:var(--pix2),var(--raised)}
+.kfm-day b{min-width:28px;height:28px;padding:0 7px;display:grid;place-items:center;background:var(--kfm-amber-bg);color:var(--kfm-amber);font-size:.85rem;font-variant-numeric:tabular-nums}
+.kfm-day:hover{background:#fff}
+.kfm-day[aria-selected=true]{background:var(--gold);box-shadow:var(--pix2),var(--raised-gold)}
+.kfm-day[aria-selected=true] b{background:var(--paper);color:var(--ink)}
 .kfm-cap{margin:0;font-family:var(--kfm-display);font-weight:900;font-size:1.08rem;line-height:1.3;text-wrap:balance}
 .kfm-cap span{font-family:system-ui,sans-serif;font-size:.92rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-.kfm-cap.kfm-none{padding:10px 16px;border-radius:14px;background:#ebf7d7;font-size:1rem}
+.kfm-cap.kfm-none{padding:10px 16px;background:#e6f7c4;font-size:1rem}
 
 /* The list: cards in two columns on wide screens */
 .kfm-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px;align-content:start}
 .kfm-list:empty{display:none}
 @media(min-width:760px){.kfm-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.kfm-row{--hue:var(--pitch);display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-content:start;padding:10px 14px 10px 10px;border-radius:18px;background:#fff;box-shadow:0 0 0 1px #1230200f,0 2px 0 color-mix(in srgb,var(--hue) 24%,#e4eadf),0 8px 18px -12px #12302033}
+.kfm-row{--hue:var(--pitch);display:grid;grid-template-columns:44px minmax(0,1fr);gap:4px 12px;align-content:start;padding:10px 14px 10px 10px;background:#fff;box-shadow:0 0 0 2px #1b183033}
 .kfm-row>*:not(.kfm-n){grid-column:2;min-width:0}
-/* card radius 18 − padding 10 = 8 */
-.kfm-n{grid-row:1/span 4;grid-column:1;width:44px;height:44px;display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;border-radius:8px;background:var(--kfm-amber-bg);color:var(--kfm-amber);font:900 1.35rem/1 var(--kfm-display);font-variant-numeric:tabular-nums}
+.kfm-n{grid-row:1/span 4;grid-column:1;width:44px;height:44px;display:grid;grid-auto-flow:column;place-content:center;align-items:baseline;background:var(--kfm-amber-bg);color:var(--kfm-amber);font:900 1.35rem/1 var(--kfm-display);font-variant-numeric:tabular-nums}
 .kfm-n small{font-size:.62em;margin-left:1px}
 .kfm-top{display:flex;align-items:center;gap:8px;min-height:24px}
-.kfm-topic{display:inline-flex;align-items:center;gap:5px;min-width:0;min-height:24px;padding:2px 10px 2px 7px;border-radius:100px;background:color-mix(in srgb,var(--hue) 15%,#fff);color:var(--ink);font-size:.78rem;font-weight:900;line-height:1.1}
+.kfm-topic{display:inline-flex;align-items:center;gap:5px;min-width:0;min-height:24px;padding:2px 10px 2px 7px;background:color-mix(in srgb,var(--hue) 15%,#fff);color:var(--ink);font-size:.78rem;font-weight:900;line-height:1.1}
 .kfm-topic>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kfm-count{margin-left:auto;flex:none;font-size:.8rem;font-weight:800;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
 /* One column (phones): the counts move under a long topic instead of cutting it */
@@ -59,7 +47,7 @@
 .kfm-q{margin:0;font-family:var(--kfm-display);font-weight:900;font-size:1.02rem;line-height:1.28;letter-spacing:-.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;text-wrap:pretty}
 .kfm-ctx{margin:0;color:var(--muted);font-size:.84rem;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kfm-foot{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin-top:2px}
-.kfm-a{display:inline-flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;padding:3px 10px;border-radius:8px;background:#ebf7d7;color:#24512f;font-weight:800;font-size:.88rem;line-height:1.25}
+.kfm-a{display:inline-flex;align-items:baseline;gap:6px;min-width:0;max-width:100%;padding:3px 10px;background:#ebf7d7;color:#24512f;font-weight:800;font-size:.88rem;line-height:1.25}
 .kfm-a b{color:#4f8a1c}
 .kfm-a>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kfm-extra{font-size:.78rem;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -67,18 +55,18 @@
 /* Bottom row: a tip and the pager */
 .kfm-foot-bar{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}
 .kfm-tip{margin:0;color:var(--muted);font-weight:700;font-size:.9rem}
-.kfm-pager{display:flex;align-items:center;gap:8px;margin-left:auto}
-.kfm-pg{position:relative;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:14px;background:#fff;color:var(--green);font-size:1.2rem;font-weight:900;box-shadow:0 0 0 1px var(--line),0 3px 0 #dfe6d9;transition:background-color .15s ease,transform .15s ease}
-.kfm-pg:before{content:"";position:absolute;inset:-2px;border-radius:inherit}
-.kfm-pg:hover:not(:disabled){background:#f1f8e6}
-.kfm-pg:active:not(:disabled){transform:scale(.96)}
-.kfm-pg:disabled{opacity:.4;box-shadow:0 0 0 1px var(--line)}
+.kfm-pager{display:flex;align-items:center;gap:14px;padding:3px;margin-left:auto}
+.kfm-pg{position:relative;width:44px;height:44px;display:grid;place-items:center;border:0;background:var(--paper);color:var(--ink);font-size:1.2rem;font-weight:900;box-shadow:var(--pix2),var(--raised)}
+.kfm-pg:before{content:"";position:absolute;inset:-2px}
+.kfm-pg:hover:not(:disabled){background:#fff}
+.kfm-pg:active:not(:disabled){transform:scale(.96);box-shadow:var(--pix2),var(--pressed)}
+.kfm-pg:disabled{background:#e6e2d4;color:#6c6980;box-shadow:var(--pix2),inset 0 -4px 0 #cfcab8}
 .kfm-pnum{min-width:3.6em;text-align:center;font-weight:900;font-variant-numeric:tabular-nums}
 
 /* Review: a fixed task wears a lime «done» pill (the site's win colour), never the pale answer box; the rest of its card steps back:
    grey count, neutral answer, flat edge. Two columns: the foot stays one line so a fixed card is no taller than the others. */
-.kfm-fixed{flex:none;display:inline-flex;align-items:center;min-height:24px;padding:2px 11px;border-radius:100px;background:var(--lime);color:var(--green);font-size:.8rem;font-weight:900;line-height:1.1;white-space:nowrap;box-shadow:inset 0 0 0 1px #85ad3d66}
-.kfm-row.is-fixed{background:#fbfcf7;box-shadow:0 0 0 1px #1230200d,0 2px 0 #e4eadf}
+.kfm-fixed{flex:none;display:inline-flex;align-items:center;min-height:24px;padding:2px 11px;background:var(--lime);color:var(--green);font-size:.8rem;font-weight:900;line-height:1.1;white-space:nowrap;box-shadow:inset 0 0 0 1px #85ad3d66}
+.kfm-row.is-fixed{background:#f0e8d0;box-shadow:none}
 .kfm-row.is-fixed .kfm-n{background:#eef2e8;color:#8a9a90}
 .kfm-row.is-fixed .kfm-q{color:#3d544b}
 .kfm-row.is-fixed .kfm-a{background:#eef2e8;color:#4a6656}
@@ -86,23 +74,23 @@
 /* Due again (spaced return): «time to practise» in sky blue (the catalog's 🔁 badge too), neither the amber of a fresh mistake
    nor the calm lime of a fixed one: a sky ring and count, the card stays bright. */
 .kfm{--kfm-sky:#1d5b8c;--kfm-sky-bg:#dcefff;--kfm-sky-edge:#a7d0f1}
-.kfm-due{flex:none;display:inline-flex;align-items:center;min-height:24px;padding:2px 11px;border-radius:100px;background:var(--kfm-sky-bg);color:var(--kfm-sky);font-size:.8rem;font-weight:900;line-height:1.1;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--kfm-sky-edge)}
-.kfm-row.is-due{box-shadow:0 0 0 1.5px var(--kfm-sky-edge),0 3px 0 var(--kfm-sky-edge),0 8px 18px -12px #12302033}
+.kfm-due{flex:none;display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 11px;background:var(--kfm-sky-bg);color:var(--kfm-sky);font-size:.8rem;font-weight:900;line-height:1.1;white-space:nowrap;box-shadow:inset 0 0 0 1px var(--kfm-sky-edge)}
+.kfm-row.is-due{box-shadow:0 0 0 3px var(--kfm-sky-edge)}
 .kfm-row.is-due .kfm-n{background:var(--kfm-sky-bg);color:var(--kfm-sky)}
 @media(min-width:760px){
   .kfm-row:is(.is-fixed,.is-due) .kfm-foot{flex-wrap:nowrap}
   .kfm-row:is(.is-fixed,.is-due) .kfm-extra{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 }
 
-/* The «🔁 Review» button: the screen's main action, in the lime of the site's main buttons, at the end of the tip + pager row
+/* The «🔁 Review» button: the screen's main action, at the end of the tip + pager row
    (the tip wraps to two lines to make room). Phones: the row comes apart and the button rides the bottom of the screen. */
-.kfm-review{flex:none;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:4px 22px;border:0;border-radius:100px;background:var(--lime);color:var(--ink);font-weight:900;font-size:1rem;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 4px 0 #85ad3d;transition:background-color .16s ease,transform .16s ease,box-shadow .16s ease}
-.kfm-review:hover{background:#dafb8e;transform:translateY(-1px)}
-.kfm-review:active{transform:scale(.96);box-shadow:0 2px 0 #85ad3d}
+.kfm-review{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;margin:3px;padding:4px 22px;border:0;background:#9fdc55;color:var(--ink);font-weight:900;font-size:1rem;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:var(--pix),var(--raised-go)}
+.kfm-review:hover{filter:brightness(1.06)}
+.kfm-review:active{transform:scale(.96);box-shadow:var(--pix),var(--pressed)}
 .kfm-foot-bar:has(>.kfm-review) .kfm-tip{flex:1 1 220px;font-size:.86rem;line-height:1.3;text-wrap:pretty}
 .kfm-pager[hidden]+.kfm-review{margin-left:auto}
 /* Two legends (fixed + due): stacked in the first column, pager and button beside them; the due legend wears the chip's 🔁 */
-.kfm-tip-due:before{content:"🔁\00a0";content:"🔁\00a0" / ""}
+.kfm-tip-due:before{content:"";display:inline-block;width:16px;height:16px;margin-right:6px;vertical-align:-3px;background:#d63f45 var(--i-review) center/70% no-repeat;image-rendering:pixelated}
 @media(min-width:760px){
   .kfm-foot-bar:has(>.kfm-tip-due){display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:12px;row-gap:2px;align-items:center}
   .kfm-foot-bar:has(>.kfm-tip-due)>.kfm-tip{grid-column:1}
@@ -114,11 +102,11 @@
   .kfm-foot-bar:has(>.kfm-review){display:contents}
   .kfm-foot-bar:has(>.kfm-review) .kfm-tip{flex:none}
   .kfm-foot-bar:has(>.kfm-review) .kfm-pager{margin-inline:auto}
-  .kfm-review{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2;min-height:52px;font-size:1.05rem;box-shadow:0 4px 0 #85ad3d,0 14px 28px -10px #12302073}
+  .kfm-review{position:sticky;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:2;min-height:52px;font-size:1.05rem}
 }
 
 /* Nothing yet */
-.kfm-empty{display:grid;justify-items:center;gap:6px;padding:30px 18px 34px;border-radius:22px;background:#ffffffc7;box-shadow:0 0 0 1px var(--line);text-align:center}
+.kfm-empty{display:grid;justify-items:center;gap:6px;padding:30px 18px 34px;background:#fff;box-shadow:0 0 0 2px #1b183033;text-align:center}
 .kfm-empty-ico{font-size:2.6rem;line-height:1;transform:rotate(-6deg)}
 .kfm-empty h2{margin:4px 0 0;font-family:var(--kfm-display);font-size:1.4rem}
 .kfm-empty p{margin:0;max-width:42ch;color:var(--muted);font-weight:600;line-height:1.45}
@@ -130,25 +118,25 @@
 @keyframes kfm-in{from{opacity:0;transform:translateY(6px)}}
 
 /* Hub button that opens the screen (exam hubs: in the tally row) */
-.kfm-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 16px;border:0;border-radius:100px;background:var(--green);color:#fff;font-weight:900;font-size:.95rem;box-shadow:0 3px 0 #0b3021;transition:background-color .16s ease,transform .16s ease}
-.kfm-open:hover{background:#286c4b}
-.kfm-open:active{transform:scale(.96)}
+.kfm-open{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:4px 16px;border:0;background:var(--paper);color:var(--ink);font-weight:900;font-size:.95rem;box-shadow:var(--pix2),var(--raised)}
+.kfm-open:hover{background:#fff}
+.kfm-open:active{transform:scale(.96);box-shadow:var(--pix2),var(--pressed)}
 
 /* «Nothing to review now» on the mistakes screen: good news (all fixed), in the screen's calm green with a lime tick */
-.kfm-note{display:flex;align-items:center;gap:10px;margin:0;padding:6px 16px 6px 6px;border-radius:14px;background:#ebf7d7;color:#24512f;font-weight:800;line-height:1.3;text-wrap:pretty}
+.kfm-note{display:flex;align-items:center;gap:10px;margin:0;padding:6px 16px 6px 6px;background:#e6f7c4;color:#24512f;font-weight:800;line-height:1.3;text-wrap:pretty}
 .kfm-note:before{content:"✓"/"";flex:none;width:26px;height:26px;display:grid;place-items:center;border-radius:50%;background:var(--lime);color:var(--green);font-weight:950}
 @media(prefers-reduced-motion:no-preference){.kfm-note{animation:kfm-in .32s cubic-bezier(.2,0,0,1) both}}
 
 /* Review finish: warm and short. A gold score, one tile per question (station icon; ✓ = right, ↻ = one to practise again: amber,
    never red) and the two ways on. Fits a 1280×650 laptop without scroll. */
-.finish[data-review]{padding:clamp(22px,4.5vw,34px) clamp(16px,4vw,40px) clamp(22px,4.5vw,32px);background:radial-gradient(110% 75% at 50% 0,#fff1d1,#fff8e6b3 45%,transparent 70%)}
+.finish[data-review]{padding:clamp(22px,4.5vw,34px) clamp(16px,4vw,40px) clamp(22px,4.5vw,32px)}
 .finish[data-review] .eyebrow{color:#8a5a00}
 .finish[data-review] h1{font-size:clamp(1.9rem,5.6vw,2.6rem);line-height:1.08;margin:0 0 16px;text-wrap:balance}
-.finish[data-review] .score-pill{padding:8px 24px;margin-bottom:16px;background:linear-gradient(#ffd56f,#ffc448);color:#3d2a00;font-size:2.2rem;box-shadow:0 4px 0 #e0a21f,0 14px 26px -12px #8a5a0080;transform:rotate(-2deg)}
-.finish[data-review] .score-pill small{color:#7a5200}
+.finish[data-review] .score-pill{padding:8px 24px;margin-bottom:16px;background:#ffc63e;color:var(--ink);font-size:2.2rem;box-shadow:0 0 0 3px var(--k)}
+.finish[data-review] .score-pill small{color:var(--ink)}
 .finish[data-review] p.msg{margin-bottom:18px;color:#5d5132;font-weight:700}
 .review-strip{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;max-width:520px;margin:0 auto 14px;padding:0;list-style:none}
-.review-strip li{position:relative;width:44px;height:44px;display:grid;place-items:center;border-radius:14px;font-size:1.35rem;line-height:1}
+.review-strip li{position:relative;width:44px;height:44px;display:grid;place-items:center;font-size:1.35rem;line-height:1}
 .review-strip li.ok{background:#ebf7d7;box-shadow:inset 0 0 0 2px var(--ok,var(--lime))}
 .review-strip li.again{background:#fff3d6;box-shadow:inset 0 0 0 2px #f3d48a}
 .review-strip li:after{content:"✓"/"";position:absolute;right:-6px;bottom:-6px;width:20px;height:20px;display:grid;place-items:center;border-radius:50%;background:var(--okd,#7fae2e);color:#fff;font:900 .72rem/1 system-ui,sans-serif;box-shadow:0 0 0 2px var(--paper)}

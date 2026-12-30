@@ -2,7 +2,7 @@
 // reach the wallet only at the paying finish; leaving (link, Esc, reload, back/forward) loses them, with a gentle warning
 // on intentional exits («Грати далі ⚽» = default, Esc = stay). Per-game totals live in each game's spec and rewards.spec.mjs.
 // Played on penalty-multiply with table ×7 only (7×2 / 7×3 / 7×10 pay half a coin, the rest a coin a goal).
-import { test, expect, open, coins, purse, openRound, leaveDialog, pursePill } from './helpers.mjs';
+import { test, expect, open, coins, purse, openRound, leaveDialog, pursePill, backButton } from './helpers.mjs';
 import { chooseTables, playPenaltyRound } from './drivers.mjs';
 
 const SLUG = 'penalty-multiply';
@@ -51,7 +51,7 @@ test('in play (es): the chip says «en el partido»', { tag: '@laptop' }, async 
   await expect(pursePill(page).locator('.kf-purse-label')).toHaveText('en el partido');
 });
 
-test('«← До каталогу» with coins in the purse: the warning; «Грати далі ⚽» keeps the round, «Вийти» leaves and loses the purse', async ({
+test('«До школи» with coins in the purse: the warning; «Грати далі ⚽» keeps the round, «Вийти» leaves and loses the purse', async ({
   page,
   tap,
 }) => {
@@ -59,7 +59,7 @@ test('«← До каталогу» with coins in the purse: the warning; «Гр
   const c0 = await coins(page);
   const p = await startWithCoin(page, tap);
   const url = page.url();
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   const dlg = leaveDialog(page);
   await expect(dlg).toHaveJSProperty('open', true);
   await expect(dlg.locator('h2')).toHaveText('Вийти з матчу?');
@@ -74,27 +74,27 @@ test('«← До каталогу» with coins in the purse: the warning; «Гр
   await expect(page.locator('#play')).toBeVisible();
   expect(await purse(page)).toBe(p);
 
-  // the header brand asks the same
-  await tap(page.locator('.site-header .brand'));
+  // it asks again; Esc = stay
+  await tap(backButton(page));
   await expect(dlg).toHaveJSProperty('open', true);
-  await page.keyboard.press('Escape'); // Esc = stay
+  await page.keyboard.press('Escape');
   await expect(dlg).toHaveJSProperty('open', false);
   expect(page.url()).toBe(url);
 
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   await tap(dlg.locator('[data-yes]'));
   await expect(page.locator('#tab-games')).toBeVisible(); // the catalog
   expect(await openRound(page)).toBeNull();
   expect(await coins(page)).toBe(c0);
 });
 
-test('«← До каталогу» with an empty purse leaves at once, no warning', { tag: '@laptop' }, async ({ page, tap }) => {
+test('«До школи» with an empty purse leaves at once, no warning', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, `/games/${SLUG}/`);
   await chooseTables(page, [7]);
   await tap(page.locator('#start'));
   await kick(page, tap, false); // a miss: nothing in the purse
   expect(await purse(page)).toBe(0);
-  await tap(page.locator('.back-link'));
+  await tap(backButton(page));
   await expect(page.locator('#tab-games')).toBeVisible();
 });
 

@@ -123,7 +123,7 @@ export const TEXT = {
     coins: (/** @type {number} */ n) => `Monedas: ${n}`,
     album: 'Álbum',
     trade: (/** @type {number} */ n) => `Novedades del intercambio: ${n}`,
-    toSchool: 'A la escuela',
+    toSchool: 'Al cole',
     awards: 'Logros',
     mute: 'Quitar el sonido',
     unmute: 'Activar el sonido',

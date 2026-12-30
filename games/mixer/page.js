@@ -11,7 +11,6 @@ const T = KF.i18n({
   uk: {
     page: 'Мікс завдань',
     coins: 'Монети',
-    back: '← До каталогу',
     intro: 'Які завдання потрапляють у раунд і чому. Справжній прогрес не змінюється.',
     empty: 'У тестовому режимі ще немає відповідей. Додай приклад історії: шість предметів, помилки й повторення.',
     fill: 'Додати приклад історії',
@@ -39,7 +38,6 @@ const T = KF.i18n({
   es: {
     page: 'Mezcla de ejercicios',
     coins: 'Monedas',
-    back: '← Al catálogo',
     intro: 'Qué ejercicios entran en la ronda y por qué. El progreso real no cambia.',
     empty: 'En el modo de prueba aún no hay respuestas. Añade un historial de ejemplo: seis asignaturas, fallos y repasos.',
     fill: 'Añadir historial de ejemplo',
@@ -114,7 +112,7 @@ const showStart = () => {
     show(
       h(
         'section',
-        { class: 'panel mx-start is-empty' },
+        { class: 'panel kf-panel mx-start is-empty' },
         h(
           'div',
           { class: 'mx-side' },
@@ -181,7 +179,7 @@ const showStart = () => {
     );
   const screen = h(
     'section',
-    { class: 'panel mx-start' },
+    { class: 'panel kf-panel mx-start' },
     h(
       'div',
       { class: 'mx-side' },
@@ -237,7 +235,7 @@ const showResult = (round, before, { score, max }) => {
   const again = h('button', { type: 'button', id: 'mx-again', class: 'btn btn-dark', onclick: showStart }, T('again'));
   const screen = h(
     'section',
-    { class: 'panel mx-result' },
+    { class: 'panel kf-panel mx-result' },
     h(
       'div',
       { class: 'mx-side' },

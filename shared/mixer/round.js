@@ -89,7 +89,7 @@ export const playRound = (root, { items, slug, onFinish, onQuit }) => {
   const feedback = h('div', { class: 'feedback', role: 'status', 'aria-live': 'polite' });
   const el = h(
     'section',
-    { class: 'panel mix-round' },
+    { class: 'panel kf-panel mix-round' },
     h('div', { class: 'play-head' }, quitBtn, h('div', { class: 'mix-label' }, subject, topic), count, dots),
     stage,
     feedback,

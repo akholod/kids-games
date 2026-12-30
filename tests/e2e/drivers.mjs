@@ -1,5 +1,5 @@
 // Scripted players of the games, shared by the game, rewards and screenshot specs.
-import { expect } from './helpers.mjs';
+import { expect, focusSettled } from './helpers.mjs';
 
 // ---------- penalty-multiply ----------
 
@@ -201,7 +201,7 @@ export const startSimon = async (page, tap, { mode, level, lang } = {}) => {
   await expect(page.locator('#play')).toBeVisible();
 };
 
-const simonInput = (page) =>
+export const simonInput = (page) =>
   page.waitForFunction(() => window.__simon.phase === 'input' || window.__simon.screen === 'finish', null, { timeout: 15_000 });
 
 // Memory: repeats every sequence right; `missAt` = sequence lengths at which the first tap is wrong on purpose (once per entry).
@@ -1104,6 +1104,7 @@ export const examPlayer = (hook) => {
     const t = await sessionTask(page);
     const fn = BY_TYPE[t.type];
     if (!fn) throw new Error(`unsupported task type ${t.type}`);
+    if (opts.keyboard) await focusSettled(page);
     await fn(page, tap, t, opts);
     return t;
   };
@@ -1151,7 +1152,10 @@ export const unitPage = (content, hook) => {
   // The first task of the content with this type (and test), tagged with its station.
   const taskWhere = async (page, type, ok = () => true) => (await allTasks(page)).find((t) => t.type === type && ok(t)) ?? null;
   // Plays exactly these tasks as one round (tagged with their station).
-  const playOnly = (page, ...tasks) => page.evaluate(([h, t]) => window[h].play(t), [hook, tasks]);
+  const playOnly = async (page, ...tasks) => {
+    await page.evaluate(([h, t]) => window[h].play(t), [hook, tasks]);
+    await focusSettled(page);
+  };
   // Starts the station round (no reading) again and again until it has all the wanted types, then returns its session (the draw is random).
   const startStationWith = async (page, id, types) => {
     for (let i = 0; i < 60; i++) {

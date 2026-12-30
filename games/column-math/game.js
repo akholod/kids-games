@@ -9,8 +9,6 @@
     uk: {
       title: 'Стовпчиком! — Keeper Fun Games',
       coins: 'Монети',
-      back: '← До каталогу',
-      eyebrow: 'Математика · 🧮',
       h1: 'Стовпчиком!',
       sub: '12 прикладів у стовпчик: множення, додавання й віднімання впереміш. Дивись на знак!',
       'sub.m10': '12 швидких прикладів у голові: множимо на 10, 100 і 1000, «doce veces cien», «7 centenas».',
@@ -115,13 +113,11 @@
       'tally.prob': 'Задачі',
       earned: 'Зароблено {n} 🪙.',
       again: 'Ще раз ↗',
-      catalog: 'До каталогу',
+      school: 'До школи',
     },
     es: {
       title: '¡En columna! — Keeper Fun Games',
       coins: 'Monedas',
-      back: '← Al catálogo',
-      eyebrow: 'Mates · 🧮',
       h1: '¡En columna!',
       sub: '12 operaciones en columna: multiplicaciones, sumas y restas, todo mezclado. ¡Fíjate en el signo!',
       'sub.m10': '12 cálculos mentales rápidos: multiplica por 10, 100 y 1000, «doce veces cien», «7 centenas».',
@@ -224,7 +220,7 @@
       'tally.prob': 'Problemas',
       earned: 'Has ganado {n} 🪙.',
       again: 'Otra vez ↗',
-      catalog: 'Al catálogo',
+      school: 'Al cole',
     },
   });
   document.title = T('title');
@@ -1279,7 +1275,7 @@
         }),
     );
     const fin = score === total ? 'fin.perfect' : score > 0 ? 'fin.good' : playing === 'col' ? 'fin.zero' : 'fin.zero.any';
-    $('final-message').textContent = `${T(fin)} ${T('earned', { n: res.credited })}`;
+    $('final-message').replaceChildren(...KFUI.icons(`${T(fin)} ${T('earned', { n: res.credited })}`));
     KFUI.roundResult($('finish'), res);
     if (score > 0) KFUI.confetti();
   }

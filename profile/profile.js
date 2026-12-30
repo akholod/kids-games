@@ -9,9 +9,7 @@
   const T = KF.i18n({
     uk: {
       title: 'Мій профіль — Keeper Fun Games',
-      brand: 'Keeper Fun Games, головна',
       coins: 'Монети',
-      back: '← До ігор',
       h1: 'Мій профіль',
       pos: 'ВОР',
       'tier.bronze': 'Бронза',
@@ -234,9 +232,7 @@
     },
     es: {
       title: 'Mi perfil — Keeper Fun Games',
-      brand: 'Keeper Fun Games, inicio',
       coins: 'Monedas',
-      back: '← A los juegos',
       h1: 'Mi perfil',
       pos: 'POR',
       'tier.bronze': 'Bronce',
@@ -580,7 +576,7 @@
       h(
         'div',
         { className: wide ? 'wide' : '' },
-        h('i', { textContent: icon, ariaHidden: 'true' }),
+        h('i', { ariaHidden: 'true' }, ...KFUI.icons(icon)),
         h('dt', { textContent: T(key) }),
         h('dd', { textContent: String(value) }),
       );
@@ -652,7 +648,7 @@
   // patterns
   const patternBtns = PATTERNS.map((p) => {
     const special = !KFKit.PATTERNS.some((x) => x === p);
-    const b = h('button', { type: 'button', className: 'pt' });
+    const b = h('button', { type: 'button', className: 'pt kf-key' });
     b.setAttribute('role', 'radio');
     b.dataset.pattern = p;
     b.dataset.key = '';
@@ -795,7 +791,7 @@
     }),
   );
   const markBtns = MARKS.map((m) => {
-    const b = h('button', { type: 'button', textContent: m });
+    const b = h('button', { type: 'button', className: 'kf-key', textContent: m });
     b.setAttribute('role', 'radio');
     b.dataset.mark = m;
     b.addEventListener('click', () => chooseMark(m));
@@ -848,7 +844,7 @@
   }
   $('num-pad').append(
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9, 0].map((d) => {
-      const b = h('button', { type: 'button', textContent: String(d) });
+      const b = h('button', { type: 'button', className: 'kf-key', textContent: String(d) });
       b.addEventListener('click', () => typeDigit(String(d)));
       return b;
     }),
@@ -937,7 +933,7 @@
   }
 
   const shelfBtns = SHELVES.map((id) => {
-    const b = h('button', { type: 'button', className: 'shelf', id: `shelf-${id}` });
+    const b = h('button', { type: 'button', className: 'shelf kf-key', id: `shelf-${id}` });
     b.setAttribute('role', 'tab');
     b.setAttribute('aria-controls', 'shelf-panel');
     b.dataset.shelf = id;
@@ -992,7 +988,7 @@
       .map((c) => {
         const b = h(
           'button',
-          { type: 'button', className: 'club' },
+          { type: 'button', className: 'club kf-key' },
           KFKit.svg({ ...KFKit.parse(`k:club:${c.id}::1`), mark: '' }),
           h('b', { textContent: clubName(c) }),
           h('span', { className: 'tag' }),
@@ -1019,7 +1015,7 @@
       b.dataset.state = st.state;
       const text = T(`tag.${st.state}`, { price: st.price, n: st.current, total: st.target });
       const tag = /** @type {HTMLElement} */ (b.querySelector('.tag'));
-      tag.replaceChildren(...(st.state === 'prize' ? [h('i'), h('span', { textContent: text })] : [text]));
+      tag.replaceChildren(...(st.state === 'prize' ? [h('i'), h('span', {}, ...KFUI.icons(text))] : KFUI.icons(text)));
       tag.style.setProperty('--part', String(st.target ? st.current / st.target : 0));
       b.setAttribute(
         'aria-label',
@@ -1076,7 +1072,7 @@
     $('kit-save').hidden = mode !== 'save';
     if (!saving) $('kit-save').textContent = T(st?.state === 'mine' ? 'ed.wear' : 'ed.save');
     $('club-go').hidden = mode !== 'free' && mode !== 'buy';
-    if (mode === 'free' || mode === 'buy') $('club-go').textContent = T(`go.${mode}`, { price: st.price });
+    if (mode === 'free' || mode === 'buy') $('club-go').replaceChildren(...KFUI.icons(T(`go.${mode}`, { price: st.price })));
     const link = $('bar-link');
     link.hidden = mode !== 'guest' && mode !== 'poor';
     link.href = mode === 'poor' ? '../' : '../#login';
@@ -1088,7 +1084,7 @@
     else if (mode === 'poor') line = T('bar.poor', { price: st.price, n: st.price - coins });
     else if (mode === 'guest') line = st ? T('bar.price', { price: st.price }) : T('bar.guest');
     else if (mode !== 'save') line = T(`bar.${mode}`, { price: st.price, coins });
-    $('bar-line').textContent = line;
+    $('bar-line').replaceChildren(...KFUI.icons(line));
     $('bar-meter').hidden = !prize;
     if (prize) $('bar-meter').style.setProperty('--part', String(st.target ? st.current / st.target : 0));
   }
@@ -1142,14 +1138,9 @@
     dialog.setAttribute('aria-busy', String(view === 'busy'));
     const asking = view === 'ask' || (view === 'busy' && act === 'acquire');
     $('club-title').textContent = asking ? T(`shop.${mode}.title`, { name }) : view === 'error' ? T('shop.oops') : T('shop.won', { name });
-    $('club-text').textContent = asking
-      ? T(`shop.${mode}.text`)
-      : view === 'error'
-        ? ''
-        : had
-          ? T('shop.had')
-          : T(`shop.won.${mode}`, { coins });
-    $('club-err').textContent = error || note;
+    const text = asking ? T(`shop.${mode}.text`) : view === 'error' ? '' : had ? T('shop.had') : T(`shop.won.${mode}`, { coins });
+    $('club-text').replaceChildren(...KFUI.icons(text));
+    $('club-err').replaceChildren(...KFUI.icons(error || note));
     const sum = $('club-sum');
     sum.hidden = !asking || mode !== 'buy';
     if (!sum.hidden)
@@ -1158,7 +1149,7 @@
           ['shop.now', coins],
           ['shop.price', price],
           ['shop.left', coins - price],
-        ].map(([key, n]) => h('div', {}, h('dt', { textContent: T(String(key)) }), h('dd', { textContent: `${n} 🪙` }))),
+        ].map(([key, n]) => h('div', {}, h('dt', { textContent: T(String(key)) }), h('dd', {}, ...KFUI.icons(`${n} 🪙`)))),
       );
     const busy = view === 'busy';
     const words = {
@@ -1168,7 +1159,8 @@
     };
     yes.hidden = !act;
     yes.disabled = no.disabled = busy;
-    if (act) yes.textContent = busy ? T('shop.busy') : words[act] === 'shop.buy.yes' ? T('go.buy', { price }) : T(words[act]);
+    if (act)
+      yes.replaceChildren(...KFUI.icons(busy ? T('shop.busy') : words[act] === 'shop.buy.yes' ? T('go.buy', { price }) : T(words[act])));
     no.textContent = T(view === 'won' || (busy && act === 'equip') ? 'shop.later' : view === 'error' ? 'shop.ok' : 'shop.no');
     link.hidden = !(view === 'error' && error === T('shop.e.auth'));
     link.textContent = T('go.login');
@@ -1348,7 +1340,7 @@
   /** @param {string} box @param {string} cls @param {[string, Partial<SchoolLook>, string][]} list id, what it changes, its name */
   const lookGroup = (box, cls, list, grid = false) => {
     const buttons = list.map(([id, part, name]) => {
-      const b = h('button', { type: 'button', className: cls, title: name });
+      const b = h('button', { type: 'button', className: cls === 'swatch' ? cls : `${cls} kf-key`, title: name });
       b.setAttribute('role', 'radio');
       b.setAttribute('aria-label', name);
       b.dataset.id = id;
@@ -1435,7 +1427,7 @@
     /** @type {PinBox[]} */
     const boxes = labels.map((label) => {
       const el = /** @type {HTMLButtonElement} */ (
-        h('button', { type: 'button', className: 'pin-box' }, h('span', { textContent: label }), h('i'), h('i'), h('i'), h('i'))
+        h('button', { type: 'button', className: 'pin-box kf-key' }, h('span', { textContent: label }), h('i'), h('i'), h('i'), h('i'))
       );
       return { el, label, value: '' };
     });
@@ -1456,9 +1448,9 @@
     $(boxesId).append(...boxes.map((b) => b.el));
     const keys = [1, 2, 3, 4, 5, 6, 7, 8, 9, '', 0, '⌫'].map((d) => {
       if (d === '') return h('span');
-      const k = h('button', { type: 'button', textContent: String(d) });
+      const k = h('button', { type: 'button', className: 'kf-key', textContent: String(d) });
       if (d === '⌫') {
-        k.className = 'key-erase';
+        k.className = 'key-erase kf-key';
         k.setAttribute('aria-label', T('pin.erase'));
         k.addEventListener('click', () => api.erase());
       } else k.addEventListener('click', () => api.digit(String(d)));
@@ -1692,7 +1684,7 @@
       showTab(tabs[(tabs.indexOf(tab) + step + tabs.length) % tabs.length], true);
     });
 
-  // ---- Keyboard: Esc = back to the catalog; digits/Backspace go to the PIN pad or the number ----
+  // ---- Keyboard: Esc = back to the school; digits/Backspace go to the PIN pad or the number ----
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (document.querySelector('dialog[open]')) return; // the shop has its own keys

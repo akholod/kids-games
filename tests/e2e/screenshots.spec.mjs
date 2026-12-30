@@ -81,13 +81,13 @@ test('sociales-planeta: stations and first task', async ({ page, tap }) => {
 
 test('naturales-entorno-hub: stations and the hero', async ({ page }) => {
   await open(page, '/games/naturales-entorno/');
-  await expect(page.locator('#hero-art svg.cn-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.cn-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'naturales-entorno-hub');
 });
 
 test('lengua-mundo-hub: stations and the hero', async ({ page }) => {
   await open(page, '/games/lengua-mundo/');
-  await expect(page.locator('#hero-art svg.le-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.le-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'lengua-mundo-hub');
 });
 
@@ -100,7 +100,7 @@ test('lengua-mundo-read: the reading screen of the baobab legend', async ({ page
 
 test('english-animals-hub: stations and the hero', async ({ page }) => {
   await open(page, '/games/english-animals/');
-  await expect(page.locator('#hero-art svg.ea-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.ea-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'english-animals-hub');
 });
 
@@ -148,24 +148,24 @@ test('profile: the player card and the shirt editor', async ({ page }) => {
 
 test('cultura-asturiana-hub: stations and the hero', async ({ page }) => {
   await open(page, '/games/cultura-asturiana/');
-  await expect(page.locator('#hero-art svg.ca-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.ca-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'cultura-asturiana-hub');
 });
 
 test('lengua-poemas-hub: stations and the stadium hero', async ({ page }) => {
   await open(page, '/games/lengua-poemas/');
-  await expect(page.locator('#hero-art svg.lp-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.lp-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'lengua-poemas-hub');
 });
 
 test('sociales-clima-hub: stations and the balloon hero', async ({ page }) => {
   await open(page, '/games/sociales-clima/');
-  await expect(page.locator('#hero-art svg.sc-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.sc-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'sociales-clima-hub');
 });
 
 test('naturales-animales-hub: stations and the jeep hero', async ({ page }) => {
   await open(page, '/games/naturales-animales/');
-  await expect(page.locator('#hero-art svg.na-hero')).toBeVisible();
+  await expect(page.locator('#hero-art svg.na-hero')).toBeAttached(); // hidden on phones: the stations come first (KG-24)
   await snap(page, 'naturales-animales-hub');
 });

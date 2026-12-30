@@ -292,7 +292,6 @@ window.CH_CONTENT = /** @type {CHContent} */ (
 
     const STRINGS = {
       coins: 'Монети',
-      back: '← До каталогу',
       stationsTitle: 'Маршрут',
       examEyebrow: 'Фінал мандрівки',
       examTitle: 'Велика мандрівка',

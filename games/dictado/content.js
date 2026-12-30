@@ -538,9 +538,9 @@ window.DC_CONTENT = /** @type {DCContent} */ (
       [/b/, 'v'],
       [/v/, 'b'],
       [/ll/, 'y'],
-      [/(?<=[aeiou])y(?=[aeiou])/, 'll'],
+      [/([aeiou])y(?=[aeiou])/, '$1ll'],
       [/^h/, ''],
-      [/(?<=[aeiou])rr/, 'r'],
+      [/([aeiou])rr/, '$1r'],
       [/c(?=[ei])/, 'z'],
       [/z/, 's'],
       [/qu/, 'k'],
@@ -645,7 +645,6 @@ window.DC_CONTENT = /** @type {DCContent} */ (
 
     const UK_STRINGS = {
       coins: 'Монети',
-      back: '← До каталогу',
       stationsTitle: 'Тренування',
       examEyebrow: 'Фінальний диктант',
       examTitle: 'Dictado del partido',

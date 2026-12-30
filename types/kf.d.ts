@@ -680,6 +680,15 @@ interface KFUIAPI {
   roundResult(finishRoot: Element, receipt: KFRoundReceipt, opts?: { into?: Element | null; win?: boolean }): HTMLElement | null;
   /** Gentle «the match coins will be lost» warning before leaving an unfinished round with a non-empty purse; resolves true to leave (immediately when there is nothing to lose). */
   confirmLeave(): Promise<boolean>;
+  /**
+   * The header's way back (`a.kf-back`, KG-24). A screen inside a page takes it over: `run` instead of leaving, `label` as its words.
+   * null = back to the school again.
+   */
+  setBack(next: { label: string; run: () => void } | null): void;
+  /** The words on the header's title sign for a screen inside the page (emoji dropped); null = the page's own `<h1>` again. */
+  setTitle(text: string | null): void;
+  /** A text as element children with 🪙 ⭐ 🏆 🏅 🔁 📒 drawn as the school's icons (`kf-ico`); textContent stays the same. */
+  icons(text: string): (string | Node)[];
   SYNC: Record<string, { short: string; long: string }>;
 }
 

@@ -804,12 +804,12 @@ for (const [hash, name, shown] of [
     expect(new URL(page.url()).hash).toBe('');
   });
 
-test('f: a new player in the exchanger: «До ігор» leads to the school', { tag: '@laptop' }, async ({ page, tap }) => {
+test('f: a new player in the exchanger: «До школи» leads to the school', { tag: '@laptop' }, async ({ page, tap }) => {
   await school(page);
   await login(page, tap);
   await tap(hud(page, 'album'));
   await tap(page.locator('#col-football [data-trade-open]'));
-  await tap(page.locator('#trade-dialog').getByRole('button', { name: /До ігор/ }));
+  await tap(page.locator('#trade-dialog').getByRole('button', { name: /До школи/ }));
   await ready(page);
   await expect(page.locator('#school')).toBeVisible();
   await expect(page.locator('#games-list')).toBeHidden();
@@ -1289,7 +1289,7 @@ test('l: es: the hint, the pier and the way back are Spanish', { tag: '@laptop' 
   await expect(page.locator('#school [role="status"]')).toContainText('¡Pronto abrimos!');
   await expectNoCyrillic(page, 'at the pier');
   await tap(hud(page, 'awards'));
-  await expect(back(page)).toHaveText(/A la escuela/);
+  await expect(back(page)).toHaveText(/Al cole/);
   await expectNoCyrillic(page, 'on the awards');
 });
 

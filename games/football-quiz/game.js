@@ -9,8 +9,6 @@
     uk: {
       title: 'Футбольний квіз — Keeper Fun Games',
       coins: 'Монети',
-      back: '← До каталогу',
-      eyebrow: 'UA · ES · EN',
       h1: 'Футбольний квіз',
       sub: 'Чемпіонати, клуби, зірки й правила. Питання українською, español та English.',
       level: 'Рівень',
@@ -69,14 +67,12 @@
       'fin.toCoin': 'До наступної монети: {n} з {max} ⚽.',
       'fin.default': 'Гарна гра! Зіграємо ще?',
       again: 'Ще раунд ↺',
-      catalog: 'До каталогу',
+      school: 'До школи',
       loadFail: 'Не вдалося завантажити питання. Онови сторінку.',
     },
     es: {
       title: 'Quiz de fútbol — Keeper Fun Games',
       coins: 'Monedas',
-      back: '← Al catálogo',
-      eyebrow: 'ES',
       h1: 'Quiz de fútbol',
       sub: 'Mundiales, clubes, estrellas y reglas del fútbol. ¡Demuestra cuánto sabes!',
       level: 'Nivel',
@@ -135,7 +131,7 @@
       'fin.toCoin': 'Para la próxima moneda: {n} de {max} ⚽.',
       'fin.default': '¡Buen partido! ¿Jugamos otra vez?',
       again: 'Otra ronda ↺',
-      catalog: 'Al catálogo',
+      school: 'Al cole',
       loadFail: 'No se pudieron cargar las preguntas. Actualiza la página.',
     },
   });
@@ -429,7 +425,7 @@
           { class: 'fb-box ok' },
           h('p', { class: 'fb-title', text: pick(PRAISE[ES ? 'es' : q.lang]) }),
           goal && h('p', { text: T('goalMsg') }),
-          coin && h('p', { text: T('coinMsg') }),
+          coin && h('p', {}, KFUI.icons(T('coinMsg'))),
           fact,
         )
       : h(
@@ -494,13 +490,14 @@
     const stat = (value, label) => h('div', { class: 'stat' }, h('b', {}, value), h('span', { text: label }));
     $('finish-sum').replaceChildren(
       stat(`⚽ ${goals}`, T('sum.goals')),
-      stat(`🪙 ${earned}`, T('sum.coins')),
+      stat(KFUI.icons(`🪙 ${earned}`), T('sum.coins')),
       stat(cards ? [h('i', { class: 'yellow', 'aria-hidden': 'true' }), String(cards)] : '0', T(cards ? 'sum.yellow' : 'sum.none')),
     );
-    $('finish-text').textContent =
+    const message =
       [res.perfect ? T('fin.bonus') : cards ? T('fin.almost') : '', data.toCoin ? T('fin.toCoin', { n: data.toCoin, max: PER_COIN }) : '']
         .filter(Boolean)
         .join(' ') || T('fin.default');
+    $('finish-text').replaceChildren(...KFUI.icons(message));
     show('finish');
     KFUI.roundResult($('finish'), res);
     if (score >= max - 2) KFUI.confetti();
