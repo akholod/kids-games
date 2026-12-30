@@ -4,6 +4,9 @@ title: Игра-детектив «Хто взяв кубок?» / «¿Quién se
 status: To Do
 assignee: []
 created_date: '2026-12-24T15:12:42Z'
+updated_date: '2026-12-30T16:40:11Z'
+field_updated_at:
+  content: '2026-12-30T16:40:11.357Z'
 labels:
   - detective
   - review
@@ -29,3 +32,9 @@ ordinal: 10000
 - [ ] #4 Дело занимает 5–7 минут, раскрытые дела собираются в альбом
 - [ ] #5 Работает на обоих сайтах, с клавиатуры и касанием
 <!-- AC:END -->
+
+## Implementation Notes
+
+<!-- SECTION:NOTES:BEGIN -->
+Из ревью KG-24 (2026-12-30): playRound() миксера рисует свою красную «✕», а в шапке страницы есть красная «До школи». Для детектива нужна одна кнопка назад: отдать выход из раунда в KFUI.setBack.
+<!-- SECTION:NOTES:END -->

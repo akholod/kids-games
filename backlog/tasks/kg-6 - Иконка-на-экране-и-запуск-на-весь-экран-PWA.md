@@ -1,12 +1,12 @@
 ---
 id: KG-6
 title: Иконка на экране и запуск на весь экран (PWA)
-status: Ready
+status: Done
 assignee: []
 created_date: '2026-12-24T15:12:41Z'
-updated_date: '2026-12-28T20:06:51Z'
+updated_date: '2026-12-29T19:50:13Z'
 field_updated_at:
-  status: '2026-12-27T12:55:03.753Z'
+  status: '2026-12-29T19:50:13.929Z'
   content: '2026-12-28T20:06:51.798Z'
 labels:
   - pwa
@@ -14,7 +14,7 @@ milestone: m-1
 dependencies: []
 priority: medium
 type: feature
-ordinal: 6000
+ordinal: 24000
 workflow_history:
   - at: '2026-12-27T11:38:40Z'
     from: To Do
@@ -23,6 +23,9 @@ workflow_history:
   - at: '2026-12-27T12:55:03Z'
     from: In Progress
     status: Ready
+  - at: '2026-12-29T19:50:13Z'
+    from: Ready
+    status: Done
 ---
 
 ## Description
