@@ -456,7 +456,7 @@
           },
           {
             type: 'choice',
-            q: 'Look and choose.',
+            q: 'Look at the dolphin and choose.',
             art: 'dolphin-small',
             key: 'small',
             options: ['It isn’t big.', 'It’s big.', 'They aren’t big.'],
@@ -481,7 +481,7 @@
           },
           {
             type: 'choice',
-            q: 'Look and choose.',
+            q: 'Look at the lizard and choose.',
             art: 'lizard-small',
             key: 'small-lizard',
             options: ['It’s small.', 'It isn’t small.', 'They’re small.'],
@@ -1002,10 +1002,10 @@
             type: 'order',
             q: 'Put the story in order.',
             items: [
-              'Carlos thinks nature is boring.',
-              'They walk in the forest.',
+              'At the start, Carlos thinks nature is boring.',
+              'They see a worm and two snakes.',
               'They are lost.',
-              'Carlos thinks the forest is amazing.',
+              'At home, Carlos thinks the forest is amazing.',
             ],
           },
           {
@@ -1119,7 +1119,7 @@
             q: 'Look and choose.',
             art: 'boat',
             key: 'boat',
-            options: ['a fishing boat', 'a fishing net', 'a dolphin'],
+            options: ['a fishing boat', 'a house', 'a dolphin'],
             answer: 0,
           },
           { type: 'choice', q: 'Look and choose.', art: 'net', key: 'net', options: ['a net', 'a boat', 'a bird'], answer: 0 },

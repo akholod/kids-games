@@ -575,8 +575,13 @@
     return { kind: 'col', op: s.op, a, b, answer: s.result };
   };
 
-  /** @param {ProblemStep} s @param {{ op: string, x: number, y: number }} p */
+  /**
+   * «The double» may also be a + a: then `step` = the sum, the child goes on with it.
+   * @param {ProblemStep} s @param {{ op: string, x: number, y: number }} p
+   */
   const checkStep = (s, p) => {
+    if (s.op === '×' && s.b === 2 && p.op === '+' && p.x === s.a && p.y === s.a)
+      return { ok: true, opOk: true, numsOk: true, step: /** @type {ProblemStep} */ ({ ...s, op: '+', b: s.a }) };
     const opOk = p.op === s.op;
     const same = p.x === s.a && p.y === s.b;
     const numsOk = s.op === '-' ? same : same || (p.x === s.b && p.y === s.a);

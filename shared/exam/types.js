@@ -239,10 +239,12 @@
   const order = (task, work, ctx) => {
     const { h, T, shuffle, shake, hint: mkHint, kbdHint, withArt, resolve, answered, setKeys, LETTERS, lang } = ctx;
     const n = task.items.length;
-    const cards = shuffle(task.items.map((text, i) => ({ text, i })));
+    const cards = shuffle(task.items.map((text) => ({ text })));
     const num = new Map(); // card index → number (1-based)
     const good = new Set();
     let checks = 0;
+    // Two cards with the same words («the … the») are one and the same for the child: either may take either place.
+    const isRight = (/** @type {number} */ k) => task.items[num.get(k) - 1] === cards[k].text;
     const hint = mkHint();
     const els = cards.map((c, k) =>
       h(
@@ -288,13 +290,22 @@
       }
     };
     const reveal = () => {
-      const sorted = cards.map((c, k) => k).sort((a, b) => cards[a].i - cards[b].i);
+      // The card's place in the answer: its own number when it is right, else a free place with its words.
+      const place = new Map(cards.flatMap((c, k) => (isRight(k) ? [[k, num.get(k)]] : [])));
+      const taken = new Set(place.values());
+      cards.forEach((c, k) => {
+        if (place.has(k)) return;
+        const free = task.items.findIndex((text, i) => text === c.text && !taken.has(i + 1)) + 1;
+        place.set(k, free);
+        taken.add(free);
+      });
+      const sorted = cards.map((c, k) => k).sort((a, b) => place.get(a) - place.get(b));
       els.forEach((el, k) => {
         el.disabled = true;
-        const ok = num.get(k) === cards[k].i + 1;
+        const ok = isRight(k);
         el.classList.toggle('good', ok);
         el.classList.toggle('bad', !ok);
-        el.querySelector('.ord-num').textContent = String(cards[k].i + 1);
+        el.querySelector('.ord-num').textContent = String(place.get(k));
       });
       list.replaceChildren(...sorted.map((k) => els[k]));
       actions.remove();
@@ -306,7 +317,7 @@
         return;
       }
       checks++;
-      const wrong = cards.map((c, k) => k).filter((k) => num.get(k) !== cards[k].i + 1);
+      const wrong = cards.map((c, k) => k).filter((k) => !isRight(k));
       if (!wrong.length) {
         reveal();
         resolve(true, { soft: checks > 1 });

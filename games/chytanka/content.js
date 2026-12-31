@@ -444,9 +444,43 @@ window.CH_CONTENT = /** @type {CHContent} */ (
     // 3 other words of the stop with a picture (picture options: all different).
     const others = (/** @type {CHWord[]} */ list, /** @type {CHWord} */ w) =>
       KFG.shuffle(list.filter((x) => x !== w && x.pic && x.pic !== w.pic)).slice(0, 3);
+    // Syllables that turn a word into another name of the same picture (ми-шка → ми-ша, ба-бу-ся → ба-бу-ня) or into «many of
+    // them»: right as well, so never offered with it. Found by trying every syllable of the unit with a Ukrainian dictionary.
+    /** @type {Record<string, string[]>} */
+    const SAME_THING = {
+      акула: ['ли'],
+      бабуся: ['ня', 'ля'],
+      бджола: ['ли'],
+      білка: ['ки'],
+      блискавка: ['ки'],
+      вантажівка: ['ки'],
+      веселка: ['ки'],
+      вівця: ['ці'],
+      гора: ['ри'],
+      груша: ['шка'],
+      картка: ['та'],
+      картопля: ['ха'],
+      корова: ['ви'],
+      курка: ['ки', 'ча'],
+      лінійка: ['ки'],
+      мама: ['ми'],
+      машина: ['ни'],
+      мишка: ['ша'],
+      парасоля: ['лі'],
+      риба: ['би'],
+      сова: ['ви'],
+      сонце: ['ця'],
+      хата: ['тка'],
+      хмара: ['ри'],
+      черепаха: ['ша', 'шка'],
+      школа: ['ли'],
+      яблуко: ['ка'],
+      яйце: ['ця'],
+      ялинка: ['а', 'ки'],
+    };
     // Distractor syllables for build: from other words of the unit, not equal to one of the word's own.
     const extraFor = (/** @type {CHWord} */ w) => {
-      const own = new Set(w.syl.map((s) => s.replace(STRESS, '')));
+      const own = new Set([...w.syl.map((s) => s.replace(STRESS, '')), ...(SAME_THING[w.word.replace(STRESS, '')] || [])]);
       const pool = KFG.shuffle(all.flatMap((x) => (x === w ? [] : x.syl)).filter((s) => !own.has(s.replace(STRESS, ''))));
       return [...new Set(pool)].slice(0, w.syl.length >= 4 ? 2 : 1);
     };

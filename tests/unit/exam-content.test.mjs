@@ -714,6 +714,39 @@ test('chytanka: generated content is valid; words, syllables and stress marks ar
   }
 });
 
+test('chytanka: the extra syllables never build another name of the same picture', () => {
+  // tile by tile, as the child sees them; the names a child would give the picture
+  const OTHER = {
+    мишка: ['миша'],
+    хата: ['хатка'],
+    груша: ['грушка'],
+    бабуся: ['бабуня', 'бабуля'],
+    черепаха: ['черепаша', 'черепашка'],
+    картопля: ['картоха'],
+    картка: ['карта'],
+    курка: ['курча', 'курки'],
+    ялинка: ['ялина', 'ялинки'],
+    яблуко: ['яблука'],
+    яйце: ['яйця'],
+    риба: ['риби'],
+    корова: ['корови'],
+  };
+  const arrange = (tiles, n) => (n ? tiles.flatMap((x, i) => arrange(tiles.toSpliced(i, 1), n - 1).map((rest) => x + rest)) : ['']);
+  const met = new Set();
+  for (let run = 0; run < 150; run++) {
+    for (const st of bootChytanka().CH_CONTENT.stations)
+      for (const t of st.tasks) {
+        const others = t.type === 'build' && OTHER[t.word.word];
+        if (!others) continue;
+        met.add(t.word.word);
+        const tiles = [...t.word.syl, ...t.extra].map((s) => s.replace(STRESS, ''));
+        const words = arrange(tiles, t.word.syl.length);
+        for (const other of others) assert.ok(!words.includes(other), `${t.word.word}: ${tiles.join(' ')} → ${other}`);
+      }
+  }
+  assert.deepEqual([...met].sort(), Object.keys(OTHER).sort());
+});
+
 // ---------- dictado («Dictado del míster») ----------
 
 const bootDictado = (lang) => {

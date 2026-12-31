@@ -70,6 +70,22 @@ test('word-match: every task type — picture, translation, listen (recorded cli
   expect(Object.keys(w)).toHaveLength(4); // pairs has no key
 });
 
+test('word-match: no tile A with «grey»: «gray» is right as well', { tag: '@laptop' }, async ({ page }) => {
+  await open(page, `/games/${SLUG}/`);
+  for (let i = 0; i < 25; i++) {
+    await page.evaluate(() => {
+      const task = WM_CONTENT.stations
+        .flatMap((s) => s.tasks.map((t) => ({ ...t, station: s.id })))
+        .find((t) => t.type === 'spell' && t.word.en === 'grey');
+      __wm.play([task]);
+    });
+    await expect(page.locator('#work .wm-spell')).toBeVisible();
+    const tiles = await page.locator('#work .wm-tile').allTextContents();
+    expect(tiles.length).toBeGreaterThan(4);
+    expect(tiles.map((x) => x.trim().toLowerCase())).not.toContain('a');
+  }
+});
+
 test('word-match: a word without a clip falls back — no voice: the word is shown instead of the 🔊 button', { tag: '@laptop' }, async ({
   page,
   tap,

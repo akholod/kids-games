@@ -261,9 +261,9 @@
       cat: 'mul',
       wordings: [
         {
-          es: 'El patio del cole mide {a} m de largo. El campo de fútbol mide {b} veces más. ¿Cuántos metros mide el campo?',
-          uk: 'Шкільне подвір’я завдовжки {a} м. Футбольне поле довше у {b|раз|рази|разів}. Скільки метрів завдовжки поле?',
-          say: { es: '▶ El campo mide {n} m.', uk: '▶ Поле завдовжки {n} м.' },
+          es: 'Un camino mide {a} m. Una carretera mide {b} veces más. ¿Cuántos metros mide la carretera?',
+          uk: 'Стежка завдовжки {a} м. Дорога довша у {b|раз|рази|разів}. Скільки метрів завдовжки дорога?',
+          say: { es: '▶ La carretera mide {n} m.', uk: '▶ Дорога завдовжки {n} м.' },
           range: [10, 500],
         },
         {
@@ -290,14 +290,14 @@
           say: { es: '▶ Puedo formar {n} equipaciones.', uk: '▶ Я можу скласти {n|комплект|комплекти|комплектів}.' },
         },
         {
-          es: 'En una heladería hay {a} sabores y {b} tipos de cucurucho. ¿Cuántas combinaciones distintas hay?',
-          uk: 'У морозивниці є {a|смак|смаки|смаків} і {b|вид|види|видів} ріжка. Скільки різних комбінацій можна зробити?',
+          es: 'En una heladería hay {a} sabores y {b} tipos de cucurucho. Eliges un sabor y un cucurucho. ¿Cuántas combinaciones distintas hay?',
+          uk: 'У морозивниці є {a|смак|смаки|смаків} і {b|вид|види|видів} ріжка. Обираєш один смак і один ріжок. Скільки різних комбінацій можна зробити?',
           say: { es: '▶ Hay {n} combinaciones.', uk: '▶ Є {n|комбінація|комбінації|комбінацій}.' },
         },
         {
-          es: 'En el comedor del cole hay {a} primeros platos y {b} postres. ¿Cuántos menús distintos se pueden elegir?',
-          uk: 'У шкільній їдальні є {a|перша страва|перші страви|перших страв} і {b|десерт|десерти|десертів}. Скільки різних обідів можна скласти?',
-          say: { es: '▶ Se pueden elegir {n} menús.', uk: '▶ Можна скласти {n|обід|обіди|обідів}.' },
+          es: 'En el comedor del cole hay {a} primeros platos y {b} postres. Eliges un primer plato y un postre. ¿Cuántos menús distintos hay?',
+          uk: 'У шкільній їдальні є {a|перша страва|перші страви|перших страв} і {b|десерт|десерти|десертів}. Обираєш одну першу страву й один десерт. Скільки різних обідів можна скласти?',
+          say: { es: '▶ Hay {n} menús distintos.', uk: '▶ Можна скласти {n|обід|обіди|обідів}.' },
         },
       ],
     },
@@ -386,20 +386,20 @@
       cat: 'two',
       wordings: [
         {
-          es: 'Leo tiene {a} cromos. Su amigo tiene el doble. ¿Cuántos cromos tienen entre los dos?',
-          uk: 'У Лео {a|картка|картки|карток}. У його друга вдвічі більше. Скільки карток у них обох разом?',
+          es: 'Leo tiene {a} cromos. Su amigo tiene el doble. Primero calcula los cromos de su amigo. ¿Cuántos cromos tienen entre los dos?',
+          uk: 'У Лео {a|картка|картки|карток}. У його друга вдвічі більше. Спочатку порахуй картки друга. Скільки карток у них обох разом?',
           say: { es: '▶ Entre los dos tienen {n} cromos.', uk: '▶ Разом у них {n|картка|картки|карток}.' },
           range: [12, 3000],
         },
         {
-          es: 'Un camino mide {a} m. Otro camino mide el doble. ¿Cuántos metros miden los dos caminos juntos?',
-          uk: 'Одна доріжка має {a} м. Друга — удвічі довша. Скільки метрів мають обидві доріжки разом?',
+          es: 'Un camino mide {a} m. Otro camino mide el doble. Primero calcula el segundo camino. ¿Cuántos metros miden los dos caminos juntos?',
+          uk: 'Одна доріжка має {a} м. Друга — удвічі довша. Спочатку порахуй другу доріжку. Скільки метрів мають обидві доріжки разом?',
           say: { es: '▶ Miden {n} m juntos.', uk: '▶ Разом {n} м.' },
           range: [50, 3000],
         },
         {
-          es: 'En la granja hay {a} vacas. Hay el doble de ovejas. ¿Cuántos animales hay entre vacas y ovejas?',
-          uk: 'На фермі {a|корова|корови|корів}. Овець удвічі більше. Скільки всього корів і овець разом?',
+          es: 'En la granja hay {a} vacas. Hay el doble de ovejas. Primero calcula las ovejas. ¿Cuántos animales hay entre vacas y ovejas?',
+          uk: 'На фермі {a|корова|корови|корів}. Овець удвічі більше. Спочатку порахуй овець. Скільки всього корів і овець разом?',
           say: { es: '▶ Hay {n} animales.', uk: '▶ Усього {n|тварина|тварини|тварин}.' },
           range: [10, 300],
         },
@@ -434,19 +434,19 @@
       cat: 'two',
       wordings: [
         {
-          es: 'Un camión lleva {a} kg de manzanas. Otro camión lleva {b} kg más. ¿Cuántos kg llevan los dos camiones juntos?',
-          uk: 'Одна вантажівка везе {a} кг яблук. Друга везе на {b} кг більше. Скільки кілограмів везуть обидві вантажівки разом?',
+          es: 'Un camión lleva {a} kg de manzanas. Otro camión lleva {b} kg más. Primero calcula los kilos del segundo camión. ¿Cuántos kg llevan los dos camiones juntos?',
+          uk: 'Одна вантажівка везе {a} кг яблук. Друга везе на {b} кг більше. Спочатку порахуй кілограми другої вантажівки. Скільки кілограмів везуть обидві вантажівки разом?',
           say: { es: '▶ Llevan {n} kg juntos.', uk: '▶ Разом вони везуть {n} кг.' },
         },
         {
-          es: 'El lunes la clase leyó {a} páginas. El martes leyó {b} páginas más que el lunes. ¿Cuántas páginas leyó la clase entre los dos días?',
-          uk: 'У понеділок клас прочитав {a|сторінку|сторінки|сторінок}. У вівторок — на {b|сторінку|сторінки|сторінок} більше, ніж у понеділок. Скільки сторінок клас прочитав за два дні?',
+          es: 'El lunes la clase leyó {a} páginas. El martes leyó {b} páginas más que el lunes. Primero calcula las páginas del martes. ¿Cuántas páginas leyó la clase entre los dos días?',
+          uk: 'У понеділок клас прочитав {a|сторінку|сторінки|сторінок}. У вівторок — на {b|сторінку|сторінки|сторінок} більше, ніж у понеділок. Спочатку порахуй сторінки за вівторок. Скільки сторінок клас прочитав за два дні?',
           say: { es: '▶ Leyó {n} páginas.', uk: '▶ Клас прочитав {n|сторінку|сторінки|сторінок}.' },
           range: [150, 800],
         },
         {
-          es: 'El sábado se vendieron {a} entradas para la piscina. El domingo se vendieron {b} entradas más que el sábado. ¿Cuántas entradas se vendieron los dos días?',
-          uk: 'У суботу в басейні продали {a|квиток|квитки|квитків}, а в неділю — на {b|квиток|квитки|квитків} більше. Скільки квитків продали за два дні?',
+          es: 'El sábado se vendieron {a} entradas para la piscina. El domingo se vendieron {b} entradas más que el sábado. Primero calcula las entradas del domingo. ¿Cuántas entradas se vendieron los dos días?',
+          uk: 'У суботу в басейні продали {a|квиток|квитки|квитків}, а в неділю — на {b|квиток|квитки|квитків} більше. Спочатку порахуй квитки за неділю. Скільки квитків продали за два дні?',
           say: { es: '▶ Se vendieron {n} entradas.', uk: '▶ Продали {n|квиток|квитки|квитків}.' },
           range: [150, 2500],
         },

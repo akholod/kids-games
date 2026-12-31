@@ -434,7 +434,7 @@ window.SC_CONTENT = /** @type {ExamUnit} */ (
           {
             type: 'pick',
             q: 'Toca los factores del clima.',
-            text: 'El clima depende de la [altitud], del [relieve] y de la [distancia] al mar y a los polos. No depende del color de la casa.',
+            text: 'El clima depende de la [altitud], del [relieve] y de la [distancia]. No depende del color de la casa.',
             fact: 'Altitud, relieve, distancia al mar y distancia a los polos.',
           },
         ],
@@ -740,7 +740,7 @@ window.SC_CONTENT = /** @type {ExamUnit} */ (
           },
           {
             type: 'order',
-            q: 'Ordena los pasos para hacer un climograma.',
+            q: 'Ordena los pasos para hacer un climograma. La lluvia se dibuja al final.',
             items: [
               'Registra los datos en una tabla',
               'Dibuja el gráfico con sus ejes',

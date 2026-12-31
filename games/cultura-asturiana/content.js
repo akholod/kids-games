@@ -987,7 +987,7 @@ window.CA_CONTENT = /** @type {ExamUnit} */ (
         tasks: [
           {
             type: 'feed',
-            q: '¿Qué come el gochu? Dale de comer.',
+            q: 'Según la lectura, ¿qué comía antes el gochu? Dale de comer.',
             who: 'gochu',
             items: [
               { text: 'Bellotas', art: 'bellota', ok: true },
@@ -1001,7 +1001,7 @@ window.CA_CONTENT = /** @type {ExamUnit} */ (
           },
           {
             type: 'feed',
-            q: '¿Qué come el gochu? Dale de comer.',
+            q: 'Según la lectura, ¿qué comía antes el gochu? Dale de comer.',
             who: 'gochu',
             items: [
               { text: 'Castañas', art: 'castana', ok: true },
@@ -1139,7 +1139,6 @@ window.CA_CONTENT = /** @type {ExamUnit} */ (
             type: 'pairs',
             q: 'Une cada embutido con cómo se come.',
             pairs: [
-              ['Moscancia', 'En el pote'],
               ['Pantruque', 'En la fabada'],
               ['Sabadiego', 'Frito o asado'],
               ['Chosco de Tineo', 'Hervido'],

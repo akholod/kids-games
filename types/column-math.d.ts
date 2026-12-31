@@ -106,7 +106,7 @@ interface ColumnEngineApi {
   /** m10: is the typed / chosen value the answer. */
   checkM10(task: M10Task, value: number): boolean;
   /** The chosen sign and numbers [x] [op] [y] against a step: + and × accept either order, − needs x = a, y = b. */
-  checkStep(step: ProblemStep, pick: { op: string; x: number; y: number }): { ok: boolean; opOk: boolean; numsOk: boolean };
+  checkStep(step: ProblemStep, pick: { op: string; x: number; y: number }): { ok: boolean; opOk: boolean; numsOk: boolean; step?: ProblemStep };
   /** The column to compute a step: × a × b (b one digit), + the bigger on top, − a on top. */
   stepColumn(step: ProblemStep): ColumnTask;
 }

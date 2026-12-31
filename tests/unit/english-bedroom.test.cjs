@@ -246,6 +246,14 @@ test("answer: «Are the lights …?» (plural) → Yes, they are. / No, they are
   assert.equal(ask('B', 'Are the lights above the window?'), 'Yes, they are.');
 });
 
+test('answer: the same place said the other way round gets the same answer («behind» ↔ «in front of»)', () => {
+  assert.equal(ask('D', 'Is the speaker behind the chair?'), 'Yes, it is.');
+  assert.equal(ask('D', 'Is the chair in front of the speaker?'), 'Yes, it is.');
+  assert.equal(ask('D', 'Is the speaker in front of the chair?'), "No, it isn't.");
+  assert.equal(ask('D', 'Is the chair behind the speaker?'), "No, it isn't.");
+  assert.equal(ask('A', 'Is the chair in front of the speaker?'), "No, it isn't.");
+});
+
 test('answer: example 2 — «Are there lights above the bed?» in Room D → Yes, there are.', () => {
   assert.equal(ask('D', 'Are there lights above the bed?'), 'Yes, there are.');
 });

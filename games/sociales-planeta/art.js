@@ -566,6 +566,27 @@ window.SPArt = (() => {
         <g transform="translate(64 160)"><ellipse rx="22" ry="14" fill="#5f9a45" stroke="#2f5a25" stroke-width="2"/><path d="M-8-10L0-4 8-10M-14 0H14M-8 10L0 4 8 10" stroke="#2f5a25" stroke-width="1.5" fill="none"/><circle cx="26" cy="-4" r="8" fill="#7fb35c" stroke="#2f5a25" stroke-width="2"/><circle cx="28" cy="-6" r="1.6" fill="#122b24"/><path d="M24 0Q28-2 31 1" stroke="#122b24" stroke-width="1.4" fill="none"/></g>`,
       );
     },
+    // The legend of «Creo un mapa»: the colours and names of its paint task.
+    legend() {
+      const rows = [
+        ['#e0443a', 'Caminos y carreteras'],
+        ['#8a4fc7', 'Puente'],
+        ['#a0673a', 'Zonas construidas'],
+        ['#3f9d4b', 'Zonas naturales'],
+        ['#ffc629', 'Zonas de cultivo'],
+        ['#3a86d8', 'Río'],
+      ];
+      const row = ([color, name], i) => {
+        const x = i < 3 ? 16 : 222;
+        const y = 44 + (i % 3) * 28;
+        return `<rect x="${x}" y="${y}" width="28" height="18" rx="4" fill="${color}" stroke="#33302a" stroke-width="1.5"/><text x="${x + 36}" y="${y + 14}" font-size="15" font-weight="600" fill="#33302a">${name}</text>`;
+      };
+      return svgEl(
+        '0 0 400 136',
+        `<rect x="2" y="2" width="396" height="132" rx="10" fill="#fffdf6" stroke="#5a4a32" stroke-width="2.5"/>
+        <text x="200" y="28" text-anchor="middle" font-size="18" font-weight="800" fill="#33302a">Leyenda</text>${rows.map(row).join('')}`,
+      );
+    },
     'clay-map'(u) {
       const cities = [
         [0, -30],

@@ -347,6 +347,34 @@ test('prob: build from chips — wrong order, wrong sign, retry, shown; the colu
   expect(ex['prob-groups']).toMatchObject({ q: '356 × 4', a: '1424' });
 });
 
+test('prob: «the double» built as a + a is right, and the column is the sum', { tag: '@laptop' }, async ({ page, tap }) => {
+  const P_DOUBLE = {
+    ...P_LEFT,
+    tpl: 'double',
+    cat: 'mul',
+    variant: 'double#0',
+    text: { es: 'Leo tiene 356 cromos. Su amigo tiene el doble. ¿Cuántos cromos tiene su amigo?', uk: 'У Лео 356 карток.' },
+    nums: [356],
+    steps: [{ op: '×', a: 356, b: 2, result: 712 }],
+    answer: 712,
+    say: { es: '▶ Su amigo tiene 712 cromos.', uk: '▶ У друга 712 карток.' },
+  };
+  await fixRounds(page, { prob: [P_DOUBLE] });
+  await open(page, `/games/${SLUG}/`);
+  await pickMode(page, tap, 'prob');
+  await tap(page.locator('#start'));
+  await tap(chip(page, 356));
+  await tap(opBtn(page, '+'));
+  await tap(chip(page, 356));
+  await key(page, tap, 'check');
+  await expect(fb(page)).toContainText(/Так! 356\s\+\s356\. Тепер порахуй стовпчиком\./);
+  await columnOf(page, '+', 356, 356);
+  await keyCol(page, tap, 712);
+  await key(page, tap, 'check');
+  await expect(fb(page)).toHaveClass(/\bgood\b/);
+  await expect(page.locator('#answer .answer-es')).toHaveText('▶ Su amigo tiene 712 cromos.');
+});
+
 test('prob: a perfect fixed round — 2 coins a problem, 3 × 2 = 6 held, +11 credited once', { tag: '@laptop' }, async ({ page, tap }) => {
   await fixRounds(page, { prob: PROB });
   await open(page, `/games/${SLUG}/`);

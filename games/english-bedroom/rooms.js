@@ -197,12 +197,16 @@
   const shownRels = (room) =>
     room.rel.flatMap((r) => (r.prep === 'between' ? [r, R(r.thing, 'next-to', r.ref), R(r.thing, 'next-to', r.ref2 || r.ref)] : [r]));
 
-  /** Does the room hold this relation? («next to» both ways, «between» in either order, «between» implies «next to».)
+  /** The same picture said the other way round. @type {Record<string, string>} */
+  const REVERSE = { 'next-to': 'next-to', behind: 'in-front-of', 'in-front-of': 'behind' };
+
+  /** Does the room hold this relation? («next to» both ways, «behind» = «in front of» the other way round, «between» in either order, «between» implies «next to».)
    *  @param {EBRoom} room @param {EBRel | EBQuestion} rel */
   const holds = (room, rel) => {
     if (!room.things.includes(rel.thing)) return false;
     const key = relKey(rel);
-    const swapped = rel.prep === 'next-to' ? relKey(R(rel.ref, 'next-to', rel.thing)) : '';
+    const back = REVERSE[rel.prep];
+    const swapped = back ? relKey(R(rel.ref, back, rel.thing)) : '';
     return shownRels(room).some((r) => {
       const k = relKey(r);
       return k === key || (swapped && k === swapped);

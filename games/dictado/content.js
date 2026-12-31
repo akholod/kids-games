@@ -220,7 +220,7 @@ window.DC_CONTENT = /** @type {DCContent} */ (
           'Hay lu[c]es en la pla[z]a.',
           'El portero lleva [z]apatos a[z]ules.',
           'Los pe[c]es nadan en el agua.',
-          'El jugador [z]urdo marca de cabe[z]a.',
+          'El jugador lleva [z]apatos nuevos.',
           'Somos on[c]e y estamos feli[c]es.',
           'Mi lápi[z] es a[z]ul.',
         ],

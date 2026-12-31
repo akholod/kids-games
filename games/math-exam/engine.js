@@ -87,7 +87,7 @@
       ],
       '-': [
         (a, b) => `La tienda del club tenía ${fmt(a)} balones. Vende ${fmt(b)}. ¿Cuántos balones le quedan?`,
-        (a, b) => `El estadio tiene ${fmt(a)} entradas a la venta. Ya se han vendido ${fmt(b)}. ¿Cuántas entradas quedan?`,
+        (a, b) => `Se pusieron a la venta ${fmt(a)} entradas. Ya se han vendido ${fmt(b)}. ¿Cuántas entradas quedan?`,
         (a, b) => `En el estadio había ${fmt(a)} aficionados. Se marchan ${fmt(b)}. ¿Cuántos aficionados quedan?`,
         (a, b) => `El club tenía ${fmt(a)} euros en la caja y gasta ${fmt(b)} euros en equipaciones. ¿Cuántos euros le quedan?`,
         (a, b) => `Leo tenía ${fmt(a)} puntos en el videojuego y pierde ${fmt(b)}. ¿Cuántos puntos le quedan?`,
@@ -105,7 +105,7 @@
         (a, b) =>
           `Un jugador ha corrido ${fmt(a)} metros en el entrenamiento y ${fmt(b)} metros en el partido. ¿Cuántos metros ha corrido entre los dos?`,
         (a, b) => `El club tenía ${fmt(a)} entradas y imprime ${fmt(b)} más. ¿Cuántas entradas tiene ahora?`,
-        (a, b) => `Para la final se han vendido ${fmt(a)} entradas y se han reservado ${fmt(b)} más. ¿Cuántas entradas están ocupadas?`,
+        (a, b) => `Para la final se han vendido ${fmt(a)} entradas y se han reservado ${fmt(b)} más. ¿Cuántas entradas ya no están libres?`,
         (a, b) =>
           `El equipo juvenil tiene ${fmt(a)} puntos en el torneo y el infantil tiene ${fmt(b)}. ¿Cuántos puntos tienen entre los dos?`,
         (a, b) => `En un humedal viven ${fmt(a)} patos y hay ${fmt(b)} ranas más que patos. ¿Cuántas ranas viven?`,
@@ -132,7 +132,7 @@
 
   // Years: a = later year, b = earlier year.
   const YEAR_TEMPLATES = [
-    (a, b) => `La primera vacuna se descubrió en ${fmt(b)}. En ${fmt(a)} la enfermedad desapareció. ¿Cuántos años pasaron?`,
+    (a, b) => `Plantaron un árbol en ${fmt(b)}. ¿Cuántos años tenía el árbol en ${fmt(a)}?`,
     (a, b) => `El club se fundó en ${fmt(b)} y el estadio nuevo se inauguró en ${fmt(a)}. ¿Cuántos años pasaron?`,
   ];
 

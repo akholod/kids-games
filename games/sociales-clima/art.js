@@ -823,9 +823,9 @@ window.SCArt = /** @type {ExamArt} */ (
             { id: 'valle', x: 206, y: 112, w: 130, at: [206, 184] },
             { id: 'meseta', x: 350, y: 90, w: 130, at: [336, 152] },
             { id: 'llanura', x: 118, y: 410, w: 150, at: [130, 324] },
-            { id: 'golfo', x: 526, y: 96, w: 130, at: [424, 212] },
-            { id: 'isla', x: 506, y: 236, w: 110, at: [552, 176] },
-            { id: 'cabo', x: 536, y: 326, w: 110, at: [526, 264] },
+            { id: 'golfo', x: 330, y: 96, w: 130, at: [424, 212] },
+            { id: 'isla', x: 530, y: 96, w: 110, at: [552, 150] },
+            { id: 'cabo', x: 350, y: 300, w: 110, at: [500, 268] },
             { id: 'acantilado', x: 528, y: 416, w: 140, at: [456, 368] },
             { id: 'playa', x: 300, y: 440, w: 110, at: [418, 436] },
           ],
@@ -888,7 +888,7 @@ window.SCArt = /** @type {ExamArt} */ (
       costa: {
         items: [
           { id: 'isla', name: 'Isla', human: false, x: 352, y: 162, r: 44 },
-          { id: 'acantilado', name: 'Acantilado', human: false, x: 190, y: 176, r: 56 },
+          { id: 'acantilado', name: 'Acantilado', human: false, x: 184, y: 164, r: 44 },
           { id: 'hotel', name: 'Hotel', human: true, x: 70, y: 190, r: 46 },
           { id: 'faro', name: 'Faro', human: true, x: 446, y: 196, r: 36 },
           { id: 'cabo', name: 'Cabo', human: false, x: 546, y: 222, r: 44 },

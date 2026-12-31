@@ -33,6 +33,35 @@ const URL = `/games/${SLUG}/`;
 const eb = examPlayer('__eb');
 const { taskWhere } = unitPage('EB_CONTENT', '__eb');
 
+test('order: two tiles with the same word may change places, the shown answer has no red tile then', { tag: '@laptop' }, async ({
+  page,
+}) => {
+  await start(page);
+  const t = await taskWhere(page, 'order', (task) => new Set(task.items).size < task.items.length);
+  expect(t.items.filter((word) => word === 'the')).toHaveLength(2);
+  const cards = page.locator('#work .ord-card');
+  /** Taps the words of the sentence; `last` = which of the equal tiles goes first: the one that stands later. */
+  const build = async (words, last) => {
+    for (const word of words) {
+      const free = cards.filter({ has: page.getByText(word, { exact: true }) }).and(page.locator('.ord-card:not(.set)'));
+      await (last ? free.last() : free.first()).click();
+    }
+    await page.locator('#work .ord-actions .btn-dark').click();
+  };
+  // the tiles are shuffled anew each time: in ten rounds both orders of the equal ones come up
+  for (let round = 0; round < 10; round++) {
+    const last = round % 2 === 1;
+    await page.evaluate((task) => __eb.play([task]), t);
+    await build(t.items, last);
+    await expect(page.locator('#feedback .fb.ok')).toBeVisible();
+    await expect(page.locator('#work .ord-card.good')).toHaveCount(t.items.length);
+    await expect(page.locator('#work .ord-card.bad')).toHaveCount(0);
+    expect(await page.evaluate(() => __eb.session.results)).toEqual([true]);
+    await expect(cards.locator('span:not(.ord-num)')).toHaveText(t.items);
+    await expect(cards.locator('.ord-num')).toHaveText(t.items.map((_, i) => String(i + 1)));
+  }
+});
+
 const start = async (page, opts = {}) => {
   await fakeSpeech(page, opts);
   await open(page, URL, opts);

@@ -1308,10 +1308,6 @@ window.CAArt = /** @type {ExamArt} */ (
       );
       return { el, box: /** @type {[number, number]} */ ([600, 400]), spots, cls: 'ca-scene' };
     };
-    /** Draws a 160 × 120 sticker's inner drawing scaled into the scene (no tile). */
-    const piece = (/** @type {string} */ key, /** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ s) =>
-      `<g transform="translate(${x} ${y}) scale(${s}) translate(-80 -104)">${ART[key].draw(uid())}</g>`;
-
     /** @type {Record<string, () => ExamScene>} */
     const SCENES = {
       // The casería: house in the middle, panera, piteru, cuadra, güerta, maizal, llagar around it.
@@ -1326,7 +1322,7 @@ window.CAArt = /** @type {ExamArt} */ (
           <g transform="translate(250 150)"><path d="M0 100V30H110V100Z" fill="#f2ead8" ${OL}/><path d="M-12 34L55 -6L122 34Z" fill="#c4553a" ${OL}/>
             <rect x="44" y="58" width="22" height="42" fill="#7a4a26" ${THIN}/><rect x="12" y="46" width="20" height="18" fill="#9fd0f0" ${THIN}/><rect x="78" y="46" width="20" height="18" fill="#9fd0f0" ${THIN}/>
             <path d="M-6 30H116" stroke="#8a5226" stroke-width="6"/><path d="M-6 30H116" stroke="${K}" stroke-width="1" opacity=".5"/></g>
-          ${piece('panera', 110, 250, 1.2)}
+          <g transform="translate(110 226) scale(1.2) translate(-80 -104)">${granary(112, 6, true)}</g>
           ${at(150, 340, 1, `<path d="M-40 0V-44H40V0Z" fill="#c08a52" ${OL}/><path d="M-48 -42L0 -70L48 -42Z" fill="#c4553a" ${OL}/><path d="M-10 0V-22Q0 -32 10 -22V0Z" fill="#5a3a22" ${THIN}/>`)}${at(204, 344, 1, hen)}${at(186, 362, 0.8, hen, true)}
           ${at(470, 250, 1, `<path d="M-60 0V-60H60V0Z" fill="#cfc6b6" ${OL}/><path d="M-70 -58L0 -92L70 -58Z" fill="#c4553a" ${OL}/><rect x="-20" y="-40" width="40" height="40" fill="#7a4a26" ${THIN}/><path d="M-20 -24H20" stroke="#5a3418" stroke-width="2"/>`)}
           ${at(406, 262, 0.75, '<g transform="translate(-80 -104)">' + cow(u, { body: '#8e3b1c', head: '#7a3216', muzzle: '#e8c9a8', horns: 'short' }) + '</g>')}
@@ -1341,11 +1337,11 @@ window.CAArt = /** @type {ExamArt} */ (
           ]
             .map(([x, y], i) => `<circle cx="${x}" cy="${y}" r="${i < 4 ? 11 : 9}" fill="${i % 2 ? '#7fbf4f' : '#5e9e3a'}" ${OL}/>`)
             .join('')}</g>
-          ${[40, 64, 88, 112].map((x, i) => at(x, 220 - (i % 2) * 6, 0.9, `<path d="M0 0V-70" stroke="#5e9e3a" stroke-width="3.4"/><path d="M0 -20Q-16 -26 -20 -40M0 -36Q14 -42 18 -56M0 -50Q-12 -58 -12 -70" stroke="#6faf45" stroke-width="3" fill="none" stroke-linecap="round"/><g transform="translate(4 -40) rotate(20)"><ellipse rx="5" ry="12" fill="#f2c94c" ${THIN}/></g>`)).join('')}
+          <path d="M2 396L10 366H104L114 396Z" fill="#8a5a36" ${OL}/>${[18, 42, 66, 90].map((x, i) => at(x, 390 - (i % 2) * 6, 0.9, `<path d="M0 0V-70" stroke="#5e9e3a" stroke-width="3.4"/><path d="M0 -20Q-16 -26 -20 -40M0 -36Q14 -42 18 -56M0 -50Q-12 -58 -12 -70" stroke="#6faf45" stroke-width="3" fill="none" stroke-linecap="round"/><g transform="translate(4 -40) rotate(20)"><ellipse rx="5" ry="12" fill="#f2c94c" ${THIN}/></g>`)).join('')}
           ${at(540, 360, 1, `<path d="M-46 0V-50H46V0Z" fill="#e6d8c0" ${OL}/><path d="M-54 -48L0 -74L54 -48Z" fill="#a8652e" ${OL}/>`)}${barrel(522, 344, 0.62)}${barrel(556, 344, 0.62)}`;
         return sceneOf(u, inner, [
-          { id: 'maizal', x: 80, y: 90, w: 124, at: [70, 168] },
-          { id: 'panera', x: 100, y: 300, w: 124, at: [110, 232] },
+          { id: 'maizal', x: 66, y: 266, w: 112, at: [46, 346] },
+          { id: 'panera', x: 100, y: 84, w: 124, at: [110, 168] },
           { id: 'piteru', x: 230, y: 380, w: 124, at: [150, 316] },
           { id: 'cuadra', x: 500, y: 130, w: 124, at: [470, 200] },
           { id: 'guerta', x: 430, y: 270, w: 124, at: [420, 330] },

@@ -441,8 +441,8 @@ window.RE_CONTENT = /** @type {ExamUnit} */ (
           ),
           {
             type: 'pick',
-            q: 'Toca lo que hace una persona responsable.',
-            text: 'Una persona responsable dice la [verdad], [ayuda] cuando se lo piden y siempre [escucha].',
+            q: 'Toca los verbos: ¿qué tres cosas hace una persona responsable?',
+            text: 'Una persona responsable [dice] la verdad, [ayuda] a los demás y siempre [escucha].',
             fact: 'Dice la verdad, ayuda y escucha.',
           },
           pic(
@@ -568,15 +568,15 @@ window.RE_CONTENT = /** @type {ExamUnit} */ (
           ),
           {
             type: 'pick',
-            q: 'Toca el nombre, el lugar y el monte.',
-            text: 'Dios llamó a [Moisés] desde la [cima] del monte [Sinaí].',
+            q: 'Toca el nombre de la persona y el nombre del monte.',
+            text: 'Dios llamó a [Moisés] desde la cima del monte [Sinaí].',
             fact: 'Desde la cima del monte Sinaí, Dios llamó a Moisés.',
           },
           tf(
-            'Moisés guio al pueblo por el mar.',
+            'Moisés se quedó en Egipto cuando el pueblo salió.',
             false,
-            'Fue por el desierto.',
-            'Después de salir de Egipto, Moisés guio al pueblo por el desierto.',
+            'Salieron juntos de Egipto.',
+            'Moisés salió de Egipto con el pueblo y lo guio por el desierto.',
           ),
           pic(
             '¿Qué dibujo es el monte Sinaí?',
@@ -799,8 +799,8 @@ window.RE_CONTENT = /** @type {ExamUnit} */ (
           tf('La palabra «Navidad» viene de «natividad», que significa nacimiento.', true, 'Navidad = natividad = nacimiento.'),
           {
             type: 'pick',
-            q: 'Toca lo que hicieron los pastores.',
-            text: 'Los pastores [fueron] a Belén y [adoraron] al [niño].',
+            q: 'Toca los dos verbos: ¿qué hicieron los pastores?',
+            text: 'Los pastores [fueron] a Belén y [adoraron] al niño.',
             fact: 'Los pastores fueron a Belén y adoraron a Jesús.',
           },
           tf(
@@ -1055,8 +1055,7 @@ window.RE_CONTENT = /** @type {ExamUnit} */ (
           },
           build(8, [
             'Una persona es responsable cuando',
-            'nos dice la verdad,',
-            'hace lo que dice,',
+            'nos dice la verdad, hace lo que dice,',
             'nos ayuda cuando le pedimos algo',
             'y siempre nos escucha.',
           ]),

@@ -1879,7 +1879,7 @@ window.LE_CONTENT = /** @type {ExamUnit} */ (
           },
           {
             type: 'choice',
-            q: 'Tienes que avisar a la directora: la clase estará en la biblioteca después del recreo. ¿Qué nota escribes?',
+            q: 'Tienes que avisar a la directora: la clase estará en la biblioteca después del recreo. ¿Qué nota lo dice y tiene todas sus partes?',
             options: [
               'Estimada directora: después del recreo estaremos en la biblioteca. La clase de 3.º',
               'Estimada directora: hoy hace sol y en el recreo jugamos al fútbol. La clase de 3.º',
@@ -1890,7 +1890,7 @@ window.LE_CONTENT = /** @type {ExamUnit} */ (
           },
           {
             type: 'choice',
-            q: 'La profesora de música quiere que traigáis la flauta. ¿Qué aviso es el correcto?',
+            q: 'La profesora de música quiere que traigáis la flauta. ¿Qué aviso lo dice y tiene todas sus partes?',
             options: [
               'AVISO: mañana hay que traer la flauta a clase. La profesora de música',
               'AVISO: la flauta es un instrumento de viento. La profesora de música',

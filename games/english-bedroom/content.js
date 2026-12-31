@@ -538,8 +538,8 @@
           where('at:lights:above:window', ['behind', 'in-front-of']),
           where('at:speaker:behind:chair', ['above', 'in-front-of']),
           where('at:bed:in-front-of:window', ['above', 'next-to']),
-          where('at:tablet:behind:desk', ['next-to', 'in-front-of']),
-          where('at:hammock:above:rug', ['behind', 'next-to']),
+          where('at:tablet:behind:desk', ['above', 'in-front-of']),
+          where('at:hammock:above:rug', ['in-front-of', 'next-to']),
           where('at:speaker:next-to:alarm-clock', ['above', 'behind']),
           where('at:chair:in-front-of:desk', ['behind', 'above']),
           where('at:photos:above:desk', ['behind', 'next-to']),
@@ -750,7 +750,7 @@
             q: 'Tap the words that say where.',
             text: 'The guitar is [between] the bed and the door. The lights are [above] the window.',
           },
-          { type: 'pick', q: 'Tap the words that say where.', text: 'My speaker is [behind] the chair. My rug is [next] to the bed.' },
+          { type: 'pick', q: 'Tap the words that say where.', text: 'My speaker is [behind] the chair. My lights are [above] the window.' },
           pairsEs([
             ['above', 'encima de'],
             ['behind', 'detrás de'],
@@ -958,7 +958,11 @@
             q: 'Tap the things that are in Sam’s bedroom.',
             text: 'In my bedroom there is a [bed] and a [rug]. There aren’t any lights. I haven’t got a hammock.',
           },
-          { type: 'pick', q: 'Tap the short answers.', text: 'Is there a rug? [Yes], there is. Have you got a guitar? [No], I haven’t.' },
+          {
+            type: 'pick',
+            q: 'Tap the word that starts each answer.',
+            text: 'Is there a rug? [Yes], there is. Have you got a guitar? [No], I haven’t.',
+          },
           {
             type: 'pairs',
             q: 'Match the questions and the answers.',
@@ -1033,7 +1037,7 @@
             q: 'Listen. Choose a good answer.',
             listen: 'I’m sorry for breaking your chair.',
             key: 'e-l2',
-            options: ['Don’t worry!', 'Good idea!', 'Let’s repair it.'],
+            options: ['Don’t worry!', 'Good idea!', 'Yes, I have.'],
             answer: 0,
           },
           {
@@ -1077,7 +1081,7 @@
           { type: 'fill', q: 'Look and write.', key: 'ef-help', text: 'Maybe my mum can ___.', answer: 'help' },
           {
             type: 'pick',
-            q: 'Tap the three key words.',
+            q: 'Tap three words: to say sorry, to fix it and who can help.',
             text: 'Oh no! I’m [sorry] for breaking your chair. Let’s [repair] it. Maybe my [dad] can help.',
           },
           pairsEs([
@@ -1091,15 +1095,9 @@
             ['Let’s repair them.', 'Vamos a arreglarlas.'],
             ['Maybe my friend can help.', 'Quizá mi amigo pueda ayudar.'],
           ]),
-          tf(
-            null,
-            'Your friend says: “I’m sorry.” You say: “Let’s repair it.” Is it the right answer?',
-            false,
-            'First you say: “Don’t worry!”',
-            {
-              q: 'Read. True or false?',
-            },
-          ),
+          tf(null, 'Your friend says: “I’m sorry.” You say: “Good idea!” Is it the right answer?', false, 'You say: “Don’t worry!”', {
+            q: 'Read. True or false?',
+          }),
         ],
       },
 
@@ -1173,7 +1171,7 @@
           },
           {
             type: 'choice',
-            q: 'What colour is Luc’s chair?',
+            q: 'What is Luc’s chair like?',
             art: 'chair',
             key: 's-chair',
             options: ['It’s colourful.', 'It’s boring.', 'It’s scary.'],
@@ -1268,11 +1266,9 @@
             ],
             items: [
               { text: 'a futon', bin: 'on' },
-              { text: 'a chair', bin: 'on' },
               { text: 'the top bunk', bin: 'on' },
               { text: 'the floor', bin: 'on' },
               { text: 'a hammock', bin: 'in' },
-              { text: 'a bed', bin: 'in' },
               { text: 'the kitchen', bin: 'in' },
             ],
           },
@@ -1286,7 +1282,7 @@
           { type: 'order', q: 'Make the sentence.', items: ['I', 'sleep', 'in', 'a', 'hammock.'] },
           {
             type: 'order',
-            q: 'Put the day in order.',
+            q: 'Start at night. Put the sentences in order.',
             items: [
               'At night they put the futons on the floor.',
               'They sleep on the futons.',
@@ -1541,7 +1537,6 @@
               { text: 'calm', bin: 'nice' },
               { text: 'boring', bin: 'not' },
               { text: 'scary', bin: 'not' },
-              { text: 'dark', bin: 'not' },
             ],
           },
           {

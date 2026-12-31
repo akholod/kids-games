@@ -530,6 +530,28 @@ test('checkStep ×: any order of the two numbers', () => {
   assert.deepEqual(C.checkStep(s, { op: '×', x: 356, y: 7 }), { ok: true, opOk: true, numsOk: true });
 });
 
+test('checkStep «the double»: a + a is right too, and the child goes on with the sum', () => {
+  const s = { op: '×', a: 356, b: 2, result: 712 };
+  assert.deepEqual(C.checkStep(s, { op: '+', x: 356, y: 356 }), {
+    ok: true,
+    opOk: true,
+    numsOk: true,
+    step: { op: '+', a: 356, b: 356, result: 712 },
+  });
+  assert.equal(C.checkStep(s, { op: '+', x: 356, y: 2 }).ok, false);
+  assert.equal(C.checkStep(s, { op: '+', x: 2, y: 2 }).ok, false);
+  assert.equal(C.checkStep({ op: '×', a: 356, b: 3, result: 1068 }, { op: '+', x: 356, y: 356 }).ok, false);
+});
+
+test('two-step problems name their first step before the question, in both languages', () => {
+  const texts = new Map(probAll.filter((t) => ['double-total', 'more-total'].includes(t.tpl)).map((t) => [t.variant, t.text]));
+  assert.equal(texts.size, 6);
+  for (const { es, uk } of texts.values()) {
+    assert.match(es, /Primero calcula [^.]+\. ¿/);
+    assert.match(uk, /Спочатку порахуй [^.]+\. Скільки/);
+  }
+});
+
 test('checkStep −: order matters (bigger first)', () => {
   const s = { op: '-', a: 5000, b: 1234, result: 3766 };
   assert.deepEqual(C.checkStep(s, { op: '-', x: 5000, y: 1234 }), { ok: true, opOk: true, numsOk: true });

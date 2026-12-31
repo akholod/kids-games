@@ -1055,6 +1055,7 @@
     const eq = tight(stepLine(s));
     if (r.ok) {
       if (tries === 1) firstTry(true, 'op');
+      if (r.step) p.steps[step] = r.step;
       badSlots.clear();
       setStage('wait');
       paintBuild();

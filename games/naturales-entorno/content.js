@@ -1410,7 +1410,6 @@ window.CN_CONTENT = /** @type {ExamUnit} */ (
               'Cortar la botella con ayuda de un adulto',
               'Poner algodón como tapón en la boca de la botella',
               'Colocar la arena y las piedras pequeñas, medianas y grandes',
-              'Poner debajo la parte cortada de la botella',
               'Echar el agua sucia y observar',
             ],
           },

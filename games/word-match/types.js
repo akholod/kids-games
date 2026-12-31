@@ -104,9 +104,12 @@ window.WM_TYPES = (() => {
   // Letters that are not in the word: one vowel and one consonant, so the extra tiles look like real choices.
   const VOWELS = 'aeiou';
   const CONSONANTS = 'bcdghklmnprstwy';
+  // «gray» is right too (American): no tile for it.
+  /** @type {Record<string, string>} */
+  const NO_TILE = { grey: 'a' };
   /** @param {string[]} letters @param {(a: string[]) => string[]} shuffle */
   const distractors = (letters, shuffle) => {
-    const has = new Set(letters.map((c) => c.toLowerCase()));
+    const has = new Set([...letters.map((c) => c.toLowerCase()), ...(NO_TILE[letters.join('')] || '')]);
     const free = (/** @type {string} */ set) => shuffle([...set].filter((c) => !has.has(c)));
     return [free(VOWELS)[0], ...free(CONSONANTS)].filter(Boolean).slice(0, 2);
   };

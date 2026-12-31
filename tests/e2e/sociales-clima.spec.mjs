@@ -271,6 +271,26 @@ test('spot: every human-made thing found = right; one natural tap first = soft; 
   expect((await sc.session(page)).results).toEqual([true, true, false]);
 });
 
+test('spot: a tap on the roof of the port is the port, not the cliff behind it', async ({ page, tap }) => {
+  await open(page, URL);
+  const t = await taskWhere(page, 'spot', (task) => task.scene === 'costa');
+  await playOnly(page, t);
+  // points of the 600 × 400 drawing
+  const at = (x, y) =>
+    page.evaluate(
+      ([px, py]) => {
+        const box = document.querySelector('#work .sc-spot svg').getBoundingClientRect();
+        return [box.x + (box.width * px) / 600, box.y + (box.height * py) / 400];
+      },
+      [x, y],
+    );
+  await page.mouse.click(...(await at(218, 220)));
+  await expect(page.locator('#work .sc-found-text')).toHaveText('Encontrados: 1 de 4');
+  await expect(page.locator('#work .sc-hit.is-wrong')).toHaveCount(0);
+  await page.mouse.click(...(await at(190, 176)));
+  await expect(page.locator('#work .sc-hit.is-wrong')).toHaveCount(1);
+});
+
 test('spot: the 3rd wrong tap ends it at once and marks the missing ones', { tag: '@laptop' }, async ({ page, tap }) => {
   await open(page, URL);
   const t = await taskWhere(page, 'spot');
