@@ -275,6 +275,8 @@ test('spot: a tap on the roof of the port is the port, not the cliff behind it',
   await open(page, URL);
   const t = await taskWhere(page, 'spot', (task) => task.scene === 'costa');
   await playOnly(page, t);
+  // the picture gets its size a frame after it appears: measured before that, the points lie elsewhere
+  await page.locator('#work .sc-spot svg').first().click({ trial: true });
   // points of the 600 × 400 drawing
   const at = (x, y) =>
     page.evaluate(
