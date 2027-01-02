@@ -101,7 +101,8 @@ test('Spanish site: the page stays hidden until it is translated, then shows Spa
   release();
   await loaded;
   await expect(page.locator('html')).toHaveClass(/kf-ready/);
-  expect(await page.evaluate(() => getComputedStyle(document.body).visibility)).toBe('visible');
+  // the browser may need a frame for it; long before the page would show itself anyway (4 s)
+  await expect(page.locator('body')).toHaveCSS('visibility', 'visible', { timeout: 1000 });
   await expect(page.locator('#intro h1')).toHaveText('Penaltis de multiplicar');
   await expectNoCyrillic(page, 'once translated');
 });
