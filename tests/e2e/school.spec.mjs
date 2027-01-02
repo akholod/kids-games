@@ -139,7 +139,7 @@ test('a: ?home=list, the way back: the list, nothing of the school and no reques
   const urls = homeRequests(page);
   await page.goto('/?home=list');
   await page.waitForLoadState('networkidle');
-  await expectList(page, 20);
+  await expectList(page, 21);
   expect(urls).toEqual([]);
   await expect(page.locator('link[href^="home/"]')).toHaveCount(0);
   expect(await page.evaluate(() => [KF.HOME_ON, typeof KFCatalog])).toEqual([false, 'undefined']);
