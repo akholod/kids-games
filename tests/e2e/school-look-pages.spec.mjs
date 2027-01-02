@@ -139,7 +139,8 @@ for (const [width, height] of [
       await watchToasts(page, '#finish :is(h1, .kf-score, .score-pill, button, .btn)');
       await play(page, tap);
       await expect(page.locator('#finish')).toBeVisible();
-      await expect.poll(async () => (await toasts(page)).texts.join()).toContain('Перший матч');
+      // on the day when the gift of the map belongs to this game there is one toast more, and they wait for each other
+      await expect.poll(async () => (await toasts(page)).texts.join(), { timeout: 15_000 }).toContain('Перший матч');
       // a press through the toast while it is there
       await expect(page.locator('.kf-toast').first()).toBeVisible();
       const swallowed = await page.evaluate(() => {
@@ -175,8 +176,7 @@ for (const [width, most] of [
       for (const text of now) if (!seen.includes(text)) seen.push(text);
       await page.clock.runFor(250);
     }
-    // a wide page shows them all at once and keeps the last two
-    expect(seen).toEqual(width < 1280 ? words : words.slice(-2));
+    expect(seen).toEqual(words);
     await expect(page.locator('.kf-toast')).toHaveCount(0);
   });
 

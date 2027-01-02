@@ -115,16 +115,15 @@
     const target = modal || document.body;
     if (el.parentNode !== target) target.append(el);
   }
-  // Where the page leaves no free wall beside it a toast lies over the header (kf.css), so they come one after the other there.
-  const isNarrow = () => matchMedia('(max-width: 1279px), (max-height: 480px)').matches;
+  // Two toasts at a time, the others wait. Where the page leaves no free wall beside it a toast lies over the header (kf.css):
+  // one at a time there.
+  const room = () => (matchMedia('(max-width: 1279px), (max-height: 480px)').matches ? 1 : 2);
   /** @type {HTMLElement[]} */
   const waiting = [];
   /** @param {HTMLElement} node */
   function showToast(node) {
     host(stack);
     stack.append(node);
-    // Keep celebrations visible without covering the match on small screens.
-    while (stack.children.length > 2) stack.firstElementChild.remove();
     setTimeout(
       () => {
         node.classList.add('out');
@@ -141,7 +140,7 @@
     const node = document.createElement('div');
     node.className = `kf-toast ${kind}`;
     write(node, message);
-    if (stack.children.length && isNarrow()) waiting.push(node);
+    if (stack.children.length >= room()) waiting.push(node);
     else showToast(node);
   }
   function confetti() {
