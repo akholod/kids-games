@@ -1397,6 +1397,21 @@
     emit('auth', { user, status });
   };
 
+  // What the rounds are played on, to know what to optimise for: the kind only, no model or browser (+ the size of the window).
+  // iPads, and Android tablets that ask for the desktop site, call themselves a Mac / a Linux computer: the finger gives them away.
+  const device = () => {
+    const nav = window.navigator;
+    const ua = nav?.userAgent || '';
+    if (/iPhone|iPod/.test(ua)) return 'iphone';
+    if (/iPad/.test(ua)) return 'ipad';
+    if (/Android/.test(ua)) return /Mobile/.test(ua) ? 'android-phone' : 'android-tablet';
+    const isPhone = () => Math.min(window.screen.width, window.screen.height) < 600;
+    // no Mac has a touch screen; laptops with Linux may have one, but their main pointer is not the finger
+    if (/Macintosh/.test(ua) && nav.maxTouchPoints > 1) return isPhone() ? 'iphone' : 'ipad';
+    if (/X11; Linux/.test(ua) && window.matchMedia('(pointer: coarse)').matches) return isPhone() ? 'android-phone' : 'android-tablet';
+    return 'computer';
+  };
+
   const needsPush = () => !!sync && (sync.dirty || sync.outbox.length > 0 || !!sync.pending);
 
   const api = async (method, path, body, keepalive) => {
@@ -1528,7 +1543,15 @@
       }
       const p = sync.pending;
       const sg = slotGen;
-      const body = { baseRev: p.baseRev, state: p.state, results: p.results, writerId: p.writerId, writeSeq: p.seq };
+      const body = {
+        baseRev: p.baseRev,
+        state: p.state,
+        results: p.results,
+        writerId: p.writerId,
+        writeSeq: p.seq,
+        device: device(),
+        screen: `${window.innerWidth}x${window.innerHeight}`,
+      };
       const r = await api('PUT', '/progress', body, keepalive && i === 0);
       if (gen !== g || user?.id !== uid || !sync) return false;
       // slot replaced by another tab while waiting: only a response for the very same pending write still counts

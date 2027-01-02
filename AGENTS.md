@@ -90,6 +90,7 @@ Sites (personal account, `*.workers.dev`; old https://keeper-fun-games.surge.sh 
   Games keep using the synchronous `KF` API and never call the network themselves.
 - Users are added by hand: `node scripts/add-user.mjs <name> <pin> [avatar]` (`--update` changes the PIN).
   Deactivate / bring back (progress kept): `node scripts/user-status.mjs list | disable <name> | enable <name>`.
+- Who played lately and on what kind of device and window size (read only, `results.device` / `.screen`): `node scripts/play-stats.mjs [days]`.
 
 ## Tests
 - Code style: Biome (`biome.json`); `pnpm format` fixes formatting + safe lint fixes, `pnpm lint` checks.

@@ -201,6 +201,58 @@ test('GET /api/progress returns the fresh user', async () => {
   assert.deepEqual(r.data.user, { id: 1, name: 'Anya', avatar: 'k:halves:green:black:5' });
 });
 
+test('a round keeps the kind of its device; an unknown one is not stored and refuses nothing', async () => {
+  const { db, call, register } = makeApp();
+  const { cookie } = await register('Anna');
+  const put = async (baseRev, id, more) => {
+    const results = [{ id, slug: 'quiz', score: 1, max: 2, at: 5 }];
+    const r = await call('PUT', '/api/progress', { baseRev, state: {}, results, ...more }, { cookie });
+    assert.deepEqual([r.status, r.data.rev], [200, baseRev + 1], id);
+  };
+  const kinds = ['ipad', 'iphone', 'android-tablet', 'android-phone', 'computer'];
+  for (const [i, device] of kinds.entries()) await put(i, device, { device });
+  await put(5, 'old client', {});
+  await put(6, 'free text', { device: 'Mozilla/5.0 (iPad)' });
+  await put(7, 'not a text', { device: { toString: 1 } });
+  const stored = (column) =>
+    Object.fromEntries(
+      db
+        .prepare(`SELECT id, ${column} AS v FROM results`)
+        .all()
+        .map((r) => [r.id, r.v]),
+    );
+  assert.deepEqual(stored('device'), {
+    ...Object.fromEntries(kinds.map((k) => [k, k])),
+    'old client': null,
+    'free text': null,
+    'not a text': null,
+  });
+
+  test('a round keeps the size of the window, only when it is one', async () => {
+    const { db, call, register } = makeApp();
+    const { cookie } = await register('Anna');
+    const wanted = {
+      '815x240': '815x240',
+      '1366x657': '1366x657',
+      '0x0': null,
+      '815x': null,
+      '815x240; x': null,
+      undefinedxundefined: null,
+    };
+    for (const [i, screen] of [...Object.keys(wanted), 815].entries()) {
+      const results = [{ id: String(screen), slug: 'quiz', score: 1, max: 2, at: 5 }];
+      assert.equal((await call('PUT', '/api/progress', { baseRev: i, state: {}, results, screen }, { cookie })).status, 200);
+    }
+    const stored = Object.fromEntries(
+      db
+        .prepare('SELECT id, screen FROM results')
+        .all()
+        .map((r) => [r.id, r.screen]),
+    );
+    assert.deepEqual(stored, { ...wanted, 815: null });
+  });
+});
+
 test('mutations need a JSON content-type (415) before anything else', async () => {
   const { call, register } = makeApp();
   const { cookie } = await register('Anna');

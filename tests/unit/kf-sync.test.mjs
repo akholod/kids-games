@@ -159,6 +159,7 @@ const loadDevice = (
     cards = FAKE_CARDS,
     jar = null, // shared cookie holder { token } (tabs of one browser); default: the device itself
     navigator = undefined, // { locks } for tabs; absent = no Web Locks (as in the older tests)
+    page = {}, // more globals of the page: matchMedia, screen
     src = code, // kf.js source (e.g. a copy with the Star Wars collection 'ready')
     starwars = false, // load the real shared/starwars.js manifest (the catalog page)
     at = FakeDateBase, // the clock when the page is opened, ms
@@ -167,6 +168,7 @@ const loadDevice = (
   const dev = { token, listeners: {}, docListeners: {}, timers: [], now: 0, nextId: 1, fetches: 0, localStorage, sessionStorage };
   const sandbox = {
     ...(navigator ? { navigator } : {}),
+    ...page,
     localStorage,
     sessionStorage,
     location: { search },
@@ -575,6 +577,47 @@ test('pull with a changed user (rename on another device) updates the stored use
   B.fire('focus');
   await settle();
   assert.equal(events.length, n);
+});
+
+test('rounds are sent with the kind of device and the size of the window, nothing more about it', async () => {
+  const mac = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const linux = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  const windows = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36';
+  const iphone = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1';
+  const ipad = 'Mozilla/5.0 (iPad; CPU OS 12_5 like Mac OS X) AppleWebKit/605.1.15 Version/12.1 Mobile/15E148 Safari/604.1';
+  const android = (rest) =>
+    `Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 ${rest}Safari/537.36`;
+  for (const [what, userAgent, maxTouchPoints, isCoarse, width, height, kind] of [
+    ['an old iPad', ipad, 5, true, 768, 1024, 'ipad'],
+    ['an iPad that calls itself a Mac', mac, 5, true, 810, 1080, 'ipad'],
+    ['an iPad with a keyboard and a trackpad', mac, 5, false, 820, 1180, 'ipad'],
+    ['an Android phone that asks for the desktop site', linux, 5, true, 412, 915, 'android-phone'],
+    ['a real Mac', mac, 0, false, 1440, 900, 'computer'],
+    ['an iPhone', iphone, 5, true, 390, 844, 'iphone'],
+    ['an iPhone that asks for the desktop site', mac, 5, true, 390, 844, 'iphone'],
+    ['an Android phone', android('Mobile '), 5, true, 412, 915, 'android-phone'],
+    ['an Android tablet', android(''), 10, true, 800, 1280, 'android-tablet'],
+    ['an Android tablet that asks for the desktop site', linux, 10, true, 1280, 800, 'android-tablet'],
+    ['a Linux laptop', linux, 0, false, 1366, 768, 'computer'],
+    ['a Linux laptop with a touch screen', linux, 10, false, 1366, 768, 'computer'],
+    ['a Windows laptop with a touch screen', windows, 10, false, 1366, 768, 'computer'],
+  ]) {
+    const srv = makeServer();
+    const page = {
+      matchMedia: (q) => ({ matches: q === '(pointer: coarse)' && isCoarse }),
+      screen: { width, height },
+      innerWidth: width,
+      innerHeight: height - 100,
+    };
+    const d = loadDevice(srv, { navigator: { userAgent, maxTouchPoints }, page });
+    await d.KF.auth.login(1, '1234');
+    d.KF.finishGame('a', { score: 4, max: 5 });
+    await d.tick(2000);
+    const sent = srv.puts.at(-1);
+    assert.equal(sent.device, kind, what);
+    assert.equal(sent.screen, `${width}x${height - 100}`, 'the visible part, without the bars of the browser');
+    assert.deepEqual(Object.keys(sent).sort(), ['baseRev', 'device', 'results', 'screen', 'state', 'writeSeq', 'writerId'], what);
+  }
 });
 
 test('results outbox sent once', async () => {

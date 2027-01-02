@@ -19,6 +19,7 @@ the Worker code handles `/api/*` and `/shared/site.js` (answers `window.KF_SITE 
 - `migrations/0003_disabled.sql` — `users.disabled` (deactivated account).
 - `migrations/0004_trade.sql` — card exchanger (`users.trade_eligible` + backfill, `trade_*` tables) and `progress.write_ack`.
 - `migrations/0005_starwars.sql` — widens `trade_entries.collection` CHECK to `cards | creatures | starwars` (table rebuild; never edit 0004).
+- `migrations/0006_device.sql` — `results.device`, `results.screen` (kind of device and window size of a round).
 - `worker/wardrobe.js` — club shirts: `POST /api/me/club-shirt`, ownership check, protected fields of a progress PUT.
 - `worker/trade.js` — the exchanger (`/api/trade*`); imports `shared/cards.js` / `shared/creatures.js` / `shared/starwars.js` (they assign `globalThis.KF_CARDS` / `KF_CREATURES` / `KF_STARWARS`) for card ids and rarities; the collection → manifest map is an explicit 3-key allowlist.
 - `scripts/user-status.mjs` — `list`, `disable <name>`, `enable <name>` [`--local`]: a disabled user is hidden from
@@ -35,7 +36,9 @@ users(id INTEGER PK, name TEXT UNIQUE, avatar TEXT, pin_hash TEXT, failed INTEGE
       disabled INTEGER DEFAULT 0 /* 1 = deactivated by scripts/user-status.mjs */)
 sessions(token_hash TEXT PK, user_id INTEGER, created_at INTEGER, last_seen INTEGER)
 progress(user_id INTEGER PK, state TEXT /* JSON */, rev INTEGER, updated_at INTEGER)
-results(id TEXT PK /* client uuid */, user_id INTEGER, slug TEXT, score INTEGER, max INTEGER, at INTEGER)
+results(id TEXT PK /* client uuid */, user_id INTEGER, slug TEXT, score INTEGER, max INTEGER, at INTEGER,
+        device TEXT /* ipad | iphone | android-tablet | android-phone | computer; NULL = not known */,
+        screen TEXT /* visible part of the window, CSS px: '815x240' */)
 ```
 
 Times are ms since epoch. `pin_hash` = `pbkdf2$<iterations>$<salt b64>$<hash b64>` (PBKDF2-SHA256, 16-byte salt,
@@ -59,7 +62,7 @@ Errors: `{ "error": "<code>" }`.
 | `POST /api/me/club-shirt` | `{ id, mode: 'free'\|'buy', expectedPrice, baseRev }` | see «Club shirts» |
 | `POST /api/me/name` | `{ name, pin }` | `200 { user }` · `401 { error: 'bad_pin', attemptsLeft }` · `429 { error: 'locked', retryAfter }` · `400 { error: 'bad_name' }` · `409 { error: 'name_taken' }` |
 | `POST /api/me/pin` | `{ pin, newPin }` | `200 { ok: true }` · `400 { error: 'bad_pin_format' }` · `401 bad_pin` · `429 locked` |
-| `PUT /api/progress` | `{ baseRev, state, results: [{ id, slug, score, max, at }], writerId?, writeSeq? }` | `200 { rev }` · `200 { rev, state, duplicate: true }` (already accepted, not applied) · `409 { error: 'conflict', rev, state }` · `400 bad_request` |
+| `PUT /api/progress` | `{ baseRev, state, results: [{ id, slug, score, max, at }], writerId?, writeSeq?, device?, screen? }` | `200 { rev }` · `200 { rev, state, duplicate: true }` (already accepted, not applied) · `409 { error: 'conflict', rev, state }` · `400 bad_request` |
 
 - PIN: exactly 4 digits. 5 wrong PINs in a row → user locked for 5 minutes (`locked_until`); success resets `failed`.
   One helper (`checkPin`) does this for `login`, `/api/me/name` and `/api/me/pin` — they share the counter and the lock.
@@ -78,6 +81,8 @@ Errors: `{ "error": "<code>" }`.
   `look` is the body's when it is `null` or valid (`KFKit.validLook`), else the stored one.
   `results` are inserted with `INSERT OR IGNORE` (idempotent by client id), also on 409 — they are history, not state.
   Limits: body ≤ 256 KB, ≤ 100 results per request.
+  `device` = the kind of device of these rounds, recognised by `shared/kf.js` (no model, browser or user agent is sent or stored);
+  `screen` = the visible part of the window when they are sent. An unknown value of either is stored as NULL, never refused. To read it: `node scripts/play-stats.mjs [days]`.
 - **Write watermark (`progress.write_ack`)** — protects against a lost PUT response. `progress.write_ack` = JSON `{ <writerId>: <last accepted writeSeq> }`
   (at most 32 writers per account; every ACCEPTED write moves its writer to the end, so the least-recently-used writer is evicted first; a dedup answer does not refresh it). `PUT` takes optional `writerId` (string, `/^[A-Za-z0-9_-]{1,40}$/`) and `writeSeq` (positive integer);
   both or neither (only one of them, or a bad value → `400 bad_request`; old clients send neither and behave as before).

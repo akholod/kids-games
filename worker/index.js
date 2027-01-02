@@ -9,6 +9,10 @@ const YEAR = 365 * 24 * 3600;
 const DAY_MS = 24 * 3600 * 1000;
 const MAX_BODY = 256 * 1024;
 const MAX_RESULTS = 100;
+/** Kinds of device a round is played on (`device` in shared/kf.js); anything else is stored as NULL. */
+const DEVICES = ['ipad', 'iphone', 'android-tablet', 'android-phone', 'computer'];
+/** The visible part of its window in CSS px, '815x240'. */
+const SCREEN_RE = /^[1-9]\d{1,4}x[1-9]\d{1,4}$/;
 const MAX_FAILS = 5;
 const LOCK_MS = 5 * 60 * 1000;
 const MAX_USERS = 40;
@@ -308,15 +312,12 @@ async function putProgress(request, env, session, now) {
   const stateJson = JSON.stringify(body.state);
   // The kept fields are those of the revision just read: nothing else may be replaced (a purchase can come in between).
   const rev = (cur?.rev ?? 0) === body.baseRev ? body.baseRev : -1;
+  const device = DEVICES.includes(body.device) ? body.device : null;
+  const screen = typeof body.screen === 'string' && SCREEN_RE.test(body.screen) ? body.screen : null;
   const resultStmts = results.map((r) =>
-    env.DB.prepare('INSERT OR IGNORE INTO results (id, user_id, slug, score, max, at) VALUES (?, ?, ?, ?, ?, ?)').bind(
-      r.id,
-      uid,
-      r.slug,
-      r.score,
-      r.max,
-      r.at,
-    ),
+    env.DB.prepare(
+      'INSERT OR IGNORE INTO results (id, user_id, slug, score, max, at, device, screen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(r.id, uid, r.slug, r.score, r.max, r.at, device, screen),
   );
 
   let save;
