@@ -244,23 +244,15 @@ for (const lang of ['uk', 'es'])
     for (const id of Object.keys(wanted)) {
       await tap(door(page, id));
       await expect(room(page)).toBeVisible();
-      const shown = [];
-      for (;;) {
-        shown.push(
-          ...(await room(page)
-            .locator('.school-game')
-            .evaluateAll((cards) =>
-              cards.map((c) => ({
-                slug: c.dataset.slug,
-                href: c.querySelector('a[data-focus="play"]')?.getAttribute('href'),
-                title: c.querySelector('h3')?.textContent,
-              })),
-            )),
+      const shown = await room(page)
+        .locator('.school-game')
+        .evaluateAll((cards) =>
+          cards.map((c) => ({
+            slug: c.dataset.slug,
+            href: c.querySelector('a[data-focus="play"]')?.getAttribute('href'),
+            title: c.querySelector('h3')?.firstChild?.textContent, // without the mark of a beta game
+          })),
         );
-        const next = room(page).locator('.school-pager [data-focus="play"]');
-        if (!(await next.count())) break;
-        await tap(next);
-      }
       found[id] = shown.map(({ slug }) => slug);
       for (const { slug, href, title } of shown) {
         expect(href, slug).toBe(`games/${slug}/`);

@@ -1,6 +1,6 @@
 // The way to «Острів знань» / «La isla del saber»: the island far away on the sea, and the room «pier» — the end of a wooden jetty with
 // a sailing boat at it. No walls here: the cards of the games hang over the sea, the pupil walks on the boards.
-import { clearOf, drawLadder, spreadProps } from './furniture.js';
+import { clearOf, drawLadder, repeatProps, spreadProps } from './furniture.js';
 import { noise } from './pixel.js';
 import { cloud, groundTiles, sky, snowcap, sunMoon, water } from './yard.js';
 
@@ -362,19 +362,19 @@ export const drawPier = (g, { compact, festive, evening, walk }) => {
     sailBoat(g, boatX, deck - 4, boatSize, festive);
     foam(g, boatX - Math.round(14 * boatSize), boatX + Math.round(15 * boatSize), deck - 4 + Math.round(1.4 * boatSize));
   } else sailBoat(g, Math.min(width - 20, islandX + ISLAND[size].half + 34), horizon + 4, 1, festive);
-  // the upper floor of a standing screen
-  for (const y of lines.slice(1)) {
+  // the upper floors of a standing screen, the highest first: its posts stand behind the others
+  for (const y of lines.slice(1).reverse()) {
     posts(g, [8, (width >> 1) - 2, width - 13], y + 5, deck - y - 5, false);
     drawWalkway(g, 0, y, width);
   }
   drawDeck(g, deck, width, height);
-  if (ladder !== null) drawLadder(g, ladder, lines[1], lines[0]);
+  if (ladder !== null) for (const [i, y] of lines.slice(1).entries()) drawLadder(g, ladder, y, lines[i]);
   const step = width / Math.max(3, Math.round(width / 90));
   const ends = Array.from({ length: Math.round(width / step) + 1 }, (_, i) => clearOf(stops, Math.round(i * step) - 2, 5, width) + 2);
   drawRopes(g, ends, deck);
   const lamp = Math.min(from, beside) < 26 ? 'lowLantern' : 'lantern';
   const things = width > 250 ? ['bricks', 'rod'] : ladder === null ? ['bricks'] : []; // a narrow jetty has the ladder in its middle
-  spreadProps([lamp, ...things, lamp], wall[0] - 4, wall[1] + 4, (draw, x, w) => {
+  spreadProps(repeatProps([lamp, ...things, lamp], width), wall[0] - 4, wall[1] + 4, (draw, x, w) => {
     const free = clearOf(stops, x, w, width);
     g.shadow(Math.round(free + w / 2) + 2, deck + 2, w >> 1, 2);
     draw(g, free, deck + 2);

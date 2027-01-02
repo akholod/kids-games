@@ -1,5 +1,6 @@
 // An open room of the school and the pupil who walks in it (home/room.js, home/school.js). Expected values: .pi/plan-room-mobile.md
-// (KG-23: phones, floors, the ladder; «M3» in a title = its point 3) and .pi/plan-room-walk.md (KG-21; a bare number = its point).
+// (KG-23: phones, floors, the ladder; «M3» in a title = its point 3), .pi/plan-room-walk.md (KG-21; a bare number = its point) and
+// .pi/plan-long-room.md (KG-22: more than four games in one room; «L5» = its point 5).
 // The rules of walking themselves are unit tests (tests/unit/room-walk.test.mjs).
 // `laptop` walks with the keys, `phone` with real fingers on the walking buttons; time is the page's own stopped clock.
 // Covered in school.spec: Esc, Back and «Назад» close the room; Ctrl + click and the middle button open a new tab.
@@ -27,16 +28,10 @@ test.use({ home: 'school', timezoneId: 'Europe/Madrid' });
 const LIBRARY = ['lengua-mundo', 'lengua-poemas', 'chytanka', 'dictado'];
 const more = (i) => `new-library-${i}`; // routeGames
 const link = (page, slug, control = 'play') => room(page).locator(`[data-slug="${slug}"] [data-focus="${control}"]`);
-const pageButton = (page, name) => room(page).locator(`.school-pager [data-focus="${name}"]`);
-const part = (page) => room(page).locator('.school-page');
+/** The button at an edge of a long room: left, right, up, down. */
+const edge = (page, way) => room(page).locator(`.school-room-more[data-way="${way}"]`);
 const review = (page) => page.locator('#school .school-room-review');
 const me = (page) => room(page).locator('.school-me');
-/** Two floors with a ladder: a standing screen and more than two games in the part. */
-const isTwoFloors = (page, count = 4) => {
-  const { width, height } = page.viewportSize();
-  return height > width && count > 2;
-};
-
 /** Opens the room he stands at; `spot` in school() has put him there. */
 const enter = async (page, isMobile) => {
   if (isMobile) await action(page).tap();
@@ -47,12 +42,31 @@ const libraryOf = async (page, isMobile, options = {}) => {
   await school(page, { spot: 'library', ...options });
   await enter(page, isMobile);
 };
+/** The library with eight games. */
+const EIGHT = [...LIBRARY, more(1), more(2), more(3), more(4)];
+const longRoom = async (page, isMobile, options) => {
+  await routeGames(page, { add: { library: 4 } });
+  await libraryOf(page, isMobile, options);
+  await expect(room(page).locator('.school-game')).toHaveCount(8);
+};
+/** The room scrolls in the browser's own time, not in that of the page's clock: waits until it has come to rest. */
+const settled = async (page) => {
+  let last = '';
+  for (let same = 0, i = 0; same < 3; i++) {
+    expect(i, 'the room never stops scrolling').toBeLessThan(100);
+    const at = await page.locator('.school-room-view').evaluate((view) => `${view.scrollLeft} ${view.scrollTop}`);
+    same = at === last ? same + 1 : 0;
+    last = at;
+    await page.waitForTimeout(30);
+  }
+};
 
 /** The same arrows for both projects. `again` = a held key repeats itself; a finger just stays. */
 const arrowsOf = async (page, isMobile) => {
   const key = (direction) => `Arrow${direction[0].toUpperCase()}${direction.slice(1)}`;
   const fingers = isMobile ? await fingersOf(page) : null;
   const walk = {
+    page,
     fingers,
     down: (direction) => (fingers ? fingers.down(1, arrow(page, direction)) : page.keyboard.down(key(direction))),
     up: (direction) => (fingers ? fingers.up(1) : page.keyboard.up(key(direction))),
@@ -63,11 +77,11 @@ const arrowsOf = async (page, isMobile) => {
       }
     },
     /** A short press; then he has the time to come to rest. */
-    async press(direction) {
+    async press(direction, rest = 2500) {
       await walk.down(direction);
       await page.clock.runFor(50);
       await walk.up(direction);
-      await page.clock.runFor(2500);
+      await page.clock.runFor(rest);
     },
   };
   return walk;
@@ -83,17 +97,18 @@ const now = (page) =>
     const active = document.activeElement;
     const card = cards[0]?.getBoundingClientRect();
     const box = pupil.getBoundingClientRect();
-    const feet = box.top / scale + 43;
+    const { scrollLeft, scrollTop } = document.querySelector('.school-room-view'); // everything here is in room coordinates
+    const feet = (box.top + scrollTop) / scale + 43;
     return {
       here: cards.map((c) => c.dataset.slug),
       focus: `${active.closest('[data-slug]')?.dataset.slug} ${active.dataset.focus}`,
       row: Number(pupil.dataset.row),
       x: Number(pupil.dataset.x),
       isClimbing: pupil.dataset.climb === 'yes',
-      drawn: box.left / scale + 17, // his feet in the picture
+      drawn: (box.left + scrollLeft) / scale + 17, // his feet in the picture
       feet,
-      stand: card && (card.left + card.right) / 2 / scale,
-      under: card && feet - card.bottom / scale,
+      stand: card && ((card.left + card.right) / 2 + scrollLeft) / scale,
+      under: card && feet - (card.bottom + scrollTop) / scale,
     };
   });
 const expectAt = async (page, slug, { control = 'play', why = slug } = {}) => {
@@ -203,26 +218,35 @@ test.describe('laptop: the keys', () => {
     expect(await opens(page)).toEqual(['games/lengua-mundo/']);
   });
 
-  test('3: Tab goes through every control, stays inside, and he is at the card it comes to', async ({ page, isMobile }) => {
-    await routeGames(page, { add: { library: 2 } });
+  test('3, L8: Tab goes through every control in the order of the games, stays inside, he and the camera go along', async ({
+    page,
+    isMobile,
+  }) => {
+    await routeGames(page, { add: { library: 4 } });
     await school(page, { spot: 'library' });
     await mistakes(page, LIBRARY[1], 2);
     await enter(page, isMobile);
-    const controls = room(page).locator('a, button').filter({ visible: true });
-    await expect(controls).toHaveCount(1 + 4 + 1 + 1); // «Назад», four games, 🔁, the next part
+    await expect(edge(page, 'right')).toBeVisible(); // for a mouse only
+    const controls = room(page).locator('a, button:not(.school-room-more)').filter({ visible: true });
+    await expect(controls).toHaveCount(1 + 8 + 1); // eight games, 🔁, «Назад»
     const focused = () => controls.evaluateAll((all) => all.indexOf(document.activeElement));
     const start = await focused();
-    expect(start).toBe(1);
+    await expectAt(page, LIBRARY[0]);
+    const order = [];
     for (const [press, way] of [
       ['Tab', 1],
       ['Shift+Tab', -1],
     ])
-      for (let i = 1; i <= 7; i++) {
+      for (let i = 1; i <= 10; i++) {
         await page.keyboard.press(press);
-        expect(await focused(), `${press} ${i}`).toBe((start + way * i + 7) % 7);
+        expect(await focused(), `${press} ${i}`).toBe((start + way * i + 10) % 10);
         const [slug, control] = (await now(page)).focus.split(' ');
-        if (slug !== 'undefined') await expectAt(page, slug, { control });
+        if (slug === 'undefined') continue;
+        await expectAt(page, slug, { control });
+        await expectWhole(page, slug);
+        if (press === 'Tab' && control === 'play') order.push(slug);
       }
+    expect(order).toEqual([...EIGHT.slice(1), EIGHT[0]]);
   });
 });
 
@@ -425,56 +449,367 @@ test('M3–M7: a standing window with keys: Tab in the order of the games, ↑ i
   await walk.up('down');
 });
 
-// ---------- 2. the parts of a room ----------
+// ---------- KG-22. more than four games: one long room ----------
 
-test('2, 8: over the end of a part he comes into the next one from the other side; the page buttons work', async ({ page, isMobile }) => {
-  await routeGames(page, { add: { library: 6 } });
+/** The card is wholly in the part of the screen that nothing covers, a moment later at the latest (the camera glides). */
+const expectWhole = (page, slug) =>
+  expect
+    .poll(() => page.evaluate((id) => window.__room.cards().find((card) => card.slug === id).cut, slug), {
+      message: `${slug} is wholly on the screen`,
+    })
+    .toBeLessThanOrEqual(1);
+
+/**
+ * window.__room: what the screen shows of the room, CSS px. The free part of the screen = under the header; standing: over the walking
+ * buttons; a lying phone: between them and the action button.
+ * film() writes every frame down from now on.
+ */
+test.beforeEach(({ page }) =>
+  page.addInitScript(() => {
+    const $ = (selector) => document.querySelector(selector);
+    const rect = (el) => el.getBoundingClientRect();
+    const isSeen = (el) => !!el?.checkVisibility();
+    const api = {
+      isTall: () => innerHeight > innerWidth,
+      free() {
+        const [pad, action] = [$('.kf-pad'), $('.kf-pad-action')];
+        const isLow = $('.school').matches('.is-compact') && !api.isTall();
+        return {
+          l: isLow && isSeen(pad) ? rect(pad).right : 0,
+          r: isLow && isSeen(action) ? rect(action).left : innerWidth,
+          t: rect($('.school-room-head > *')).bottom,
+          b: api.isTall() && isSeen(pad) ? rect(pad).top : innerHeight,
+        };
+      },
+      /** Every card; cut = how much of it lies outside the free part. */
+      cards() {
+        const { l, t, r, b } = api.free();
+        return [...document.querySelectorAll('.school-game')].map((el) => {
+          const { left, top, right, bottom } = rect(el);
+          const out = { left: l - left, right: right - r, up: t - top, down: bottom - b };
+          return { el, slug: el.dataset.slug, left, top, right, bottom, out, cut: Math.max(0, ...Object.values(out)) };
+        });
+      },
+      /** His body: 30 px up from his feet, 8 to each side. */
+      him() {
+        const map = $('.school-scene > canvas');
+        const scale = Number.parseFloat(map.style.width) / map.width;
+        const { left, top } = rect($('.school-me'));
+        return { l: left + 9 * scale, r: left + 25 * scale, t: top + 13 * scale, b: top + 43 * scale };
+      },
+      film() {
+        const frames = [];
+        window.__film = frames;
+        const shoot = () => {
+          const { scrollLeft: x, scrollTop: y, scrollWidth, clientWidth } = $('.school-room-view');
+          const here = $('.school-game.is-here')?.dataset.slug;
+          frames.push({ here, x, y, isAtEnd: x < 1 || x > scrollWidth - clientWidth - 1, him: api.him(), free: api.free() });
+        };
+        shoot();
+        const frame = window.requestAnimationFrame;
+        window.requestAnimationFrame = (run) =>
+          frame.call(window, (time) => {
+            run(time);
+            if ($('.school-room-view')) shoot();
+          });
+      },
+    };
+    window.__room = api;
+  }),
+);
+
+/** A frame of 1/60 s may move the picture so far, CSS px: he walks 150 scene px a second, the picture may be faster to catch him up. */
+const JUMP = 45;
+/** The frames since film() or the last call: he was never off the screen, the picture never jumped. Returns the games he was at, in order. */
+const developed = async (page, why) => {
+  const frames = await page.evaluate(() => window.__film.splice(0, window.__film.length - 1));
+  expect(frames.length, `${why}: he moved`).toBeGreaterThan(20);
+  const games = [];
+  const bad = new Map();
+  const note = (what, i, value) => bad.has(what) || bad.set(what, `${what} in frame ${i} of ${frames.length}: ${value}`);
+  frames.forEach(({ here, x, y, isAtEnd, him, free }, i) => {
+    if (games.at(-1) !== here) games.push(here);
+    const width = page.viewportSize().width;
+    if (him.l < 0 || him.r > width || him.t < free.t || him.b > free.b + 1) note('he is off the screen', i, JSON.stringify({ him, free }));
+    const before = frames[i - 1];
+    if (before && Math.hypot(x - before.x, y - before.y) > JUMP) note('the picture jumps', i, `${before.x}, ${before.y} → ${x}, ${y}`);
+    // sideways he stays in the middle third unless the room ends there
+    const third = (free.r - free.l) / 3;
+    const middle = (him.l + him.r) / 2;
+    if (!isAtEnd && (middle < free.l + third - 4 || middle > free.r - third + 4)) note('he is out of the middle third', i, middle);
+  });
+  expect([...bad.values()], why).toEqual([]);
+  return games;
+};
+const film = (page) => page.evaluate(() => window.__room.film());
+
+test('L1, L3: 1366x657: five games fit: no scroll, no buttons at the edges, no pages', { tag: '@laptop' }, async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await routeGames(page, { add: { library: 1 } });
   await libraryOf(page, isMobile);
-  const walk = await arrowsOf(page, isMobile);
-  /** Holds an arrow until another part has come; returns where he is there. */
-  const over = async (direction, to) => {
-    await walk.down(direction);
-    for (let i = 0; i < 100 && (await part(page).textContent()) !== to; i++) await page.clock.runFor(32);
-    await expect(part(page)).toHaveText(to);
-    const { x, row } = await now(page);
-    await walk.up(direction);
-    await page.clock.runFor(2500);
-    return { x, row };
-  };
-  const standsAt = async () => (await now(page)).x;
-  // he stays on his floor: with a ladder the fourth game is upstairs, and so is the third one of the next part (M5)
-  const [floor, next] = isTwoFloors(page) ? [1, more(3)] : [0, more(1)];
-
-  await expect(part(page)).toHaveText('1 з 3');
-  await link(page, LIBRARY[3]).focus();
-  const fromLeft = await over('right', '2 з 3');
-  await expectAt(page, next);
-  expect(fromLeft.row).toBe(floor);
-  expect(fromLeft.x, 'from the left end').toBeLessThan(await standsAt());
-
-  const fromRight = await over('left', '1 з 3');
-  await expectAt(page, LIBRARY[3]);
-  expect(fromRight.row, 'the same floor').toBe(floor);
-  expect(fromRight.x, 'from the right end').toBeGreaterThan(await standsAt());
-
-  await walk.press('right');
-  await expectAt(page, next, { why: 'a short press leads over the end too' });
-  await walk.down('right');
-  await page.clock.runFor(9000);
-  await expect(part(page), 'held: on through the parts').toHaveText('3 з 3');
-  await expectNoFrames(page, 'the end of the last part');
-  await walk.up('right');
-  await page.clock.runFor(2500);
-  await expectAt(page, more(6));
-
-  for (const [button, to, first] of [
-    ['back', '2 з 3', more(1)],
-    ['play', '3 з 3', more(5)],
-  ]) {
-    await pageButton(page, button)[isMobile ? 'tap' : 'click']();
-    await expect(part(page)).toHaveText(to);
-    await expectAt(page, first, { why: `the page button to ${to}` });
+  for (const width of [1366, 1280]) {
+    await turnTo(page, width, 657);
+    await page.clock.runFor(500);
+    await expect(room(page).locator('.school-game')).toHaveCount(5);
+    await expect(room(page)).not.toHaveAttribute('data-scrolls', /.*/);
+    await expect(room(page).locator('.school-room-more')).toHaveCount(0);
+    await expect(room(page)).not.toContainText(/Ще ігри|1 з 2/);
+    for (const { slug, cut, left, right } of await page.evaluate(() => window.__room.cards().map(({ el, ...card }) => card))) {
+      expect(cut, `${slug} at ${width}`).toBeLessThanOrEqual(1);
+      expect(right - left, `${slug} at ${width}: readable`).toBeGreaterThanOrEqual(226);
+    }
   }
+});
+
+test('L3, L5–L7: eight games in a row: → from the first to the last and ← back: he is always seen, the picture goes with him', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 815, height: 240 } : { width: 1366, height: 657 });
+  await longRoom(page, isMobile);
+  const walk = await arrowsOf(page, isMobile);
+  await expect(room(page)).toHaveAttribute('data-scrolls', 'x');
+  await expect(room(page)).toHaveAttribute('data-floors', '1');
+  // a piece of the next card tells that there is more
+  const atEdge = () =>
+    page.evaluate(() => window.__room.cards().filter((card) => card.left < innerWidth - 20 && card.right > innerWidth).length);
+  if (!isMobile) expect(await atEdge(), 'a piece of the next card').toBe(1);
+  const widths = await page.evaluate(() => window.__room.cards().map(({ left, right }) => right - left));
+  expect(Math.min(...widths), 'readable').toBeGreaterThanOrEqual(isMobile ? 128 : 226);
+  await film(page);
+  for (const [direction, order, there, back] of [
+    ['right', EIGHT, 'right', 'left'],
+    ['left', [...EIGHT].reverse(), 'left', 'right'],
+  ]) {
+    await expect(edge(page, there)).toBeVisible();
+    await expect(edge(page, back)).toHaveCount(0);
+    await walk.down(direction);
+    await page.clock.runFor(11_000);
+    await expectNoFrames(page, `${direction}: held against the wall`);
+    await walk.up(direction);
+    await page.clock.runFor(2000);
+    expect(await developed(page, direction)).toEqual(order);
+    await expectAt(page, order[7]);
+    await expectWhole(page, order[7]);
+    await expect(edge(page, there), 'nothing more there').toHaveCount(0);
+    await expect(edge(page, back)).toBeVisible();
+    await expectNoFrames(page, 'he stands');
+    expect(await problems(page)).toEqual([]);
+  }
+  // game by game; where he stops nothing covers him or his game
+  for (const slug of EIGHT.slice(1)) {
+    await walk.press('right');
+    await expectAt(page, slug);
+    expect(await problems(page), slug).toEqual([]);
+  }
+  expect(await developed(page, 'short presses')).toEqual(EIGHT);
+});
+
+test('L6, L8: a lying phone: the edge buttons bring every game, he stands at it, a tap opens it', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a touch screen');
+  await page.setViewportSize({ width: 815, height: 240 });
+  await longRoom(page, isMobile);
+  await catchOpens(page);
+  const reached = new Set();
+  for (const [way, last] of [
+    ['right', EIGHT[7]],
+    ['left', EIGHT[0]],
+  ]) {
+    for (let i = 0; await edge(page, way).isVisible(); i++) {
+      expect(i, 'the button leads on').toBeLessThan(8);
+      const [nearest] = await page.evaluate((to) => {
+        const hidden = window.__room.cards().filter(({ out }) => out[to] > 4);
+        return (to === 'left' ? hidden.reverse() : hidden).map(({ slug }) => slug);
+      }, way);
+      await edge(page, way).tap();
+      await expectWhole(page, nearest);
+      await settled(page);
+      await expectAt(page, nearest, { why: `${way} ${i + 1}` });
+      expect(await problems(page), nearest).toEqual([]);
+      await link(page, nearest).tap();
+      expect((await opens(page)).at(-1)).toBe(`games/${nearest}/`);
+      for (const slug of await page.evaluate(() =>
+        window.__room.cards().flatMap(({ el, slug: id, cut, left, right, top, bottom }) => {
+          const hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
+          return cut <= 1 && el.contains(hit) ? [id] : [];
+        }),
+      ))
+        reached.add(slug);
+    }
+    await expectWhole(page, last);
+  }
+  expect([...reached].sort()).toEqual([...EIGHT].sort());
+});
+
+test('L4: 392x685: six games: three floors, all of them on the screen at once', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'a phone');
+  await page.setViewportSize({ width: 392, height: 685 });
+  await routeGames(page, { add: { library: 2 } });
+  await libraryOf(page, isMobile);
+  await expect(room(page)).toHaveAttribute('data-floors', '3');
+  await expect(room(page)).not.toHaveAttribute('data-scrolls', /.*/);
+  await expect(room(page).locator('.school-room-more')).toHaveCount(0);
+  const cuts = await page.evaluate(() => window.__room.cards().map(({ cut }) => cut));
+  expect(cuts).toHaveLength(6);
+  expect(Math.max(...cuts)).toBeLessThanOrEqual(1);
+});
+
+test('L4–L7: standing: eight games: up to the 4th floor and down again, floor by floor and by quick presses', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 392, height: 685 } : { width: 820, height: 1180 });
+  await longRoom(page, isMobile);
+  const walk = await arrowsOf(page, isMobile);
+  await expect(room(page)).toHaveAttribute('data-scrolls', 'y');
+  await expect(room(page)).toHaveAttribute('data-floors', '4');
+  const at = async (i, why) => {
+    await expectAt(page, EIGHT[i], { why });
+    expect((await now(page)).row, why).toBe(i >> 1);
+    await settled(page);
+    expect(await problems(page), why).toEqual([]); // his floor and one more are whole, no card is under the header or the buttons
+    await expectNoFrames(page, why);
+  };
+  await at(0, 'at first');
+  await expect(edge(page, 'up')).toBeVisible();
+  await expect(edge(page, 'down')).toHaveCount(0);
+  await walk.press('right');
+  await film(page);
+  for (const i of [3, 5, 7]) {
+    await walk.press('up');
+    await at(i, `↑ to ${i + 1}`);
+  }
+  await expect(edge(page, 'up')).toHaveCount(0);
+  await expect(edge(page, 'down')).toBeVisible();
+  for (const i of [5, 3, 1]) {
+    await walk.press('down');
+    await at(i, `↓ to ${i + 1}`);
+  }
+  expect(await developed(page, 'floor by floor')).toEqual([1, 3, 5, 7, 5, 3, 1].map((i) => EIGHT[i]));
+
+  // three quick presses add up; three ↓ do not lead out
+  await threeQuick(walk, 'up');
+  await at(7, 'three quick ↑');
+  await threeQuick(walk, 'down');
+  await at(1, 'three quick ↓');
+});
+
+const threeQuick = async (walk, direction) => {
+  for (let i = 0; i < 3; i++) await walk.press(direction, 60);
+  await walk.page.clock.runFor(6000);
+};
+for (const direction of ['up', 'down'])
+  test(`L5: standing: three quick presses ${direction}: the picture does not lose him on the ladder`, async ({ page, isMobile }) => {
+    await page.setViewportSize(isMobile ? { width: 392, height: 685 } : { width: 820, height: 1180 });
+    await longRoom(page, isMobile);
+    const walk = await arrowsOf(page, isMobile);
+    if (direction === 'down') await link(page, EIGHT[7]).focus();
+    await settled(page);
+    await film(page);
+    await threeQuick(walk, direction);
+    await developed(page, direction);
+  });
+
+test('L5, L6: the edge button of a laptop: the picture glides to the nearest hidden game, he stands there; ‹ and › only while needed', {
+  tag: '@laptop',
+}, async ({ page, isMobile }) => {
+  await page.setViewportSize({ width: 1366, height: 657 });
+  await longRoom(page, isMobile);
+  const pictures = () =>
+    page.evaluate(() => {
+      const view = document.querySelector('.school-room-view');
+      const seen = [view.scrollLeft];
+      window.__pictures = seen;
+      view.addEventListener('scroll', () => seen.push(view.scrollLeft));
+    });
+  await pictures();
+  await expect(edge(page, 'right')).toHaveAccessibleName('Ще ігри');
+  await edge(page, 'right').click();
+  await expectWhole(page, EIGHT[5]); // five are whole, the sixth is cut
+  await settled(page);
+  await expectAt(page, EIGHT[5]);
+  const seen = await page.evaluate(() => window.__pictures);
+  expect(seen.length, `it glides: ${seen}`).toBeGreaterThan(4);
+  await expect(edge(page, 'left')).toBeVisible();
+  await edge(page, 'left').click();
+  await expect(edge(page, 'right')).toBeVisible();
+  while (await edge(page, 'left').isVisible()) {
+    await edge(page, 'left').click();
+    await settled(page);
+  }
+  await expectWhole(page, EIGHT[0]);
+});
+
+test('L6: an edge button or a focused card while he is still on his way: he stays at that game, now and later', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 815, height: 240 } : { width: 1366, height: 657 });
+  await longRoom(page, isMobile);
+  const walk = await arrowsOf(page, isMobile);
+  /** A short ←, and at once `act`; he was on his way to the game before. */
+  const interrupt = async (act) => {
+    await walk.press('left', 50);
+    const { x, stand } = await now(page);
+    expect(Math.abs(x - stand), 'he is on his way').toBeGreaterThan(2);
+    return act();
+  };
+  const expectStays = async (slug, why) => {
+    for (const time of [0, 3000]) {
+      await page.clock.runFor(time);
+      await settled(page);
+      await expectAt(page, slug, { why: `${why}, ${time} ms later` });
+    }
+  };
+  for (let i = 0; i < 2; i++) {
+    await link(page, EIGHT[2]).focus();
+    await settled(page);
+    await page.clock.runFor(1000);
+    const slug = await interrupt(async () => {
+      if (i) {
+        await link(page, EIGHT[4]).focus();
+        return EIGHT[4];
+      }
+      const nearest = await page.evaluate(() => window.__room.cards().find(({ out }) => out.right > 4).slug);
+      if (isMobile) await edge(page, 'right').tap();
+      else await edge(page, 'right').click();
+      return nearest;
+    });
+    await expectStays(slug, i ? 'the focus' : 'the button');
+  }
+});
+
+test('L6: a wheel or a finger scrolls the room, he stays at his game and nothing opens; the next step brings the picture back', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize(isMobile ? { width: 815, height: 240 } : { width: 1366, height: 657 });
+  await longRoom(page, isMobile);
+  await catchOpens(page);
+  const walk = await arrowsOf(page, isMobile);
+  const scroll = () => page.locator('.school-room-view').evaluate((view) => view.scrollLeft);
+  const { x } = await now(page);
+  if (isMobile) {
+    for (let i = 0; i < 3; i++) {
+      await walk.fingers.down(1, [640, 140]);
+      for (let to = 620; to >= 240; to -= 20) await walk.fingers.move(1, [to, 140]);
+      await walk.fingers.up(1);
+      await settled(page);
+    }
+  } else {
+    await page.mouse.move(700, 350);
+    for (let i = 0; i < 4; i++) await page.mouse.wheel(0, 200);
+  }
+  await expect.poll(scroll).toBeGreaterThan(400);
+  await settled(page);
+  expect(await page.evaluate(() => window.__room.him().r), 'he is out of the picture').toBeLessThan(0);
+  await expectAt(page, EIGHT[0]);
+  expect((await now(page)).x).toBe(x);
+  expect(await opens(page)).toEqual([]);
+  await expect(edge(page, 'left')).toBeVisible();
+  await walk.press('right');
+  await expectAt(page, EIGHT[1]);
+  await expectWhole(page, EIGHT[1]);
 });
 
 // ---------- 4. 🔁 ----------
@@ -590,36 +925,47 @@ test('8, M1: a press on another card, on its picture, on its edge or on 🔁 ope
 
 // ---------- 9. reduced motion ----------
 
-test('9: reduced motion: one press = the next game at once, over the parts too, without a frame', { tag: '@laptop' }, async ({
+test('9, L5: reduced motion: one press = the next game at once, the picture too, without a frame', { tag: '@laptop' }, async ({
   page,
   isMobile,
 }) => {
-  await routeGames(page, { add: { library: 1 } });
-  await libraryOf(page, isMobile, { motion: false });
+  await longRoom(page, isMobile, { motion: false });
   const walk = await arrowsOf(page, isMobile);
+  /** Now, not a moment later. */
+  const expectSeen = async (slug, why) => {
+    await expectAt(page, slug, { why });
+    expect(await page.evaluate((id) => window.__room.cards().find((card) => card.slug === id).cut, slug), why).toBeLessThanOrEqual(1);
+  };
   await during(page, 0);
-  for (const slug of [...LIBRARY.slice(1), more(1)]) {
+  for (const slug of EIGHT.slice(1)) {
     await walk.down('right'); // the clock stands still
-    await expectAt(page, slug);
+    await expectSeen(slug, slug);
     await walk.again('right', 300);
-    await expectAt(page, slug, { why: `${slug}: held` });
+    await expectSeen(slug, `${slug}: held`);
     await walk.up('right');
   }
   await walk.down('left');
-  await expectAt(page, LIBRARY[3]);
+  await expectSeen(EIGHT[6], 'back');
   await walk.up('left');
+  await edge(page, 'left').click();
+  const [slug] = (await now(page)).here;
+  expect(EIGHT.indexOf(slug)).toBeLessThan(6);
+  await expectSeen(slug, 'the edge button');
   expect((await during(page, 500)).frames).toBe(0);
 
-  // two floors: at the game over or under him at once (M7)
+  // floors: at the game over or under him at once (M7)
   await turnTo(page, 820, 1180);
+  await link(page, EIGHT[1]).focus();
   await during(page, 0);
-  for (const [direction, slug] of [
-    ['down', LIBRARY[1]],
-    ['up', LIBRARY[3]],
-    ['left', LIBRARY[2]],
+  for (const [direction, i] of [
+    ['up', 3],
+    ['up', 5],
+    ['up', 7],
+    ['left', 6],
+    ['down', 4],
   ]) {
     await walk.down(direction); // the clock stands still
-    await expectAt(page, slug, { why: `${direction} to ${slug}` });
+    await expectSeen(EIGHT[i], `${direction} to ${i + 1}`);
     await walk.up(direction);
   }
   expect((await during(page, 500)).frames).toBe(0);
@@ -627,18 +973,20 @@ test('9: reduced motion: one press = the next game at once, over the parts too, 
 
 // ---------- 10. what happens around him ----------
 
-test('10: new progress, another player, the evening, a turned screen: same part, same game, same control', async ({ page, isMobile }) => {
+test('10, L9: new progress, another player, the evening, a turned screen: the same game, wholly on the screen, the same control', async ({
+  page,
+  isMobile,
+}) => {
   if (isMobile) await page.setViewportSize({ width: 820, height: 1180 });
-  await routeGames(page, { add: { library: 6 } });
+  await routeGames(page, { add: { library: 4 } });
   await school(page, { spot: 'library', time: '2026-10-20T19:58:00+02:00' });
   await mistakes(page, more(2), 2);
   await enter(page, isMobile);
-  await pageButton(page, 'play')[isMobile ? 'tap' : 'click']();
   const control = isMobile ? 'play' : 'review'; // with the walking buttons 🔁 is a button of its own
   await link(page, more(2), control).focus();
   const same = async (why, due) => {
-    await expect(part(page), why).toHaveText('2 з 3');
     await expectAt(page, more(2), { control, why });
+    await expectWhole(page, more(2));
     await expect(link(page, more(2), 'review'), why).toHaveText(due);
     if (isMobile) await expect(review(page), why).toHaveText(due);
   };
@@ -676,6 +1024,7 @@ test('10: new progress, another player, the evening, a turned screen: same part,
   await walk.up('up');
   await turnTo(page, 1180, 820);
   await expectAt(page, more(4), { why: 'turned on the ladder' });
+  await expectWhole(page, more(4));
 });
 
 for (const what of ['a dialog', 'a hidden tab'])
@@ -720,8 +1069,6 @@ const problems = (page) =>
   page.evaluate(() => {
     const roomEl = document.querySelector('.school-room');
     const isCompact = document.querySelector('.school').matches('.is-compact');
-    const map = document.querySelector('.school-scene > canvas');
-    const scale = Number.parseFloat(map.style.width) / map.width;
     const bad = [];
     const box = (name, el, owner = el) => {
       const { left: l, top: t, right: r, bottom: b } = el.getBoundingClientRect();
@@ -739,10 +1086,18 @@ const problems = (page) =>
       ...all('.school-room a, .school-room button:not(.is-off)', nameOf),
       ...all('.kf-pad [data-pad]', (el) => el.dataset.pad),
     ];
-    const plates = all('.school-title, .school-room-head .school-coins, .school-page', (el) => `«${el.textContent.trim()}»`);
+    const plates = all('.school-title, .school-room-head .school-coins', (el) => `«${el.textContent.trim()}»`);
     const games = all('.school-game canvas, .school-card', (el) => `the card ${el.closest('.school-game').dataset.slug}`);
-    const overlap = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
-    const things = [...controls, ...plates, ...games];
+    const isOver = (a, b) => a.l < b.r - 0.5 && b.l < a.r - 0.5 && a.t < b.b - 0.5 && b.t < a.b - 0.5;
+    // of a room that scrolls only his game has to be on the screen and free
+    const axis = roomEl.dataset.scrolls;
+    const own = document.querySelector('.school-game.is-here');
+    const isNear = ({ el }) => !axis || !el.closest('.school-game') || own.contains(el);
+    const things = [...controls, ...plates, ...games].filter(isNear);
+    // up and down lie over the ladder and are a little wider than the gap between the cards of a phone: up to 12 px of a card's corner
+    const isOnLadder = ({ el }) => el.matches('.school-room-more:is([data-way="up"], [data-way="down"])');
+    const overlap = (a, b) =>
+      isOver(a, b) && !((isOnLadder(a) || isOnLadder(b)) && (a.owner === own || b.owner === own) && Math.min(a.r - b.l, b.r - a.l) <= 12);
     things.forEach((a, i) => {
       if (a.l < -0.5 || a.t < -0.5 || a.r > innerWidth + 0.5 || a.b > innerHeight + 0.5) bad.push(`${a.name} is off the screen`);
       for (const b of things.slice(i + 1)) if (a.owner !== b.owner && overlap(a, b)) bad.push(`${a.name} over ${b.name}`);
@@ -750,14 +1105,13 @@ const problems = (page) =>
     for (const { name, el, l, t, r, b } of controls) {
       if (!name) bad.push(`no name: ${el.outerHTML.slice(0, 80)}`);
       if (r - l < 47.99 || b - t < 47.99) bad.push(`${name}: ${r - l} × ${b - t}`);
+      if (!isNear({ el })) continue;
       const hit = document.elementFromPoint((l + r) / 2, (t + b) / 2);
       // the card of a phone is one big button, its own 🔁 may lie in the middle of it
       const isOwn = isCompact && el.dataset.focus === 'play' && el.closest('.school-game')?.contains(hit);
       if (!el.contains(hit) && !isOwn) bad.push(`${name} is under ${hit?.outerHTML.slice(0, 60)}`);
     }
-    // his body: 30 px up from his feet, 8 to each side
-    const { left, top } = document.querySelector('.school-me').getBoundingClientRect();
-    const him = { l: left + 9 * scale, r: left + 25 * scale, t: top + 13 * scale, b: top + 43 * scale };
+    const him = window.__room.him();
     const titles = all('.school-game h3', (el) => `the title ${el.textContent}`);
     if (titles.length !== document.querySelectorAll('.school-game').length) bad.push(`${titles.length} titles`);
     // the card of a phone is one button: his hair may touch its lower edge, not its title
@@ -772,21 +1126,48 @@ const problems = (page) =>
     for (const { name, el } of all('.school-card, .school-game a', (one) => `the inside of ${nameOf(one)}`))
       if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) bad.push(`${name} is cut`);
     // the first games are on the lowest floor, from the left to the right; the ladder is between the cards and leads past none of them
-    const cards = [...document.querySelectorAll('.school-game')].map((el) => el.getBoundingClientRect());
-    const isTall = innerHeight > innerWidth;
-    const floors = isTall && cards.length > 2 ? 2 : 1;
+    const cards = window.__room.cards();
+    const isTall = window.__room.isTall();
+    const floors = isTall ? Math.ceil(cards.length / 2) : 1;
     if (roomEl.dataset.floors !== String(floors)) bad.push(`${roomEl.dataset.floors} floors, not ${floors}`);
     cards.forEach((card, i) => {
+      const isFirst = isTall ? i % 2 === 0 : !i;
       const before = cards[i - 1];
-      const isUpstairs = floors === 2 && i === 2;
-      if (i && !isUpstairs && (before.right > card.left || Math.abs(before.top - card.top) > 6))
-        bad.push(`game ${i + 1} is not right of ${i}`);
-      if (isUpstairs && (card.bottom > cards[0].top || Math.abs(card.left - cards[0].left) > 6)) bad.push('game 3 is not above game 1');
+      if (!isFirst && (before.right > card.left || Math.abs(before.top - card.top) > 6)) bad.push(`game ${i + 1} is not right of ${i}`);
+      const under = cards[i - 2];
+      if (isFirst && i && (card.bottom > under.top || Math.abs(card.left - under.left) > 6))
+        bad.push(`game ${i + 1} is not above ${i - 1}`);
     });
+    // a button at an edge exactly while a game is cut there (a few px are no matter)
+    for (const way of ['left', 'right', 'up', 'down']) {
+      const cut = Math.max(...cards.map(({ out }) => out[way]));
+      const button = document.querySelector(`.school-room-more[data-way="${way}"]`); // not in the page at all while nothing is hidden there
+      const isShown = !!button;
+      if (button && !button.checkVisibility()) bad.push(`the button ${way} is in the page, but not seen`);
+      if (isShown && (cut <= 0 || !axis)) bad.push(`the button ${way} leads nowhere`);
+      if (!isShown && axis && cut > 12) bad.push(`no button ${way}, a game is cut by ${Math.round(cut)}`);
+    }
+    if (axis === 'y') {
+      const free = window.__room.free();
+      const deck = document.querySelector('.school-room-deck').getBoundingClientRect().top;
+      const pad = document.querySelector('.kf-pad');
+      if (pad && deck > free.b + 10) bad.push(`the strip of the buttons begins ${deck - free.b} px under their upper edge`);
+      const whole = Array.from({ length: floors }, (_, row) => cards.slice(row * 2, row * 2 + 2).every(({ cut }) => cut <= 1));
+      if (!whole[cards.findIndex(({ el }) => el === own) >> 1]) bad.push('his floor is not whole');
+      if (whole.filter(Boolean).length < 2) bad.push(`${whole.filter(Boolean).length} whole floors`);
+      // the header and the strip of the walking buttons stay: no card can be seen or pressed there
+      for (let x = 4; x < innerWidth; x += 12)
+        for (let y = 2; y < innerHeight; y += 6)
+          if ((y < free.t || y > deck) && document.elementsFromPoint(x, y).some((el) => el.closest('.school-game')))
+            bad.push(`a card behind the ${y < free.t ? 'header' : 'walking buttons'}`);
+    }
     if (him.l < 0 || him.t < 0 || him.r > innerWidth || him.b > innerHeight) bad.push('he is off the screen');
-    for (const el of [document.documentElement, roomEl.querySelector('.school-games')])
-      if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) bad.push(`${el.className || 'the page'} scrolls`);
-    return bad;
+    for (const el of [document.documentElement, roomEl.querySelector('.school-games'), roomEl.querySelector('.school-room-view')]) {
+      const isView = el.matches('.school-room-view');
+      const [isWide, isHigh] = [el.scrollWidth > el.clientWidth + 1, el.scrollHeight > el.clientHeight + 1];
+      if (isWide !== (isView && axis === 'x') || isHigh !== (isView && axis === 'y')) bad.push(`${el.className || 'the page'} scrolls`);
+    }
+    return [...new Set(bad)];
   });
 
 /** Games in a room → the room. In Spanish the library has one game less: it gets new ones. */
@@ -814,7 +1195,7 @@ for (const [width, height, touch] of [
   [1366, 657, false],
   [1280, 650, false],
 ])
-  test(`11, M9: ${width}x${height}: rooms of 1, 2, 3, 4 and 10 games, uk and es: nothing covered, nothing cut, no scroll, 48 px`, async ({
+  test(`11, M9: ${width}x${height}: rooms of 1, 2, 3, 4 and 10 games, uk and es: nothing covered, nothing cut, 48 px`, async ({
     page,
     isMobile,
   }) => {
@@ -837,8 +1218,9 @@ for (const [width, height, touch] of [
           .locator('.school-game')
           .evaluateAll((cards) => cards.map((c) => c.dataset.slug));
         for (const slug of slugs) {
-          await link(page, slug).evaluate((a) => a.focus());
+          await link(page, slug).evaluate((a) => a.focus({ preventScroll: true })); // the camera of the room, not the browser's own
           expect((await now(page)).here).toEqual([slug]);
+          if (await room(page).getAttribute('data-scrolls')) await settled(page); // the edge buttons hear of the scroll a frame later
           for (const what of await problems(page)) {
             const places = bad.get(what) || [];
             bad.set(what, [...places, `${lang} ${name} at ${slug}`]);
@@ -861,9 +1243,7 @@ for (const [width, height, touch] of [
         });
         await page.clock.runFor(100);
         await door(page, id)[touch ? 'tap' : 'click']();
-        await expect(room(page).locator('.school-game')).toHaveCount(Math.min(4, count));
-        // of ten games the second part: it has both page buttons
-        if (count === 10) await pageButton(page, 'play')[touch ? 'tap' : 'click']();
+        await expect(room(page).locator('.school-game')).toHaveCount(count);
         await check(`${count} games`);
         await page.keyboard.press('Escape');
         await expect(room(page)).toHaveCount(0);

@@ -860,6 +860,13 @@ export const spreadProps = (names, from, to, put) => {
   }
 };
 
+/** The same things again and again along a wall that is wider than a screen, never two equal ones side by side. */
+export const repeatProps = (/** @type {string[]} */ names, /** @type {number} */ width) => {
+  let row = names;
+  for (let i = 1; i < Math.round(width / 460); i++) row = [...row, ...names.slice(row.at(-1) === names[0] ? 1 : 0)];
+  return row;
+};
+
 /** Half of a ladder, scene px. */
 export const LADDER_HALF = 8;
 /**

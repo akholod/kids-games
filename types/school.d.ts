@@ -163,13 +163,11 @@ interface SchoolRoomStop {
   review: boolean;
 }
 
-/** One part (page) of a room: floors with games from the lowest up, at least one; y = the ground under his feet. Scene px of the room. */
+/** Where he may walk in a room: floors with games from the lowest up, at least one; y = the ground under his feet. Scene px of the room. */
 interface SchoolRoomPart {
   rows: { x0: number; x1: number; y: number; stops: SchoolRoomStop[] }[];
-  /** The middle of the ladder between two floors; null = there is one floor. */
+  /** The middle of the ladder through all floors; null = there is one floor. */
   ladder: number | null;
-  hasPrevious: boolean;
-  hasNext: boolean;
 }
 
 interface SchoolRoomWalker {
@@ -180,14 +178,13 @@ interface SchoolRoomWalker {
   y: number;
   /** He looks to the left. */
   flip: boolean;
-  /** He is on his way to another floor: the x of the game he goes to and of the one he has left, the corners of the way that are left. */
-  climb: { x: number; from: number; points: [number, number][] } | null;
+  /** He is on his way to another floor: the x of the game he goes to and of the one he has left (on the floor `fromRow`), the corners of the way that are left. */
+  climb: { x: number; from: number; fromRow: number; points: [number, number][] } | null;
   /** Which link of his game has the focus: Enter opens it. The action button always opens «play». */
   control: 'play' | 'review';
 }
 
-/** next, previous = he leaves this part: the caller shows the other one and calls enterPart(). */
-type SchoolRoomStep = 'moved' | 'wall' | 'next' | 'previous';
+type SchoolRoomStep = 'moved' | 'wall';
 
 /** The walking buttons of a touch screen (shared/pad.js) and the room kept free for them, CSS px. */
 interface SchoolPad extends KFPadSize {

@@ -71,9 +71,7 @@ export const TEXT = {
     soon: 'Скоро',
     empty: 'Скоро тут буде нова гра',
     beta: 'Проба',
-    next: 'Ще ігри',
-    previous: 'Попередні',
-    page: (/** @type {number} */ n, /** @type {number} */ of) => `${n} з ${of}`,
+    more: 'Ще ігри',
     // for parents, in the test mode only
     test: {
       title: 'Тест',
@@ -152,9 +150,7 @@ export const TEXT = {
     soon: 'Pronto',
     empty: 'Pronto habrá un juego nuevo',
     beta: 'Prueba',
-    next: 'Más juegos',
-    previous: 'Anteriores',
-    page: (/** @type {number} */ n, /** @type {number} */ of) => `${n} de ${of}`,
+    more: 'Más juegos',
     test: {
       title: 'Prueba',
       note: 'Cómo se verá el cole',

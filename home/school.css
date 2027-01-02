@@ -232,13 +232,31 @@
 .school.is-compact.is-tall.has-pad.is-scrolling .school-view { bottom: var(--pad-deck); box-shadow: 0 var(--u) 0 var(--ink); }
 
 /* ---- An opened room ----
-   --px = one scene pixel; --walk = from the cards down to the ground he walks on (both from home/room.js); --low = the strip of the walking
-   buttons, the action button and the page buttons at the bottom edge. home/room.js measures the cards and paints the room to them. */
-.school-room { --low: calc(var(--px) * 12); --ring: 6px; --y: 10px; --x: 14px; position: absolute; inset: 0; z-index: 4; display: flex; flex-direction: column; overflow: hidden; background: var(--ink); }
-.school-room.is-paged { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
+   --px = one scene pixel; --walk = from the cards down to the ground he walks on; --head = the height of the header (all three from
+   home/room.js); --low = the strip of the walking buttons and the action button at the bottom edge. home/room.js measures the cards, says
+   how big the room is and paints it to them.
+   The view scrolls the world: the picture, the cards and the pupil, all in the same coordinates. */
+.school-room { --low: calc(var(--px) * 12); --ring: 6px; --y: 10px; --x: 14px; position: absolute; inset: 0; z-index: 4; overflow: hidden; background: var(--ink); }
+.school-room-view { position: absolute; inset: 0; overflow: auto; scrollbar-width: none; overscroll-behavior: contain; }
+.school-room-view::-webkit-scrollbar { display: none; }
+.school-room-world { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding-top: var(--head); overflow: hidden; }
+/* A room that is higher than the screen ends at the header and at the strip of the buttons: these two are painted once more and stay */
+.school-room[data-scrolls='y'] .school-room-view { clip-path: inset(var(--head) 0 var(--deck) 0); }
+.school-room-strip { position: absolute; left: 0; right: 0; overflow: hidden; }
+.school-room-strip > * { position: absolute; left: 0; }
+.school-room-deck { bottom: 0; height: var(--deck); }
+.school-room-deck::after { content: ''; position: absolute; inset: 0 0 auto; height: var(--u); background: var(--ink); }
+/* Where a game is outside of the screen: a button over the edge, as on the map */
+.school .school-room .school-room-more { --u: var(--line); position: absolute; z-index: 1; width: 52px; min-width: 0; height: 68px; margin: 0; padding: 0; translate: -50% -50%; }
+.school.is-compact .school-room .school-room-more { width: 48px; height: 48px; }
+.school:not(.is-compact) .school-room .school-room-more:is([data-way='up'], [data-way='down']) { width: 68px; height: 48px; }
+.school-room-more[data-way='left'] > * { rotate: 180deg; }
+.school-room-more[data-way='up'] > * { rotate: -90deg; }
+.school-room-more[data-way='down'] > * { rotate: 90deg; }
 .school.has-pad .school-room { --low: calc(var(--pad-h) + var(--pad-m) * 2); }
 .school.has-room > .kf-pad { z-index: 5; }
 .school-backdrop { position: absolute; left: 0; top: 0; }
+.school-room > .school-room-head { position: absolute; top: 0; right: 0; left: 0; z-index: 1; }
 .school-room-head { position: relative; display: flex; flex: none; gap: 9px; align-items: center; padding: 6px 9px 0; }
 .school-gap { flex: 1; }
 .school-title { display: block; min-width: 0; height: 54px; padding: 0 18px; overflow: hidden; font-size: 23px; font-weight: 950; line-height: 54px; text-overflow: ellipsis; white-space: nowrap; }
@@ -327,10 +345,6 @@
 /* This game opens the gift that waits on the map: a sticker on the corner of its picture, flat, so nobody takes it for a button */
 .school-gift-mark { position: absolute; left: calc(50% - var(--px) * 32); top: calc(var(--px) * -4); z-index: 1; pointer-events: none; }
 
-/* The bottom right corner, as on the map: the parts of the room, then the action button */
-.school-pager { display: flex; gap: calc(var(--gap) + var(--line) * 2); align-items: center; }
-.school-page { justify-content: center; height: var(--row); padding: 0 16px; font-size: 18px; font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.school-pager .school-btn { min-width: var(--row); padding: 0 16px; }
 /* 🔁 of his game: right above the action button, as big as that */
 .school .school-room-foot .school-room-review { position: absolute; right: 0; bottom: calc(100% + var(--gap) + var(--line) * 2); gap: 12px; width: 170px; font-size: 23px; font-weight: 900; font-variant-numeric: tabular-nums; }
 
@@ -338,16 +352,15 @@
 .school.is-mid:not(.is-compact) .school-room[data-count='4'] h3 { font-size: 18.5px; }
 .school.is-tall:not(.is-compact) .school-room { --low: calc(var(--row) * 2 + var(--line) * 3 + var(--edge) * 2); }
 .school.is-tall:not(.is-compact) .school-games { grid-template-columns: repeat(2, minmax(0, 310px)); }
-/* A standing screen: two games on a floor, the first ones on the lower, a ladder between the cards. The rows are equal, so the grid is only
-   as high as they are, and it lies at the bottom. */
+/* A standing screen: two games on a floor, the first ones on the lowest (home/room.js), a ladder between the cards. The rows are equal, so
+   the grid is only as high as they are, and it lies at the bottom. */
 .school.is-tall .school-games { flex: 0 1 auto; grid-auto-rows: 1fr; column-gap: calc(var(--px) * 17 + var(--ring) * 2 + var(--u) * 4); margin-top: auto; }
-.school-room[data-floors='2'] .school-game:nth-child(-n + 2) { grid-row: 2; }
+.school.is-tall .school-room[data-fit='shortest'] .school-games { grid-auto-rows: auto; }
 .school.is-tall:not(.is-compact) .school-room[data-count='1'] .school-games { grid-template-columns: minmax(0, 330px); }
 
 /* Phones: the whole card is one button, he walks on the floor under the cards.
    Lying: one row of cards, he walks at the bottom edge between the walking buttons and the action button. */
 .school.is-compact .school-room { --ring: 3px; --low: 8px; }
-.school.is-compact.is-tall .school-room.is-paged { --low: calc(var(--row) + var(--edge) * 2 + var(--line) * 2); }
 .school.is-compact.is-tall.has-pad .school-room { --low: calc(var(--pad-h) + var(--pad-m) * 2); }
 .school.is-compact:not(.is-tall) .school-room { --low: calc(var(--px) * 30 + 9px); --act: 92px; }
 .school.is-compact .school-map-paper { padding: 6px; }
@@ -356,7 +369,7 @@
 .school.is-compact .school-title small { display: none; }
 .school.is-compact .school-room-head .school-coins { height: 48px; }
 .school.is-compact .school-room .school-btn { gap: 7px; height: 48px; min-width: 48px; padding: 0 9px 0 7px; font-size: 16px; }
-.school.is-compact .school-page { padding: 0 9px; font-size: 15px; }
+
 
 .school.is-compact .school-games { grid-template-columns: repeat(var(--n, 4), minmax(0, 220px)); gap: 12px; padding: 8px; }
 .school.is-compact.is-tall .school-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: calc(var(--walk) + var(--px) * 7 + 7px) calc(var(--px) * 17 + 14px); padding-bottom: var(--walk); }
@@ -393,17 +406,8 @@
 /* the buttons at the bottom: standing as wide as the rest of the screen, 🔁 beside the parts of the room */
 .school.is-compact:not(.is-tall) .school-room :is(.kf-pad-action, .school-room-review) { width: var(--act); }
 .school.is-compact .school-room .school-room-review { gap: 8px; font-size: 18px; }
-.school.is-compact.is-tall.has-pad .school-room-foot { grid-template-columns: auto minmax(0, 1fr); column-gap: calc(var(--gap) + var(--line) * 2); }
-.school.is-compact.is-tall.has-pad .school-room-foot .kf-pad-action { grid-area: 2 / 1 / auto / -1; }
-.school.is-compact.is-tall.has-pad .school-room-foot .school-room-review { position: relative; bottom: 0; grid-area: 1 / 2; width: auto; min-width: 62px; }
-.school.is-compact.is-tall.has-pad .school-room:not(.is-paged) .school-room-review { grid-area: 1 / 1 / auto / -1; }
-.school.is-compact.is-tall.has-pad .school-room.is-paged .school-room-review { padding: 0; }
-/* no room for «2 / 3» between two arrows */
-.school.is-compact.is-tall.has-pad .school-room-foot:has(> .school-room-review:not([hidden])) .school-pager:has(.school-btn ~ .school-btn) .school-page { display: none; }
-@media (max-width: 340px) {
-  .school.is-compact.is-tall.has-pad .school-room-foot:has(> .school-room-review:not([hidden])) .school-page,
-  .school.is-compact.is-tall.has-pad .school-pager:has(.school-btn ~ .school-btn) .school-page { display: none; }
-}
+.school.is-compact.is-tall.has-pad .school-room-foot .kf-pad-action { grid-row: 2; }
+.school.is-compact.is-tall.has-pad .school-room-foot .school-room-review { position: relative; bottom: 0; grid-row: 1; width: auto; }
 /* four cards on a very small lying phone: the last one reaches over the action button, all of them end above the second button */
 @media (max-width: 729px) and (min-height: 290px) {
   .school.is-compact.has-pad:not(.is-tall) .school-room[data-count='4'] { --low: calc(var(--row) * 2 + var(--line) * 5 + var(--edge) + var(--gap)); }

@@ -710,12 +710,12 @@ export const mountSchool = (root, options = {}) => {
     remember(SPOT_KEY, keepPlace(walker));
     if (isClosed(id)) say(text().soonOpen);
     else if (id === 'hall' && !gamesOf(id).length) options.onAwards?.();
-    else openRoom(id, 0);
+    else openRoom(id);
     if (!room) settleDown();
   };
 
   /** `at` = the game he stands at, when the room is built again. */
-  const openRoom = (/** @type {string} */ id, /** @type {number} */ page, at = null) => {
+  const openRoom = (/** @type {string} */ id, at = null) => {
     const isNew = room?.id !== id;
     halt();
     if (isNew) forgetKeys();
@@ -730,7 +730,7 @@ export const mountSchool = (root, options = {}) => {
       lang: data.lang,
       games: gamesOf(id),
       gifts: data.finds.filter(({ kind, ready }) => kind === 'gift' && !ready).map(({ slug }) => slug),
-      page,
+      calm,
       plan,
       size: { width: root.clientWidth, height: root.clientHeight },
       light: light(),
@@ -738,6 +738,9 @@ export const mountSchool = (root, options = {}) => {
       coins: data.coins,
       action: pad?.action ?? null,
       onSelect: nameAction,
+      onJump: () => {
+        across = null;
+      },
       onAwards: id === 'hall' ? () => options.onAwards?.() : null,
       onClose: closeRoom,
     });
@@ -1040,7 +1043,7 @@ export const mountSchool = (root, options = {}) => {
     if (active.dataset.hud) return `[data-hud="${active.dataset.hud}"]`;
     if (active.dataset.focus) {
       const slug = /** @type {HTMLElement | null} */ (active.closest('[data-slug]'))?.dataset.slug;
-      return `${slug ? `[data-slug="${slug}"]` : '.school-pager'} [data-focus="${active.dataset.focus}"]`;
+      return `[data-slug="${slug}"] [data-focus="${active.dataset.focus}"]`;
     }
     return active === scene ? '.school-scene' : null;
   };
@@ -1073,7 +1076,7 @@ export const mountSchool = (root, options = {}) => {
     const keep = walker ? keepPlace(walker) : (options.spot ?? recall(SPOT_KEY) ?? undefined);
     const focus = focusName();
     const openedMap = map && { opener: map.opener, focus: map.view.spot() };
-    const open = room && { id: room.id, page: room.view.page(), at: room.view.spot() };
+    const open = room && { id: room.id, at: room.view.spot() };
     halt();
     plan = layout({ width, height, dpr: devicePixelRatio, rooms: roomsFor(data.places), pad: padWanted() });
     plan.finds = placeFinds(plan, data.finds);
@@ -1122,7 +1125,7 @@ export const mountSchool = (root, options = {}) => {
     camera = createCamera(plan, positionOf(walker));
     showView();
     if (open) {
-      if (plan.places[open.id]) openRoom(open.id, open.page, open.at);
+      if (plan.places[open.id]) openRoom(open.id, open.at);
       else {
         room.view.element.remove();
         room = null;
@@ -1456,7 +1459,7 @@ export const mountSchool = (root, options = {}) => {
         showMap(map.opener, map.view.spot());
       if (room && (differs('evening') || differs('player'))) {
         const focus = focusName();
-        openRoom(room.id, room.view.page(), room.view.spot());
+        openRoom(room.id, room.view.spot());
         /** @type {HTMLElement | null} */ (focus && element.querySelector(focus))?.focus({ preventScroll: true });
       }
       if (differs('evening') || differs('player')) prepare();

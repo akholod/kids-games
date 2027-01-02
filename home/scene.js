@@ -1,6 +1,6 @@
 // The picture of the school, drawn from its plan (home/places.js). It is painted once per screen size, language and season;
 // what moves by itself comes back as small patches. Room interiors use the same furniture, spread wider.
-import { clearOf, drawLadder, FURNITURE, spreadProps } from './furniture.js';
+import { clearOf, drawLadder, FURNITURE, repeatProps, spreadProps } from './furniture.js';
 import { farShore, glitter, sunX, valley } from './landscape.js';
 import { drawPier, farIsland, ISLAND } from './pier.js';
 import { noise, Pixels } from './pixel.js';
@@ -845,7 +845,7 @@ const moversOf = (
 /**
  * The inside of an opened room, behind its games. `walk` = where the pupil walks, measured from the cards (home/room.js):
  *   lines   the ground under his feet, one per floor, the lowest first: that is the room's own, the others are upper floors
- *   ladder  the middle of the ladder between two floors; null = there is one floor
+ *   ladder  the middle of the ladder through all floors; null = there is one floor
  *   stops   where he stands at the games of the lowest floor: no furniture there
  *   wall    furniture stands between these two
  *   top, bottom = the games; from, to = their left and right edge; head = the end of the header
@@ -871,7 +871,7 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
   if (top > hangY + 24) {
     const margin = width > 320 ? 14 : 8;
     const row = (/** @type {string[]} */ names, from, y) => spreadProps(names, from, width - from, (draw, x) => draw(g, x, y));
-    row(hang.slice(0, width > 320 ? 5 : 3), margin, hangY);
+    row(repeatProps(hang.slice(0, width > 320 ? 5 : 3), width), margin, hangY);
     // a high empty wall gets a second row
     if (top > hangY + 110) row(hang.slice(1, 3), Math.round(width * 0.24), Math.round((hangY + top) / 2));
   }
@@ -879,7 +879,7 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
 
   // the furniture stands along the back wall, he walks in front of it; it leaves the places where he stops
   // on a narrow screen the ladder stands in the middle
-  const things = width > 250 ? stand : stand.slice(0, 3).filter((_, i) => i !== 1 || ladder === null);
+  const things = width > 250 ? repeatProps(stand, width) : stand.slice(0, 3).filter((_, i) => i !== 1 || ladder === null);
   spreadProps(things, wall[0], wall[1], (draw, from, w) => {
     const x = clearOf(stops, from, w, width);
     g.shadow(Math.round(x + w / 2) + 2, f + 2, w >> 1, 2);
@@ -888,7 +888,7 @@ export const drawInterior = (id, width, height, { compact, winter, tree: festive
   g.darken(0, f, width, 3, 5);
 
   for (const y of lines.slice(1)) drawUpperFloor(g, y, width, style);
-  if (ladder !== null) drawLadder(g, ladder, lines[1], lines[0]);
+  if (ladder !== null) for (const [i, y] of lines.slice(1).entries()) drawLadder(g, ladder, y, lines[i]);
 
   g.darken(0, 0, width, 24, 8).darken(0, 24, width, 3, 4);
   return g.light(0, 0, width, height);

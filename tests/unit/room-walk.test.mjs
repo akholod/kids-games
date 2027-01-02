@@ -1,6 +1,6 @@
 // How the pupil walks inside an open room: the pure module home/room-walk.js.
-// Expected values: .pi/plan-room-mobile.md (KG-23: floors, the ladder, points 3–7) and .pi/plan-room-walk.md points 1, 2, 9 (KG-21), not
-// the output of the module.
+// Expected values: .pi/plan-long-room.md (KG-22: a long row, any number of floors, point 7), .pi/plan-room-mobile.md (KG-23: the ladder,
+// points 3–7) and .pi/plan-room-walk.md points 1, 2, 9 (KG-21), not the output of the module.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
@@ -14,7 +14,6 @@ const {
   climbInRoom,
   createRoomWalker,
   endClimb,
-  enterPart,
   hopInRoom,
   restInRoom,
   restStop,
@@ -28,8 +27,6 @@ const game = (id, x, review = false) => ({ id, x, review });
 const makeLine = (extra = {}) => ({
   rows: [{ x0: 10, x1: 310, y: 200, stops: [game('a', 60, true), game('b', 160), game('c', 260)] }],
   ladder: null,
-  hasPrevious: false,
-  hasNext: false,
   ...extra,
 });
 const LADDER = 150;
@@ -40,17 +37,24 @@ const makeFloors = (extra = {}) => ({
     { x0: 10, x1: 290, y: 90, stops: [game('c', 64), game('d', 236)] },
   ],
   ladder: LADDER,
-  hasPrevious: false,
-  hasNext: false,
   ...extra,
 });
-const emptyPart = (extra = {}) => ({
-  rows: [{ x0: 10, x1: 310, y: 200, stops: [] }],
+/** So many games, two on a floor from the lowest up: a b, c d, e f, g h. The columns are not quite straight: every x is a game of its own. */
+const makeTower = (count) => ({
+  rows: Array.from({ length: Math.ceil(count / 2) }, (_, row) => ({
+    x0: 10,
+    x1: 290,
+    y: 420 - 110 * row,
+    stops: [game('aceg'[row], 60 + row), game('bdfh'[row], 240 - row)].slice(0, count - row * 2),
+  })),
+  ladder: LADDER,
+});
+/** Eight games side by side, as on a laptop. */
+const makeLongRow = () => ({
+  rows: [{ x0: 10, x1: 850, y: 200, stops: [...'abcdefgh'].map((id, i) => game(id, 60 + 104 * i)) }],
   ladder: null,
-  hasPrevious: false,
-  hasNext: false,
-  ...extra,
 });
+const emptyPart = () => ({ rows: [{ x0: 10, x1: 310, y: 200, stops: [] }], ladder: null });
 
 const walkerAt = (part, { row = 0, x, control = 'play' }) =>
   Object.assign(createRoomWalker(part), { row, x, y: part.rows[row].y, control });
@@ -107,17 +111,6 @@ test('a part without games: no game, nothing throws, he walks to both walls', ()
   assert.deepEqual([climbInRoom(walker, 'up'), climbInRoom(walker, 'down')], ['wall', 'exit']);
 });
 
-test('a part without games between two others: he can walk and hop out on both sides, and come in', () => {
-  const part = emptyPart({ hasPrevious: true, hasNext: true });
-  assert.equal(visit(createRoomWalker(part), hold('right', 0.1)).result, 'next');
-  assert.equal(visit(createRoomWalker(part), hold('left', 0.1)).result, 'previous');
-  assert.equal(hopInRoom(createRoomWalker(part), 'right'), 'next');
-  assert.equal(hopInRoom(createRoomWalker(part), 'left'), 'previous');
-  const walker = createRoomWalker(makeLine());
-  enterPart(walker, part, 'left', true);
-  assert.equal(stopAt(walker), null);
-});
-
 // ---- ← → held ----
 
 test('stepInRoom: ROOM_SPEED px a second, he looks where he goes', () => {
@@ -132,27 +125,19 @@ test('stepInRoom: ROOM_SPEED px a second, he looks where he goes', () => {
   assert.equal(walker.flip, false);
 });
 
-// every end of every floor: a wall or another part, never the other floor of this one
-for (const row of [0, 1])
-  for (const [key, x, flag, result] of [
-    ['right', 290, 'hasNext', 'next'],
-    ['left', 10, 'hasPrevious', 'previous'],
+for (const row of [0, 1, 2])
+  for (const [key, x] of [
+    ['right', 290],
+    ['left', 10],
   ])
-    test(`stepInRoom: ${key} at the end of floor ${row}: a long step stops there, then ${result} if there is one, else a wall; he stays`, () => {
-      const other = flag === 'hasNext' ? 'hasPrevious' : 'hasNext';
-      for (const [flags, wanted] of [
-        [{ [flag]: true }, result],
-        [{ [other]: true }, 'wall'],
-        [{}, 'wall'],
-      ]) {
-        const part = makeFloors(flags);
-        const walker = walkerAt(part, { row, x: 150 });
-        assert.equal(stepInRoom(walker, key, 10), 'moved');
-        assert.deepEqual(spot(walker), { row, x });
-        assert.equal(stepInRoom(walker, key, 0), 'moved', 'a frame of 0 seconds is no wall');
-        assert.equal(stepInRoom(walker, key, 0.1), wanted);
-        assert.deepEqual([spot(walker), walker.y, walker.part], [{ row, x }, part.rows[row].y, part]);
-      }
+    test(`stepInRoom: ${key} at the end of floor ${row}: a long step stops there, then a wall; he stays on his floor`, () => {
+      const part = makeTower(6);
+      const walker = walkerAt(part, { row, x: 150 });
+      assert.equal(stepInRoom(walker, key, 10), 'moved');
+      assert.deepEqual(spot(walker), { row, x });
+      assert.equal(stepInRoom(walker, key, 0), 'moved', 'a frame of 0 seconds is no wall');
+      assert.equal(stepInRoom(walker, key, 0.1), 'wall');
+      assert.deepEqual([spot(walker), walker.y, walker.part], [{ row, x }, part.rows[row].y, part]);
     });
 
 test('stepInRoom: walking selects «play» again', () => {
@@ -163,10 +148,7 @@ test('stepInRoom: walking selects «play» again', () => {
 
 for (const seconds of [1 / 120, 1 / 60, 1 / 30, 0.1])
   test(`holding an arrow, frames of ${seconds.toFixed(3)} s: every game of his floor, one after another, then the end`, () => {
-    assert.deepEqual(visit(createRoomWalker(makeLine({ hasNext: true })), hold('right', seconds)), {
-      ids: ['a', 'b', 'c'],
-      result: 'next',
-    });
+    assert.deepEqual(visit(createRoomWalker(makeLine()), hold('right', seconds)), { ids: ['a', 'b', 'c'], result: 'wall' });
     assert.deepEqual(visit(createRoomWalker(makeLine(), 'c'), hold('left', seconds)), { ids: ['c', 'b', 'a'], result: 'wall' });
     assert.deepEqual(visit(createRoomWalker(makeFloors()), hold('right', seconds)), { ids: ['a', 'b'], result: 'wall' });
     assert.deepEqual(visit(createRoomWalker(makeFloors(), 'd'), hold('left', seconds)), { ids: ['d', 'c'], result: 'wall' });
@@ -196,23 +178,21 @@ test('restStop: quick presses add up, the base is the goal of the press before',
   assert.equal(goalAt({ x: 250 }, 'left', 'b'), 'a'); // still at c, on the way to b
 });
 
-test('restStop: a base from another floor, another part or none = the nearest game', () => {
+test('restStop: a base from another floor, an unknown one or none = the nearest game', () => {
   assert.equal(goalAt({ row: 1, x: 30 }, 'right', 'b', makeFloors()), 'c');
   assert.equal(goalAt({ row: 0, x: 280 }, 'left', 'c', makeFloors()), 'b');
   assert.equal(goalAt({ x: 170 }, 'right', 'nope'), 'b');
   assert.equal(goalAt({ x: 150 }, 'left', null), 'b');
 });
 
-test('restStop: no game further on his floor = null only when another part follows, else back to the base; the other floor does not count', () => {
-  for (const [row, last, first] of [
-    [0, 'b', 'a'],
-    [1, 'd', 'c'],
+test('restStop: no game further on his floor = back to the base; the other floors do not count', () => {
+  for (const [row, first, last] of [
+    [0, 'a', 'b'],
+    [1, 'c', 'd'],
+    [2, 'e', 'f'],
   ]) {
-    const end = (key, base, flags) => goalAt({ row, x: key === 'right' ? 270 : 30 }, key, base, makeFloors(flags));
-    assert.equal(end('right', last, { hasNext: true }), null);
-    assert.equal(end('right', last, { hasPrevious: true }), last);
-    assert.equal(end('left', first, { hasPrevious: true }), null);
-    assert.equal(end('left', first, { hasNext: true }), first);
+    assert.equal(goalAt({ row, x: 270 }, 'right', last, makeTower(6)), last);
+    assert.equal(goalAt({ row, x: 30 }, 'left', first, makeTower(6)), first);
   }
 });
 
@@ -247,11 +227,11 @@ for (const seconds of [0.007, 1 / 60, 0.05])
     assert.deepEqual(spot(walker), { row: 0, x: 160.3 });
   });
 
-test('restInRoom: a frame of 0 seconds is no arrival, on the way to a game and at the end of a part', () => {
+test('restInRoom: a frame of 0 seconds is no arrival, on the way to a game and at the end of the row', () => {
   const way = walkerAt(makeLine(), { x: 70 });
   assert.equal(restInRoom(way, 'right', 'a', 0), 'moved');
   assert.deepEqual(spot(way), { row: 0, x: 70 });
-  const end = walkerAt(makeLine({ hasNext: true }), { x: 310 });
+  const end = walkerAt(makeLine(), { x: 310 });
   assert.equal(restInRoom(end, 'right', 'c', 0), 'moved');
   assert.deepEqual(spot(end), { row: 0, x: 310 });
 });
@@ -282,96 +262,47 @@ test('restInRoom: at the end of a floor he comes back to the game where the pres
 
 test('rest in a part without games: no goal, a wall at once, he does not move', () => {
   for (const key of ['right', 'left']) {
-    const walker = walkerAt(emptyPart({ hasPrevious: true, hasNext: true }), { x: 100 });
+    const walker = walkerAt(emptyPart(), { x: 100 });
     assert.equal(restStop(walker, key, 'a'), null);
     assert.equal(restInRoom(walker, key, 'a', 0.1), 'wall');
     assert.deepEqual(spot(walker), { row: 0, x: 100 });
   }
 });
 
-// ---- The next part ----
+// ---- The whole row ----
 
-/** The second part of the room: two floors, or only one game on one floor. */
-const second = (floors) =>
-  floors === 2
-    ? {
-        rows: [
-          { x0: 20, x1: 280, y: 210, stops: [game('e', 70), game('f', 230)] },
-          { x0: 30, x1: 270, y: 80, stops: [game('g', 74), game('h', 226)] },
-        ],
-        ladder: LADDER,
-        hasPrevious: true,
-        hasNext: false,
-      }
-    : { rows: [{ x0: 20, x1: 280, y: 210, stops: [game('e', 150)] }], ladder: null, hasPrevious: true, hasNext: false };
-
-test('enterPart: on the same floor, from its left end with → and from its right end with ←; hop = at its first game there', () => {
-  for (const [row, key, end, id] of [
-    [0, 'right', 20, 'e'],
-    [0, 'left', 280, 'f'],
-    [1, 'right', 30, 'g'],
-    [1, 'left', 270, 'h'],
-  ])
-    for (const hop of [false, true]) {
-      const part = second(2);
-      const walker = walkerAt(makeFloors(), { row, x: 150, control: 'review' });
-      enterPart(walker, part, key, hop);
-      const wanted = hop ? at(part, id) : { ...at(part, id), x: end };
-      assert.deepEqual(
-        [stands(walker), stopAt(walker).id, walker.control, walker.part],
-        [wanted, id, 'play', part],
-        `${row} ${key} ${hop}`,
-      );
-    }
-});
-
-test('enterPart: from the upper floor into a part that has none: its lowest floor', () => {
-  for (const hop of [false, true]) {
-    const part = second(1);
-    const walker = createRoomWalker(makeFloors(), 'd');
-    enterPart(walker, part, 'right', hop);
-    assert.deepEqual(stands(walker), { row: 0, x: hop ? 150 : 20, y: 210, climb: null });
-    assert.equal(stopAt(walker).id, 'e');
-  }
-});
-
-for (const [row, one, two] of [
-  [0, ['a', 'b'], ['e', 'f']],
-  [1, ['c', 'd'], ['g', 'h']],
+for (const [name, makePart, ids] of [
+  ['a row of eight games', makeLongRow, [...'abcdefgh']],
+  ['the lowest of four floors', () => makeTower(8), ['a', 'b']],
+  ['the third of four floors', () => makeTower(8), ['e', 'f']],
 ])
-  test(`floor ${row} through two parts and back, by short presses, held and by hops: its games only, none left out or repeated`, () => {
-    const parts = [makeFloors({ hasNext: true }), second(2)];
-    const forth = [...one, ...two];
-    const back = [...forth].reverse();
+  test(`${name} to its end and back, by short presses, held and by hops: its games only, none left out or repeated, then a wall`, () => {
     const tap = (walker, key) => {
       const base = stopAt(walker).id;
-      const first = stepInRoom(walker, key, 1 / 60);
-      return first === 'moved' ? settle(walker, key, base) : first;
+      stepInRoom(walker, key, 1 / 60);
+      assert.equal(settle(walker, key, base), 'wall');
+      return stopAt(walker).id === base ? 'wall' : 'moved';
     };
-    for (const [name, isHop, press] of [
-      ['short presses', false, tap],
-      ['hops', true, hopInRoom],
-      ['held', false, (walker, key) => stepInRoom(walker, key, 1 / 60)],
+    for (const [how, move] of [
+      ['short presses', tap],
+      ['hops', hopInRoom],
+      ['held', (walker, key) => stepInRoom(walker, key, 1 / 60)],
     ]) {
-      const walker = createRoomWalker(parts[0], one[0]);
+      const part = makePart();
+      const walker = createRoomWalker(part, ids[0]);
+      const { row } = walker;
       for (const [key, wanted] of [
-        ['right', forth],
-        ['left', back],
+        ['right', ids],
+        ['left', [...ids].reverse()],
       ]) {
-        const ids = [stopAt(walker).id];
-        for (let i = 0; i < 5000; i++) {
-          const before = spot(walker);
-          const result = press(walker, key);
-          if (result === 'next' || result === 'previous') {
-            enterPart(walker, parts[result === 'next' ? 1 : 0], key, isHop);
-            if (name === 'short presses') settle(walker, key, ids.at(-1)); // he walks on to the first game there
-          }
-          const { id } = stopAt(walker);
-          if (id !== ids.at(-1)) ids.push(id);
-          else if (JSON.stringify(before) === JSON.stringify(spot(walker))) break;
-          assert.equal(walker.row, row, name);
-        }
-        assert.deepEqual(ids, wanted, `${name}, ${key}`);
+        assert.deepEqual(
+          visit(walker, (one) => move(one, key)),
+          { ids: wanted, result: 'wall' },
+          `${how}, ${key}`,
+        );
+        if (how === 'held') settle(walker, key, wanted.at(-1));
+        assert.deepEqual(stands(walker), at(part, wanted.at(-1)), `${how}, ${key}`);
+        assert.equal(walker.row, row);
       }
     }
   });
@@ -386,20 +317,15 @@ test('hopInRoom: one press = the next game exactly, he looks there and «play» 
   assert.deepEqual([spot(walker), walker.flip], [{ row: 0, x: 60 }, true]);
 });
 
-test('hopInRoom: past the last and the first game of a floor = the other part or a wall, he stays at his game', () => {
-  for (const [first, last] of [
-    ['a', 'b'],
-    ['c', 'd'],
-  ])
-    for (const [id, key, flags, result] of [
-      [last, 'right', { hasNext: true }, 'next'],
-      [last, 'right', { hasPrevious: true }, 'wall'],
-      [first, 'left', { hasPrevious: true }, 'previous'],
-      [first, 'left', { hasNext: true }, 'wall'],
+test('hopInRoom: past the last and the first game of a floor = a wall, he stays at his game', () => {
+  for (const [first, last] of ['ab', 'cd', 'ef'])
+    for (const [id, key] of [
+      [last, 'right'],
+      [first, 'left'],
     ]) {
-      const part = makeFloors(flags);
+      const part = makeTower(6);
       const walker = createRoomWalker(part, id);
-      assert.equal(hopInRoom(walker, key), result);
+      assert.equal(hopInRoom(walker, key), 'wall');
       assert.deepEqual(stands(walker), at(part, id));
     }
 });
@@ -607,7 +533,7 @@ for (const [moment, seconds] of Object.entries(MOMENTS)) {
         }
   });
 
-  test(`he ${moment}: an interruption puts him at the game he was going to; another card, part or hop leaves no half climb`, () => {
+  test(`he ${moment}: an interruption puts him at the game he was going to; another card or a hop leaves no half climb`, () => {
     for (const [from, key, to] of CLIMBS) {
       const part = makeFloors();
       const ended = onTheWay(part, from, key, seconds);
@@ -618,15 +544,8 @@ for (const [moment, seconds] of Object.entries(MOMENTS)) {
       standAt(card, part, 'b');
       assert.deepEqual([stands(card), advanceClimb(card, 1)], [at(part, 'b'), null]);
 
-      const other = second(2);
-      const entered = onTheWay(part, from, key, seconds);
-      enterPart(entered, other, 'right');
-      const { row } = at(part, to);
-      assert.deepEqual(stands(entered), { row, x: other.rows[row].x0, y: other.rows[row].y, climb: null });
-      assert.equal(advanceClimb(entered, 1), null);
-
       const hopped = onTheWay(part, from, key, seconds);
-      const { stops } = part.rows[row];
+      const { stops } = part.rows[at(part, to).row];
       const index = stops.findIndex((stop) => stop.id === to);
       assert.equal(hopInRoom(hopped, index ? 'left' : 'right'), 'moved');
       assert.deepEqual(stands(hopped), at(part, stops[1 - index].id));
@@ -718,4 +637,192 @@ test('a floor without games: he climbs to it and stands on its ground, nothing i
   assert.equal(climbInRoom(walker, 'down'), 'climb');
   finish(walker);
   assert.deepEqual(stands(walker), at(part, 'a'));
+});
+
+// ---- More than two floors (KG-22, point 7) ----
+
+/** The seconds of a climb from floor to floor by the ladder, as `finish` counts them. */
+const secondsOf = (walker) => {
+  let frames = 0;
+  while (advanceClimb(walker, 1 / 60)) assert.ok(++frames < 2000, 'he never arrives');
+  return frames / 60;
+};
+const press = (walker, keys) => keys.map((key) => climbInRoom(walker, key));
+
+for (const [count, column, top] of [
+  [6, 'ace', 2],
+  [6, 'bdf', 2],
+  [8, 'aceg', 3],
+  [8, 'bdfh', 3],
+])
+  test(`${count} games: ↑ floor by floor and ↓ back in the column of ${column[0]}; ↑ at the top = a wall, ↓ at the bottom = out`, () => {
+    const part = makeTower(count);
+    const walker = createRoomWalker(part, column[0]);
+    for (const id of column.slice(1)) {
+      assert.equal(climbInRoom(walker, 'up'), 'climb');
+      assert.equal(stopAt(walker).id, id);
+      finish(walker);
+      assert.deepEqual(stands(walker), at(part, id));
+    }
+    assert.equal(climbInRoom(walker, 'up'), 'wall');
+    assert.deepEqual(stands(walker), at(part, column[top]));
+    for (const id of [...column].reverse().slice(1)) {
+      assert.equal(climbInRoom(walker, 'down'), 'climb');
+      finish(walker);
+      assert.deepEqual(stands(walker), at(part, id));
+    }
+    assert.equal(climbInRoom(walker, 'down'), 'exit');
+    assert.deepEqual(stands(walker), at(part, column[0]));
+  });
+
+test('quick ↑ add up: the top game of the same column, by one way without a stop on the floors between', () => {
+  for (const [count, column] of [
+    [6, 'ace'],
+    [6, 'bdf'],
+    [8, 'aceg'],
+    [8, 'bdfh'],
+  ])
+    for (const pause of [0, 0.2, 0.9]) {
+      const part = makeTower(count);
+      const walker = createRoomWalker(part, column[0]);
+      const top = column.length - 1;
+      for (let i = 1; i <= top; i++) {
+        assert.equal(climbInRoom(walker, 'up'), 'climb');
+        assert.equal(stopAt(walker).id, column[i]);
+        advanceClimb(walker, pause);
+      }
+      assert.equal(climbInRoom(walker, 'up'), 'wall', 'one more');
+      assert.equal(stopAt(walker).id, column[top]);
+      const floors = new Set();
+      for (let i = 0; advanceClimb(walker, 1 / 60); i++) {
+        assert.ok(i < 2000, 'he never arrives');
+        if (walker.x !== LADDER) floors.add(walker.y);
+      }
+      floors.delete(part.rows[0].y);
+      assert.deepEqual([...floors], [part.rows[top].y], `${column}, ${pause} s: he leaves the ladder only at the top`);
+      assert.deepEqual(stands(walker), at(part, column[top]));
+    }
+  // and it takes as long as the way is
+  const walker = createRoomWalker(makeTower(8));
+  press(walker, ['up', 'up', 'up']);
+  const wanted = (LADDER - 60) / ROOM_SPEED + 330 / LADDER_SPEED + (LADDER - 63) / ROOM_SPEED;
+  const real = secondsOf(walker);
+  assert.ok(Math.abs(real - wanted) < 0.05, `${real} s, not ${wanted}`);
+});
+
+/** Moments on the way from one floor to the next one. */
+const PARTS_OF_WAY = [0, 0.3, 0.62, 0.95, 1.22, 1.4];
+
+test('turned round on the way to the 2nd, 3rd or 4th floor: back to the game he has left', () => {
+  for (const column of ['aceg', 'bdfh'])
+    for (const row of [0, 1, 2])
+      for (const seconds of PARTS_OF_WAY)
+        for (const [key, from, to] of [
+          ['up', column[row], column[row + 1]],
+          ['down', column[row + 1], column[row]],
+        ]) {
+          const part = makeTower(8);
+          const walker = onTheWay(part, from, key, seconds);
+          const why = `${from} → ${to} for ${seconds} s`;
+          assert.equal(stopAt(walker).id, to, why);
+          assert.equal(climbInRoom(walker, opposite[key]), 'climb', why);
+          assert.equal(stopAt(walker).id, from, why);
+          finish(walker);
+          assert.deepEqual(stands(walker), at(part, from), why);
+        }
+});
+
+test('two quick ↑, then ↓: the game of the floor below, wherever he is on the way; ↓ once more: where he began', () => {
+  for (const [first, between] of [
+    ['a', 'c'],
+    ['b', 'd'],
+  ])
+    for (const count of [5, 6, 8])
+      for (const seconds of [0, 0.3, 0.62, 0.95, 1.3, 1.8]) {
+        const part = makeTower(count);
+        const walker = createRoomWalker(part, first);
+        const why = `${first} of ${count}, ${seconds} s`;
+        assert.deepEqual(press(walker, ['up', 'up']), ['climb', 'climb'], why);
+        advanceClimb(walker, seconds);
+        assert.equal(climbInRoom(walker, 'down'), 'climb', why);
+        assert.equal(stopAt(walker).id, between, why);
+        const again = { ...walker, climb: structuredClone(walker.climb) };
+        finish(walker);
+        assert.deepEqual(stands(walker), at(part, between), why);
+        assert.equal(climbInRoom(again, 'down'), 'climb', why);
+        finish(again);
+        assert.deepEqual(stands(again), at(part, first), why);
+      }
+});
+
+test('quick ↓ from the top add up and never lead out; ↓ on the lowest floor does', () => {
+  for (const [count, column] of [
+    [6, 'ace'],
+    [6, 'bdf'],
+    [8, 'aceg'],
+    [8, 'bdfh'],
+  ])
+    for (const pause of [0, 0.1, 0.3]) {
+      const part = makeTower(count);
+      const walker = createRoomWalker(part, column.at(-1));
+      // one press more than there are floors under him
+      for (let i = 0; i < column.length; i++) {
+        assert.equal(climbInRoom(walker, 'down'), i < column.length - 1 ? 'climb' : 'wall', `${count}: press ${i + 1}`);
+        advanceClimb(walker, pause);
+      }
+      assert.equal(stopAt(walker).id, column[0]);
+      finish(walker);
+      assert.deepEqual(stands(walker), at(part, column[0]));
+      assert.equal(climbInRoom(walker, 'down'), 'exit');
+    }
+});
+
+test('five games: from both columns up to the only game of the highest floor, there he is alone; ↓ later: the nearest game, the first column', () => {
+  for (const id of ['c', 'd']) {
+    const part = makeTower(5);
+    const walker = createRoomWalker(part, id);
+    assert.equal(climbInRoom(walker, 'up'), 'climb');
+    finish(walker);
+    assert.deepEqual(stands(walker), at(part, 'e'), id);
+    assert.deepEqual([hopInRoom(walker, 'right'), hopInRoom(walker, 'left')], ['wall', 'wall']);
+    stepInRoom(walker, 'right', 0.1);
+    assert.equal(settle(walker, 'right', 'e'), 'wall');
+    assert.deepEqual(stands(walker), at(part, 'e'), `${id}: a short press`);
+    assert.equal(climbInRoom(walker, 'down'), 'climb');
+    finish(walker);
+    assert.deepEqual(stands(walker), at(part, 'c'), id);
+  }
+});
+
+test('an interruption in the middle of a long way: at the game he was going to, whatever he passed', () => {
+  for (const [from, keys, to] of [
+    ['a', ['up', 'up', 'up'], 'g'],
+    ['h', ['down', 'down'], 'd'],
+    ['b', ['up', 'up', 'down'], 'd'],
+  ])
+    for (const seconds of [0, 0.4, 0.9, 1.5]) {
+      const part = makeTower(8);
+      const walker = createRoomWalker(part, from);
+      press(walker, keys);
+      advanceClimb(walker, seconds);
+      endClimb(walker);
+      assert.deepEqual([stands(walker), stopAt(walker).id, walker.control], [at(part, to), to, 'play'], `${from} ${keys} ${seconds}`);
+      assert.equal(advanceClimb(walker, 1), null);
+    }
+});
+
+test('← → on the ladder of a high room wait for the floor he climbs to, not for one he passes', () => {
+  for (const [arrow, id] of [
+    ['left', 'e'],
+    ['right', 'f'],
+  ])
+    for (const seconds of [0.3, 0.7, 1.3]) {
+      const part = makeTower(8);
+      const walker = createRoomWalker(part, 'a');
+      press(walker, ['up', 'up']);
+      advanceClimb(walker, seconds);
+      stepInRoom(walker, arrow, 1 / 60);
+      assert.equal(settle(walker, arrow, 'e'), 'wall');
+      assert.deepEqual(stands(walker), at(part, id), `${arrow} after ${seconds} s`);
+    }
 });

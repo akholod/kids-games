@@ -1,4 +1,5 @@
-// An opened room: its games as cards with plain links, four on a page, and the pupil who walks from game to game (home/room-walk.js).
+// An opened room: its games as cards with plain links and the pupil who walks from game to game (home/room-walk.js). A room with many games
+// is wider than the screen (standing: higher), and the camera goes with him.
 // Built from data; update() touches changed cards only. The cards are laid out by the browser; where he may walk is measured from them
 // and only then the room is painted behind them. His game is always the selected one: it is lit up and has the focus.
 import { drawGiftMark } from './finds-art.js';
@@ -8,19 +9,32 @@ import {
   climbInRoom,
   createRoomWalker,
   endClimb,
-  enterPart,
   hopInRoom,
   restInRoom,
   restStop,
+  ROOM_SPEED,
   standAt,
   stepInRoom,
   stopAt,
 } from './room-walk.js';
 import { drawInterior } from './scene.js';
 import { onTap } from '../shared/pad.js';
-import { crisp, el, gamePicture, icon, pixelImage, playSound, shortText } from './ui.js';
+import { crisp, el, gamePicture, icon, pixelImage, shortText } from './ui.js';
 
-export const PER_PAGE = 4;
+/** So many games stand side by side in cards of the usual width (school.css). */
+const USUAL = 4;
+/** More of them are as wide as there is room, but not narrower than this (a phone: LEAST_TILE); then the room is wider than the screen … */
+const LEAST = 226;
+const LEAST_TILE = 128;
+/** … and this share of the next card can be seen at its edge. */
+const PEEK = 0.3;
+/** The camera lets him walk between these shares of the free width, as in the yard (home/camera.js). */
+const FREE_FROM = 0.36;
+const FREE_TO = 0.64;
+/** It is so many times faster than he: when he starts far from the middle, it catches up and does not jump. */
+const CAMERA = 5;
+/** A house that scrolls: scene px kept under his feet. */
+const UNDER_FEET = 6;
 /** Scene px between the cards and the ground under them (--walk in school.css): he is 30 px high. On phones every pixel counts. */
 const WALK = 34;
 const WALK_COMPACT = 31;
@@ -28,8 +42,6 @@ const WALK_COMPACT = 31;
 const FEET = 8;
 /** Half of him: this far he stays from the ends of the ground. */
 const HALF = 10;
-/** From this width the page buttons have words. */
-const WORDS_FROM = 900;
 
 /** 0–3 stars for a record. */
 export const starsFor = (/** @type {number} */ best, /** @type {number} */ max) => {
@@ -49,7 +61,7 @@ export const starsFor = (/** @type {number} */ best, /** @type {number} */ max) 
  * @property {SchoolLang} lang
  * @property {SchoolGame[]} games
  * @property {string[]} gifts slugs of the games that open a gift on the map
- * @property {number} page
+ * @property {() => boolean} calm reduced motion
  * @property {SchoolPlan} plan
  * @property {{ width: number, height: number }} size CSS px
  * @property {{ evening: boolean, winter: boolean, tree: boolean }} light
@@ -57,19 +69,20 @@ export const starsFor = (/** @type {number} */ best, /** @type {number} */ max) 
  * @property {number} coins
  * @property {HTMLElement | null} action the action button of the walking buttons: the room keeps it at its usual place
  * @property {(play: HTMLAnchorElement | null) => void} onSelect the link into his game; null = it cannot be played
+ * @property {() => void} onJump he has been put at another game: the walk he was on is over
  * @property {(() => void) | null} onAwards the hall only
  * @property {() => void} onClose
  */
 
 /** @param {RoomOptions} options */
 export const createRoom = (options) => {
-  const { id, title, text, lang, gifts, plan, size, light, player, action, onSelect, onAwards, onClose } = options;
+  const { id, title, text, lang, gifts, calm, plan, size, light, player, action, onSelect, onJump, onAwards, onClose } = options;
   const { scale, compact } = plan;
   const isTall = plan.shape === 'tall';
   /** A lying phone: one row, the ground beside the buttons. */
   const isLow = compact && !isTall;
   const walk = compact ? WALK_COMPACT : WALK;
-  let { games, page } = options;
+  let { games } = options;
 
   const element = el('section', 'school-room');
   element.setAttribute('role', 'dialog');
@@ -101,7 +114,6 @@ export const createRoom = (options) => {
   header.append(purse);
 
   const grid = el('ul', 'school-games');
-  const pager = el('nav', 'school-pager');
   const me = document.createElement('canvas');
   me.className = 'school-px school-me';
   me.setAttribute('aria-hidden', 'true');
@@ -115,15 +127,14 @@ export const createRoom = (options) => {
     review.tabIndex = -1;
     onTap(review, () => review.click());
   }
-  // a lying phone needs its bottom edge for him
-  if (isLow) purse.before(pager);
-  element.append(header, grid, me, el('footer', 'school-foot school-room-foot', isLow ? null : pager, review, action));
+  const world = el('div', 'school-room-world', grid, me);
+  const view = el('div', 'school-room-view', world);
+  element.append(header, view, el('footer', 'school-foot school-room-foot', review, action));
 
-  const pages = () => Math.max(1, Math.ceil(games.length / PER_PAGE));
-  const shown = () => games.slice(page * PER_PAGE, page * PER_PAGE + PER_PAGE);
   const cards = () => /** @type {HTMLElement[]} */ ([...grid.children]);
-  /** A standing screen has two games on a floor, the first ones on the lower. */
-  const floors = () => (isTall && shown().length > 2 ? 2 : 1);
+  /** A standing screen has two games on a floor, the first ones on the lowest. */
+  const floors = () => (isTall ? Math.max(1, Math.ceil(games.length / 2)) : 1);
+  const rowOf = (/** @type {number} */ i) => (isTall ? i >> 1 : 0);
   const cardOf = (/** @type {string | undefined} */ slug) => (slug ? cards().find((card) => card.dataset.slug === slug) : undefined);
 
   // ---- The cards ----
@@ -135,84 +146,106 @@ export const createRoom = (options) => {
     return card;
   };
 
-  let pagerFor = '';
-  const drawPager = () => {
-    const now = `${page} ${pages()}`;
-    if (now === pagerFor) return;
-    pagerFor = now;
-    pager.replaceChildren();
-    if (pages() < 2) return;
-    const words = !compact && size.width >= WORDS_FROM;
-    const button = (/** @type {string} */ name, /** @type {string} */ label, /** @type {number} */ to) => {
-      const parts = [icon(name, scale), words ? el('span', '', label) : null];
-      const b = el('button', 'school-frame school-btn is-sand', ...(name === 'back' ? parts : parts.reverse()));
-      b.setAttribute('type', 'button');
-      b.setAttribute('aria-label', label);
-      b.dataset.focus = name;
-      b.addEventListener('click', () => {
-        turnTo(to);
-        standAt(walker, walker.part);
-        place();
-        select();
-      });
-      return b;
-    };
-    if (page) pager.append(button('back', text.previous, page - 1));
-    pager.append(el('span', 'school-plate school-page', text.page(page + 1, pages())));
-    if (page + 1 < pages()) pager.append(button('play', text.next, page + 1));
-  };
-
   const setCount = () => {
     count.textContent = games.length ? text.games(games.length) : '';
   };
 
   const draw = () => {
-    page = Math.min(page, pages() - 1);
-    element.dataset.count = String(shown().length || 1);
+    element.dataset.count = String(games.length || 1);
     element.dataset.floors = String(floors());
-    element.classList.toggle('is-paged', pages() > 1);
     setCount();
-    grid.replaceChildren(...(games.length ? shown().map(makeCard) : [emptyCard(text, scale, compact)]));
-    grid.scrollTop = 0;
-    drawPager();
+    grid.replaceChildren(...(games.length ? games.map(makeCard) : [emptyCard(text, scale, compact)]));
+    if (isTall)
+      cards().forEach((card, i) => {
+        card.style.gridRow = String(floors() - rowOf(i));
+      });
   };
 
-  // ---- Where he walks ----
+  // ---- How big the room is, and where he walks ----
 
-  /** When the cards do not fit: without descriptions (a phone: with smaller pictures), then without records. */
-  const fit = () => {
-    for (const level of ['', 'short', 'shortest']) {
-      element.dataset.fit = level;
-      // two floors of unequal cards: they are squeezed
-      const isEven = !isTall || new Set(cards().map((card) => card.offsetHeight)).size < 2;
-      if (isEven && grid.scrollHeight <= grid.clientHeight) return;
+  /** The free width: what no button at the sides covers, CSS px from the left edge of the screen. */
+  let free = [0, size.width];
+  /** One row of many games: the width of the cards and of the room. */
+  const spread = () => {
+    const { columnGap, paddingLeft, paddingRight, marginLeft, marginRight } = getComputedStyle(grid);
+    free = [Number.parseFloat(marginLeft), size.width - Number.parseFloat(marginRight)];
+    if (isTall || games.length <= USUAL) {
+      grid.style.gridTemplateColumns = world.style.width = '';
+      return;
     }
+    const gap = Number.parseFloat(columnGap);
+    const inside = Number.parseFloat(paddingLeft) + Number.parseFloat(paddingRight);
+    const room = free[1] - free[0] - inside;
+    const count = games.length;
+    let width = (room - gap * (count - 1)) / count;
+    for (let seen = count - 1; seen && width < (compact ? LEAST_TILE : LEAST); seen--) width = (room - gap * seen) / (seen + PEEK);
+    // not wider than the cards of the other rooms
+    width = Math.floor(Math.min(width, compact ? 220 : 290));
+    grid.style.gridTemplateColumns = `repeat(${count}, ${width}px)`;
+    world.style.width = `${Math.max(size.width, size.width - room + count * width + (count - 1) * gap)}px`;
+  };
+
+  /**
+   * When the cards do not fit: without descriptions (a phone: with smaller pictures), then without records. A house of more than two floors
+   * is higher than the screen when even that is not enough: two whole floors are seen. The same for any room on a very small screen.
+   */
+  const fit = () => {
+    const { marginBottom, paddingTop } = getComputedStyle(grid);
+    const head = header.offsetHeight;
+    element.style.setProperty('--head', `${head}px`);
+    const low = Number.parseFloat(marginBottom);
+    const place = size.height - head - low;
+    grid.style.flex = 'none'; // as high as its cards
+    const all = floors();
+    const find = () => {
+      for (const seen of all > 2 ? [all, 2] : [all])
+        for (const level of ['', 'short', 'shortest']) {
+          element.dataset.fit = level;
+          // two floors of a higher house: without the space over the highest one
+          const height = seen < all ? ((grid.offsetHeight - Number.parseFloat(paddingTop)) * seen) / all : grid.offsetHeight;
+          if (height <= place) return;
+        }
+    };
+    find();
+    // a lying phone has no strip under the cards: they scroll by themselves
+    const more = isLow ? 0 : Math.max(0, grid.offsetHeight - place);
+    if (!more) grid.style.flex = '';
+    world.style.height = more ? `${size.height + more}px` : '';
+    element.style.setProperty('--deck', `${Math.max(0, low - UNDER_FEET * scale)}px`);
+    if (more) element.dataset.scrolls = 'y';
+    else if (world.offsetWidth > size.width) element.dataset.scrolls = 'x';
+    else delete element.dataset.scrolls;
   };
 
   let backdropFor = '';
-  /** @type {HTMLElement | null} */
-  let backdrop = null;
-  /** Measures the floors of this part from its cards and paints the room to them. @returns {SchoolRoomPart} */
+  /** @type {HTMLElement[]} */
+  let backdrop = [];
+  /** The games in room coordinates, CSS px. @type {{ card: HTMLElement, row: number, left: number, right: number, top: number, bottom: number }[]} */
+  let boxes = [];
+  /** Measures the floors from the cards and paints the room to them. @returns {SchoolRoomPart} */
   const layOut = () => {
+    spread();
     fit();
+    const width = world.offsetWidth;
+    const height = world.offsetHeight;
     const px = (/** @type {number} */ css) => Math.round(css / scale);
     // offsets, not rectangles: the lit card is a little higher than the others
-    const boxes = cards().map((card, i) => {
+    boxes = cards().map((card, i) => {
       const left = grid.offsetLeft + card.offsetLeft;
       const top = grid.offsetTop + card.offsetTop;
-      return { card, row: floors() > 1 && i > 1 ? 1 : 0, left, right: left + card.offsetWidth, top, bottom: top + card.offsetHeight };
+      return { card, row: rowOf(i), left, right: left + card.offsetWidth, top, bottom: top + card.offsetHeight };
     });
     const x0 = px(grid.offsetLeft) + HALF;
     let x1 = px(grid.offsetLeft + grid.offsetWidth) - HALF;
     // the last card of a small lying phone may reach over the action button, he may not
-    if (isLow && action)
+    if (isLow && action && width <= size.width)
       x1 = Math.min(x1, Math.floor((action.getBoundingClientRect().left - element.getBoundingClientRect().left - 4) / scale) - HALF);
     const rows = Array.from({ length: floors() }, (_, row) => {
       const own = boxes.filter((box) => box.row === row);
       return {
         x0,
         x1,
-        y: isLow ? Math.floor((size.height - FEET) / scale) : px(Math.max(...own.map(({ bottom }) => bottom)) + walk * scale),
+        y: isLow ? Math.floor((height - FEET) / scale) : px(Math.max(...own.map(({ bottom }) => bottom)) + walk * scale),
         stops: own
           .filter(({ card }) => card.dataset.slug)
           .map(({ card, left, right }) => ({
@@ -223,48 +256,50 @@ export const createRoom = (options) => {
       };
     });
     const ladder = rows.length > 1 ? px(grid.offsetLeft + grid.offsetWidth / 2) : null;
-    // cards that do not fit are scrolled, the walls and the floors with them
-    const height = size.height + (isTall ? grid.scrollHeight - grid.clientHeight : 0);
     const ground = {
       lines: rows.map(({ y }) => y),
       ladder,
       stops: rows[0].stops.map(({ x }) => x),
-      wall: isLow ? [x0 - HALF, x1 + HALF] : [12, Math.ceil(size.width / scale) - 12],
+      wall: isLow ? [x0 - HALF, x1 + HALF] : [12, Math.ceil(width / scale) - 12],
       from: px(Math.min(...boxes.map(({ left }) => left))),
       to: px(Math.max(...boxes.map(({ right }) => right))),
       head: px(header.offsetHeight),
       top: px(Math.min(...boxes.map(({ top }) => top))),
       bottom: px(Math.max(...boxes.map(({ bottom }) => bottom))),
     };
-    const now = JSON.stringify([ground, height]);
+    const now = JSON.stringify([ground, width, height]);
     if (now !== backdropFor) {
       backdropFor = now;
-      backdrop?.remove();
-      const picture = drawInterior(id, Math.ceil(size.width / scale), Math.ceil(height / scale), {
+      for (const old of backdrop) old.remove();
+      const picture = drawInterior(id, Math.ceil(width / scale), Math.ceil(height / scale), {
         compact,
         winter: light.winter,
         tree: light.tree,
         evening: light.evening,
         walk: ground,
       });
-      backdrop = pixelImage(picture, scale, { evening: light.evening });
-      backdrop.classList.add('school-backdrop');
-      element.prepend(backdrop);
+      const image = pixelImage(picture, scale, { evening: light.evening });
+      image.classList.add('school-backdrop');
+      world.prepend(image);
+      backdrop = [image];
+      if (element.dataset.scrolls === 'y') {
+        const rowsOf = (/** @type {number} */ from, /** @type {number} */ to) =>
+          pixelImage(picture.cut(0, from, picture.width, to - from), scale, { evening: light.evening });
+        const top = el('div', 'school-room-strip', rowsOf(0, ground.head + 1));
+        top.style.height = 'var(--head)';
+        const low = Number.parseFloat(element.style.getPropertyValue('--deck'));
+        const from = Math.floor((height - low) / scale);
+        const floor = rowsOf(from, picture.height);
+        floor.style.top = `${from * scale - (height - low)}px`;
+        backdrop.push(top, el('div', 'school-room-strip school-room-deck', floor));
+        view.before(...backdrop.slice(1));
+      }
     }
-    return { rows, ladder, hasPrevious: page > 0, hasNext: page + 1 < pages() };
+    return { rows, ladder };
   };
 
   /** @type {SchoolRoomWalker} */
   let walker = null;
-
-  /** Another part of the room; the caller puts him into it. */
-  const turnTo = (/** @type {number} */ to) => {
-    page = to;
-    playSound('page');
-    draw();
-    walker.part = layOut();
-    selected = '';
-  };
 
   // ---- The pupil ----
 
@@ -281,17 +316,120 @@ export const createRoom = (options) => {
     ink.clearRect(0, 0, PUPIL.w, PUPIL.h);
     ink.drawImage(pictures.get(name), 0, 0);
   };
-  /** Puts him where he is. Room coordinates; what the screen shows of the room is a separate matter (now: all of it, or it scrolls). */
+  /** Puts him where he is. Room coordinates; what the screen shows of the room is the camera's matter. */
   const place = () => {
     const x = Math.round(walker.x);
-    const scrolled = isLow ? 0 : grid.scrollTop;
     me.dataset.row = String(walker.row);
     me.dataset.x = String(x);
     if (walker.climb) me.dataset.climb = 'yes';
     else delete me.dataset.climb;
-    me.style.translate = `${(x - PUPIL.footX) * scale}px ${(Math.round(walker.y) - PUPIL.footY) * scale - scrolled}px`;
-    if (isTall) backdrop.style.translate = `0 ${-scrolled}px`;
+    me.style.translate = `${(x - PUPIL.footX) * scale}px ${(Math.round(walker.y) - PUPIL.footY) * scale}px`;
   };
+
+  // ---- The camera ----
+
+  /** What the screen should show now: the least that has to move. @returns {[number, number]} */
+  const aim = () => {
+    const { scrollLeft, scrollTop } = view;
+    const x = Math.round(walker.x) * scale;
+    const [from, width] = [free[0], free[1] - free[0]];
+    const left = Math.min(Math.max(scrollLeft, x - from - width * FREE_TO), x - from - width * FREE_FROM);
+    // his floor from over its cards to under his feet
+    const deck = Number.parseFloat(element.style.getPropertyValue('--deck'));
+    const row = boxes.filter((box) => box.row === walker.row);
+    const over = Math.min(...row.map(({ top }) => top)) - header.offsetHeight - 10;
+    const under = (walker.part.rows[walker.row].y + UNDER_FEET) * scale - size.height + deck;
+    const floor = walker.row ? Math.min(Math.max(scrollTop, under), over) : Infinity;
+    // on a long ladder he is still far from that floor: the picture stays with him
+    const feet = Math.round(walker.y);
+    const highest = (feet - PUPIL.footY) * scale - header.offsetHeight;
+    const lowest = (feet + UNDER_FEET) * scale - size.height + deck;
+    const top = Math.max(lowest, Math.min(highest, floor));
+    return [Math.max(0, Math.min(world.offsetWidth - size.width, left)), Math.max(0, Math.min(world.offsetHeight - size.height, top))];
+  };
+  /** It goes with him for `seconds`; without them it glides there by itself, Infinity = it is there at once. */
+  const follow = (seconds = 0) => {
+    if (!element.dataset.scrolls) return;
+    const [left, top] = aim();
+    if (!seconds) {
+      view.scrollTo({ left, top, behavior: calm() ? 'instant' : 'smooth' });
+      return;
+    }
+    const far = CAMERA * ROOM_SPEED * scale * seconds;
+    const near = (/** @type {number} */ from, /** @type {number} */ to) => from + Math.max(-far, Math.min(far, to - from));
+    view.scrollTo({ left: near(view.scrollLeft, left), top: near(view.scrollTop, top), behavior: 'instant' });
+  };
+
+  /** The nearest game that is not wholly on the screen in this direction. */
+  const hiddenAt = (/** @type {string} */ way) => {
+    const { scrollLeft, scrollTop } = view;
+    const head = header.offsetHeight;
+    const deck = Number.parseFloat(element.style.getPropertyValue('--deck'));
+    const isHidden = (/** @type {typeof boxes[number]} */ { left, right, top, bottom }) =>
+      ({
+        left: left - scrollLeft < free[0] - 4,
+        right: right - scrollLeft > free[1] + 4,
+        up: top - scrollTop < head - 4,
+        down: bottom - scrollTop > size.height - deck + 4,
+      })[way];
+    const hidden = boxes.filter(isHidden);
+    if (!hidden.length) return null;
+    const isLast = way === 'left' || way === 'down';
+    const row = hidden.map((box) => box.row)[isLast ? hidden.length - 1 : 0];
+    const own = hidden.filter((box) => box.row === row);
+    if (way === 'left' || way === 'right') return own.at(isLast ? -1 : 0);
+    // over or under him
+    return own.find(({ left, right }) => left <= walker.x * scale && right >= walker.x * scale) ?? own[0];
+  };
+  const more = ['left', 'right', 'up', 'down'].map((way) => {
+    const button = el('button', 'school-frame school-btn is-sand school-room-more', icon('play', scale));
+    button.setAttribute('type', 'button');
+    button.setAttribute('aria-label', text.more);
+    button.dataset.way = way;
+    button.tabIndex = -1; // the keyboard has Tab and the arrows
+    onTap(button, () => button.click());
+    button.addEventListener('click', () => {
+      const box = hiddenAt(way);
+      if (!box) return;
+      onJump();
+      standAt(walker, walker.part, box.card.dataset.slug);
+      place();
+      select();
+      follow();
+    });
+    return button;
+  });
+  /** Only those that lead somewhere are on the page. */
+  const showMore = () => {
+    const axis = element.dataset.scrolls;
+    const low = size.height - Number.parseFloat(element.style.getPropertyValue('--deck'));
+    for (const button of more) {
+      const { way } = button.dataset;
+      const isSide = way === 'left' || way === 'right';
+      if (axis !== (isSide ? 'x' : 'y') || (!isSide && floors() < 2) || !hiddenAt(way)) {
+        button.remove();
+        continue;
+      }
+      if (!button.parentNode) element.append(button);
+      const { offsetWidth: w, offsetHeight: h } = button;
+      const edge = w / 2 + 8;
+      // beside the cards; on a lying phone over the walking buttons and over 🔁
+      const middle = (boxes[0].top + boxes[0].bottom) / 2;
+      const at = isSide
+        ? [way === 'left' ? edge : size.width - edge, isLow ? boxes[0].top + h / 2 + 2 : middle]
+        : [size.width / 2, way === 'up' ? header.offsetHeight + h / 2 + 8 : low - h / 2 - 8];
+      [button.style.left, button.style.top] = at.map((value) => `${Math.round(value)}px`);
+    }
+  };
+  view.addEventListener('scroll', showMore, { passive: true });
+  // a mouse wheel turns only up and down
+  view.addEventListener(
+    'wheel',
+    ({ deltaX, deltaY, deltaMode }) => {
+      if (element.dataset.scrolls === 'x' && !deltaX) view.scrollLeft += deltaY * (deltaMode ? 30 : 1);
+    },
+    { passive: true },
+  );
 
   // ---- The selected game ----
 
@@ -307,9 +445,8 @@ export const createRoom = (options) => {
     if (now !== selected) {
       selected = now;
       for (const other of cards()) other.classList.toggle('is-here', other === card);
-      if (card && isTall)
-        grid.scrollTop = walker.row ? 0 : grid.scrollHeight; // his floor, too
-      else if (card && grid.scrollHeight > grid.clientHeight) card.scrollIntoView({ block: 'nearest' });
+      // a very low screen: the title of his card can be read
+      if (card && isLow) grid.scrollTop = Math.min(card.offsetTop, card.offsetTop + card.offsetHeight - grid.clientHeight);
       onSelect(linkOf(card, 'play'));
       nameReview(linkOf(card, 'review'));
     }
@@ -334,26 +471,25 @@ export const createRoom = (options) => {
     const slug = /** @type {HTMLElement | null} */ (target.closest('.school-game'))?.dataset.slug;
     const control = target.dataset.focus === 'review' ? 'review' : 'play';
     if (!slug || (stopAt(walker)?.id === slug && walker.control === control)) return;
-    if (stopAt(walker)?.id !== slug) standAt(walker, walker.part, slug);
+    if (stopAt(walker)?.id !== slug) {
+      onJump();
+      standAt(walker, walker.part, slug);
+    }
     walker.control = control;
     place();
     select(false);
+    follow();
   });
-  grid.addEventListener('scroll', () => walker && place(), { passive: true });
 
-  /** He has moved by himself. */
-  const moved = () => {
+  /** He has moved by himself for `seconds`; without them he has come to rest. */
+  const moved = (/** @type {number} */ seconds = 0) => {
     place();
     select();
-    return true;
+    follow(seconds);
   };
-  /** ← or →: a step or, with `hop`, the next game. False = a wall. */
-  const go = (/** @type {'left' | 'right'} */ key, /** @type {SchoolRoomStep} */ step, hop = false) => {
-    if (step === 'next' || step === 'previous') {
-      turnTo(page + (step === 'next' ? 1 : -1));
-      enterPart(walker, walker.part, key, hop);
-    }
-    moved();
+  /** ← or →: a step of `seconds`, without them a hop. False = a wall. */
+  const go = (/** @type {SchoolRoomStep} */ step, /** @type {number} */ seconds = 0) => {
+    moved(step === 'wall' ? 0 : seconds);
     return step !== 'wall';
   };
 
@@ -363,18 +499,11 @@ export const createRoom = (options) => {
   const update = (/** @type {SchoolGame[]} */ next) => {
     const active = /** @type {HTMLElement | null} */ (document.activeElement);
     const wasInGrid = grid.contains(active);
-    const wasInPager = pager.contains(active);
     const here = spot();
-    const before = shown();
+    const before = games;
     games = next;
-    const index = games.findIndex((game) => game.slug === here.id);
-    if (index >= 0) page = Math.floor(index / PER_PAGE);
-    page = Math.min(page, pages() - 1);
-    const now = shown();
-    if (before.length === now.length && now.every((game, i) => game.slug === before[i].slug)) {
-      setCount();
-      drawPager();
-      now.forEach((game, i) => {
+    if (before.length === games.length && games.every((game, i) => game.slug === before[i].slug)) {
+      games.forEach((game, i) => {
         if (JSON.stringify(game) !== JSON.stringify(before[i]))
           (compact ? fillTile : fillCard)(cards()[i], game, { text, lang, scale, gifts });
       });
@@ -388,11 +517,15 @@ export const createRoom = (options) => {
     if (groundOf(part) === old) {
       walker.part = part;
       if (!walker.climb) walker.y = part.rows[walker.row].y;
-    } else standAt(walker, part, here.id);
+    } else {
+      standAt(walker, part, here.id);
+      follow(Infinity);
+    }
+    showMore();
     restoreControl(here);
     place();
     selected = '';
-    select((wasInGrid || wasInPager) && !element.contains(document.activeElement));
+    select(wasInGrid && !element.contains(document.activeElement));
   };
 
   /** 🔁 is selected again when it is still there. */
@@ -416,21 +549,22 @@ export const createRoom = (options) => {
       restoreControl(at);
       pose(0);
       place();
+      follow(Infinity);
+      showMore();
       select();
     },
-    page: () => page,
     spot,
     pose,
     /** ← or → held for `seconds`. False = he has come to a wall. */
-    walk: (/** @type {'left' | 'right'} */ key, /** @type {number} */ seconds) => go(key, stepInRoom(walker, key, seconds)),
+    walk: (/** @type {'left' | 'right'} */ key, /** @type {number} */ seconds) => go(stepInRoom(walker, key, seconds), seconds),
     /** ← or → was let go: he goes on to the game where he comes to rest. False = he is there. */
     rest: (/** @type {'left' | 'right'} */ key, /** @type {string | null} */ base, /** @type {number} */ seconds) =>
-      go(key, restInRoom(walker, key, base, seconds)),
+      go(restInRoom(walker, key, base, seconds), seconds),
     /** The game where that will be. */
     restsAt: (/** @type {'left' | 'right'} */ key, /** @type {string | null} */ base) => restStop(walker, key, base)?.id ?? null,
     /** Reduced motion: the next game at once. False = a wall. */
     hop(/** @type {'left' | 'right'} */ key) {
-      const hasMoved = go(key, hopInRoom(walker, key), true);
+      const hasMoved = go(hopInRoom(walker, key));
       pose(0);
       return hasMoved;
     },
@@ -440,7 +574,10 @@ export const createRoom = (options) => {
      */
     climb(/** @type {'up' | 'down'} */ key) {
       const result = climbInRoom(walker, key);
-      if (result !== 'exit') moved();
+      if (result !== 'exit') {
+        place();
+        select();
+      }
       return result;
     },
     isClimbing: () => !!walker.climb,
@@ -449,12 +586,14 @@ export const createRoom = (options) => {
       if (!walker.climb) return false;
       const isOnWay = !!advanceClimb(walker, seconds);
       place();
+      follow(isOnWay ? seconds : 0);
       return isOnWay;
     },
     /** Nothing moves any more: he stands at the game he was going to. */
     stop() {
       endClimb(walker);
       place();
+      follow();
       pose(0);
     },
     /** The action button: a real click on the link into his game. */
