@@ -14,7 +14,7 @@ const ROOMS = {
   math: ['math-exam', 'column-math'],
   english: ['word-match', 'english-animals', 'english-bedroom'],
   globe: ['sociales-planeta', 'sociales-clima'],
-  lab: ['naturales-entorno', 'naturales-animales'],
+  lab: ['naturales-entorno', 'naturales-animales', 'workshop'],
   library: ['lengua-mundo', 'lengua-poemas', 'chytanka', 'dictado'],
   horreo: ['cultura-asturiana'],
   ark: ['religion'],
@@ -161,9 +161,9 @@ test('a: ?parent shows the school in the sandbox, also after a reload without th
 
 test('a: ?parent&home=list keeps the list in this tab, ?home=school drops it', { tag: '@laptop' }, async ({ page }) => {
   await page.goto('/?parent&home=list');
-  await expectList(page, 20);
+  await expectList(page, 21);
   await page.goto('/');
-  await expectList(page, 20);
+  await expectList(page, 21);
   await page.goto('/?home=school');
   await ready(page);
 });
@@ -174,7 +174,7 @@ test.describe('a: something does not load', () => {
     test(`home/${file} is missing: the list appears and works`, { tag: '@laptop' }, async ({ page, tap }) => {
       await page.route(`**/home/${file}`, (route) => route.fulfill({ status: 404, body: 'not found' }));
       await page.goto('/?parent');
-      await expectList(page, 20);
+      await expectList(page, 21);
       await tap(page.locator('#tab-album'));
       await expect(page.locator('#album .tile').first()).toBeVisible();
       await tap(page.locator('#tab-games'));
@@ -188,7 +188,7 @@ test('a: an error inside the school brings the list back', { tag: '@laptop' }, a
     route.fulfill({ contentType: 'text/javascript', body: "export const createHud = () => { throw new Error('broken'); };" }),
   );
   await page.goto('/?parent');
-  await expectList(page, 20);
+  await expectList(page, 21);
 });
 
 test('a: an error inside the school after a direct link to the album: «До школи» brings the list', { tag: '@laptop' }, async ({
@@ -201,7 +201,7 @@ test('a: an error inside the school after a direct link to the album: «До ш�
   await page.goto('/?parent#album');
   await expect(html(page)).toHaveAttribute('data-home', 'album');
   await tap(back(page));
-  await expectList(page, 20);
+  await expectList(page, 21);
   // the list goes on working like without a school
   await tap(page.locator('#tab-awards'));
   await expect(page.locator('#panel-awards')).toBeVisible();
@@ -225,11 +225,11 @@ test('a: a module that never answers: the list after some seconds, and the late 
   await page.waitForFunction(() => window.KFCatalog && document.documentElement.dataset.home === 'wait');
   await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000)); // a busy computer needs this second to get here
   await page.clock.runFor(5000); // catalog.js gives it 6 s; the gate of index.html would show the list after 8 s
-  await expectList(page, 20);
+  await expectList(page, 21);
   release();
   await page.evaluate(() => import('/home/main.js').then(() => {})); // now it has loaded with everything it needs
   await page.waitForTimeout(500);
-  await expectList(page, 20);
+  await expectList(page, 21);
 });
 
 // ---------- b. every game is in its room ----------
@@ -238,7 +238,7 @@ for (const lang of ['uk', 'es'])
   test(`b: every game of the site is in exactly one room, with the right link (${lang})`, async ({ page, tap }) => {
     await school(page, { lang });
     const wanted = roomsOf(lang);
-    expect(Object.values(wanted).flat()).toHaveLength(lang === 'es' ? 17 : 19);
+    expect(Object.values(wanted).flat()).toHaveLength(lang === 'es' ? 18 : 20);
     const titles = await page.evaluate(() => Object.fromEntries(KF.siteGames().map((g) => [g.slug, g.title])));
     const found = {};
     for (const id of Object.keys(wanted)) {

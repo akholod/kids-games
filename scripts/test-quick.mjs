@@ -37,7 +37,7 @@ const RULES = [
   [/^shared\/pad/, ['school-pad', 'school-room']],
   [/^shared\/sfx/, ['sounds', 'school-pad']],
   [/^(shared\/audio\.js|audio\/)/, ['word-match', 'dictado', 'chytanka', 'coach-simon', 'english-animals']],
-  [/^shared\/vendor\//, ['island']],
+  [/^shared\/vendor\//, ['island', 'workshop']],
   [/^shared\/kf-ui/, [...CORE, 'sounds', 'trade', 'back-button', 'school-look']],
   [/^shared\/kf\.css/, [...CORE, 'school-look', 'back-button']],
   [/^(shared\/|tests\/e2e\/(helpers|drivers)|tests\/(serve|e2e-queue)|playwright\.config)/, CORE],

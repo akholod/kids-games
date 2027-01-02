@@ -7,6 +7,21 @@
 // and { title, text } per site language (es: Spain Spanish, «tú», no Cyrillic).
 window.KF_NEWS = [
   {
+    id: 'workshop',
+    date: '2027-01-02',
+    sites: ['uk', 'es'],
+    icon: '🔦',
+    game: 'workshop',
+    uk: {
+      title: 'Майстерня! 🔦',
+      text: 'У лабораторії зʼявився справжній ліхтарик. Розбери його, знайди, чому не світить, і збери знову!',
+    },
+    es: {
+      title: '¡El taller! 🔦',
+      text: 'En el laboratorio hay una linterna de verdad. Desmóntala, averigua por qué no se enciende ¡y vuelve a montarla!',
+    },
+  },
+  {
     id: 'school-alive',
     date: '2026-12-29',
     sites: ['uk', 'es'],

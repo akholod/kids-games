@@ -517,6 +517,17 @@
       sites: ['uk', 'es'],
       es: { title: 'La isla del saber', desc: 'Responde preguntas y construye tu ciudad: casas, un cole, un parque ¡y hasta un estadio!' },
     },
+    {
+      slug: 'workshop',
+      title: 'Майстерня',
+      emoji: '🔦',
+      category: 'fun',
+      place: 'lab',
+      desc: 'Розбери справжній ліхтарик, знайди, де розірвано коло, і збери його знову!',
+      status: 'ready',
+      sites: ['uk', 'es'],
+      es: { title: 'El taller', desc: 'Desmonta una linterna de verdad, busca dónde se corta el circuito y vuelve a montarla.' },
+    },
   ];
 
   const CATEGORIES = {

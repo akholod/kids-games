@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="uk" data-place="lab">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#4cc8b2">
+<title>Майстерня: ліхтарик — Keeper Fun Games</title>
+<link rel="stylesheet" href="../../shared/kf.css">
+<link rel="modulepreload" href="../../shared/vendor/three.js">
+<link rel="stylesheet" href="game.css">
+<script src="../../shared/site.js"></script>
+</head>
+<body>
+<header class="site-header"><div class="wrap header-inner"><a class="kf-back" href="../../"><span>До школи</span></a><div class="kf-board" aria-hidden="true"></div><div class="coin-pill" aria-label="Монети" data-i18n-aria-label="coins"><kf-ico data-icon="coin">🪙</kf-ico> <span data-kf-coins>0</span></div></div></header>
+<main class="wk" id="wk" data-mode="look" data-state="loading">
+  <h1 class="kf-sr" data-i18n="title">Майстерня: ліхтарик</h1>
+  <div class="wk-scene" id="wk-scene"></div>
+  <div class="wk-plate" id="wk-plate" role="status" aria-live="polite" hidden>
+    <div class="wk-about" id="wk-about" hidden>
+      <h2 id="wk-name"></h2>
+      <p class="wk-what" id="wk-what"></p>
+      <p class="wk-how" id="wk-how-text" hidden></p>
+      <div class="wk-acts"><button type="button" class="kf-key" id="wk-how" aria-expanded="false" aria-controls="wk-how-text"></button><button type="button" class="kf-key is-try" id="wk-try" hidden></button></div>
+    </div>
+    <div class="wk-note" id="wk-note" hidden><p id="wk-note-text"></p><button type="button" class="kf-key" id="wk-show" data-i18n="show" hidden>Показати</button></div>
+  </div>
+  <button type="button" class="kf-key wk-journal-open" id="wk-journal-open" aria-haspopup="dialog"></button>
+  <div class="wk-tools" id="wk-tools"></div>
+  <div class="wk-panel" id="wk-panel">
+    <label class="wk-slider" id="wk-slider" hidden><span class="kf-sr" data-i18n="slider">Наскільки розсунути деталі</span><input type="range" min="0" max="100" value="0" step="1"></label>
+    <button type="button" class="kf-key wk-hint" id="wk-hint" hidden></button>
+    <button type="button" class="btn wk-power" id="wk-power" aria-pressed="false"></button>
+    <div class="wk-modes" id="wk-modes" role="group" aria-label="Що робити з ліхтариком" data-i18n-aria-label="modes"></div>
+  </div>
+  <div class="wk-parts" id="wk-parts" role="group" aria-label="Деталі ліхтарика" data-i18n-aria-label="parts"></div>
+  <div class="wk-gap" id="wk-gap" aria-hidden="true" hidden></div>
+  <div class="wk-wait" id="wk-wait"><p id="wk-wait-text" data-i18n="loading">Майстерня відчиняється…</p></div>
+</main>
+<dialog class="wk-journal" id="wk-journal" aria-labelledby="wk-journal-title">
+  <div class="kf-band wk-journal-head"><h2 id="wk-journal-title" data-i18n="journal">Журнал інженера</h2><p id="wk-journal-count" role="img"></p><button type="button" class="kf-key" id="wk-journal-close"></button></div>
+  <ul class="wk-finds" id="wk-finds"></ul>
+</dialog>
+<script src="../../shared/cards.js"></script><script src="../../shared/kf.js"></script>
+<script src="../../shared/sfx.js"></script><script src="../../shared/kf-ui.js"></script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

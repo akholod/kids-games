@@ -67,6 +67,7 @@ const texts = (KF) => ({
 const plain = (x) => JSON.parse(JSON.stringify(x));
 // Games added after the i18n migration: the snapshot checks below are about the games that existed then.
 const NEW_GAMES = new Set([
+  'workshop',
   'island',
   'sociales-planeta',
   'coach-simon',

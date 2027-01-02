@@ -1,0 +1,152 @@
+/* The workshop: the 3D scene fills the page under the header, the controls stand over it in the site's ink frames. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;background:#8d8c82}
+.site-header{flex:none;position:relative;z-index:5}
+/* clip: a focused part outside must not scroll the controls away (hidden for browsers that do not know it) */
+.wk{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;background:#8d8c82;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.wk [hidden]{display:none!important}
+.wk-scene{position:absolute;inset:0}
+.wk-scene canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.wk-scene canvas:active{cursor:grabbing}
+.wk-scene .wk-still{position:absolute;inset:0;pointer-events:none}
+.wk-scene canvas:focus-visible{outline:3px solid var(--gold);outline-offset:-5px}
+/* a soft dark edge, like a photograph */
+.wk-scene:after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 80% at 50% 48%,#0000 55%,#1b183052)}
+
+/* ---- What the part is, and what happens now ---- */
+.wk-plate{position:absolute;z-index:3;top:15px;left:max(17px,calc(50% - 547px));width:min(348px,calc(100% - 110px));background:var(--paper);box-shadow:var(--pix);pointer-events:none}
+.wk-about{padding:11px 15px 13px}
+.wk-about h2{margin:0 0 3px;font-size:1.22rem;font-weight:950;line-height:1.15;letter-spacing:-.02em}
+.wk-about p{margin:0;font-size:1rem;line-height:1.36}
+.wk-about .wk-how{margin-top:7px;padding-top:7px;box-shadow:0 -2px 0 #1b183021;color:#3a3560}
+.wk-acts{display:flex;flex-wrap:wrap;gap:9px;margin:11px 2px 1px}
+.wk-plate .kf-key{pointer-events:auto;display:inline-flex;align-items:center;gap:8px;min-height:48px;padding:2px 13px 6px 11px;font-size:.96rem;line-height:1.1;text-align:left}
+.wk-plate .kf-key svg{width:20px;height:20px}
+.wk-plate .kf-key[aria-expanded=true]{background:var(--gold);box-shadow:var(--pix2),var(--raised-gold)}
+.wk-note{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 15px 11px;background:var(--k1);color:#fff6cc}
+.wk-note p{flex:1 1 150px;margin:0;font-size:1rem;font-weight:750;line-height:1.34}
+.wk-note .kf-key{margin:2px;background:var(--gold);color:var(--ink);box-shadow:var(--pix2),var(--raised-gold)}
+/* where the circuit is broken */
+.wk-gap{position:absolute;left:0;top:0;z-index:2;width:0;height:0;pointer-events:none}
+.wk-gap:before{content:"";position:absolute;width:64px;height:64px;margin:-32px;box-sizing:border-box;border:5px solid var(--gold);border-radius:50%;box-shadow:0 0 0 3px var(--k),inset 0 0 0 3px var(--k);animation:wk-gap .9s ease-in-out infinite alternate}
+.wk-gap:after{content:"!";position:absolute;left:18px;top:-46px;display:grid;place-items:center;width:28px;height:28px;background:#d63f45;color:#fff;box-shadow:0 0 0 3px var(--k);font-weight:950;font-size:1.15rem}
+@keyframes wk-gap{from{transform:scale(.82)}to{transform:scale(1.12)}}
+
+/* ---- Nearer, farther, as it was ---- */
+.wk-tools{position:absolute;z-index:3;top:15px;right:max(17px,calc(50% - 547px));display:flex;gap:12px}
+.wk-tools .kf-key{display:grid;place-items:center;width:48px;height:48px;padding:0 0 2px}
+.wk svg{display:block;width:24px;height:24px;flex:none}
+
+/* ---- The journal: its button and the book ---- */
+.wk-journal-open{position:absolute;z-index:4;top:15px;right:calc(max(17px,calc(50% - 547px)) + 180px);display:flex;align-items:center;justify-content:center;gap:9px;min-width:48px;height:48px;padding:0 13px 3px 11px;font-size:1.08rem;font-variant-numeric:tabular-nums}
+.wk:not([data-state=ready]) .wk-journal-open{visibility:hidden}
+@media(prefers-reduced-motion:no-preference){.wk-journal-open.is-new{animation:wk-new .9s cubic-bezier(.2,0,0,1)}}
+@keyframes wk-new{0%,100%{rotate:0deg;scale:1}12%{scale:1.16;background:var(--gold)}28%{rotate:-7deg}44%{rotate:6deg;scale:1.16}62%{rotate:-3deg;background:var(--gold)}80%{rotate:1deg;scale:1.04}}
+.wk-journal{width:min(100vw - 24px,960px);max-width:none;max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;background:var(--paper)}
+.wk-journal-head{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:14px;padding:11px 16px 12px 20px}
+.wk-journal-head h2{margin:0;font-size:1.45rem;font-weight:950;line-height:1.1;letter-spacing:-.02em}
+.wk-journal-head p{margin:0 auto 0 0;padding:3px 10px 4px;background:var(--k);color:#ffeb90;font-size:1.05rem;font-weight:950;font-variant-numeric:tabular-nums}
+.wk-journal-head .kf-key{flex:none;display:flex;align-items:center;gap:9px;min-height:48px;padding:2px 16px 6px 12px;font-size:1.05rem}
+.wk-journal-head .kf-key:focus-visible{outline-color:var(--gold)}
+.wk-journal svg{display:block;flex:none;width:24px;height:24px}
+.wk-finds{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0;padding:18px 20px 20px;list-style:none}
+.wk-find{position:relative;display:flex;align-items:center;gap:15px;min-width:0;min-height:104px;padding:12px 16px 13px 14px}
+.wk-find-sign{flex:none;display:grid;place-items:center;width:60px;height:60px;margin:0;font-size:2rem;font-weight:950;line-height:1}
+.wk-journal .wk-find-sign svg{width:36px;height:36px}
+.wk-find-words h3{margin:0 0 3px;font-size:1.14rem;font-weight:950;line-height:1.15;letter-spacing:-.02em}
+.wk-find p{margin:0;font-size:1rem;line-height:1.34;text-wrap:pretty}
+.wk-find[data-found=true]{padding-right:44px;background:#fff;box-shadow:0 0 0 3px var(--k),inset 0 -4px 0 #ccd4e0}
+.wk-find[data-found=true] .wk-find-sign{background:var(--gold);box-shadow:0 0 0 3px var(--k),inset 0 3px 0 #ffeb90,inset 0 -4px 0 #f38c36}
+.wk-find-done{position:absolute;top:9px;right:10px;color:#2f8c4a}
+.wk-find[data-found=false]{background:#1b18300d;outline:3px dashed #a89f84;outline-offset:-3px}
+.wk-find[data-found=false] .wk-find-sign{color:#6f6952;outline:3px dashed #a89f84;outline-offset:-3px}
+.wk-find[data-found=false] p{color:#47425f;font-weight:650}
+
+/* ---- The panel ---- */
+.wk-panel{position:absolute;z-index:3;left:50%;bottom:max(15px,env(safe-area-inset-bottom));translate:-50% 0;width:min(1094px,calc(100% - 34px));display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px 16px;align-items:end;pointer-events:none}
+.wk-panel>*{pointer-events:auto} /* its empty part lets the scene and the buttons behind it through */
+.wk-modes{grid-row:2;display:flex;gap:10px}
+.wk-modes .kf-key{flex:1 1 0;min-width:0;min-height:58px;max-width:176px;display:flex;align-items:center;justify-content:center;gap:10px;padding:4px 10px 7px;font-size:1.05rem;line-height:1.1}
+.wk-power{grid-row:2;grid-column:2;min-width:196px;min-height:58px;padding:6px 20px 9px;font-size:1.15rem;white-space:nowrap}
+.wk-power[aria-pressed=true]{--face:#fff3b8;--edge:inset 0 4px 0 #e5a12a,inset 0 -2px 0 #fff}
+.wk-hint{grid-row:1;grid-column:1/-1;justify-self:start;display:flex;align-items:center;gap:9px;min-height:50px;padding:3px 18px 7px 14px;font-size:1.05rem}
+.wk-slider{grid-row:1;grid-column:1/-1;justify-self:center;width:min(560px,100%);display:block;padding:0 14px;background:var(--paper);box-shadow:var(--pix2)}
+.wk-slider input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:48px;margin:0;background:none;cursor:pointer;touch-action:none}
+.wk-slider input::-webkit-slider-runnable-track{height:12px;background:linear-gradient(90deg,var(--gold) var(--at,0%),#d9d2ba var(--at,0%));box-shadow:0 0 0 3px var(--k)}
+.wk-slider input::-moz-range-track{height:12px;background:linear-gradient(90deg,var(--gold) var(--at,0%),#d9d2ba var(--at,0%));box-shadow:0 0 0 3px var(--k)}
+.wk-slider input::-webkit-slider-thumb{-webkit-appearance:none;width:34px;height:36px;margin-top:-12px;border:0;border-radius:0;background:var(--paper);box-shadow:inset 0 0 0 3px var(--k),inset 0 6px 0 #fff,inset 0 -7px 0 #ccd4e0}
+.wk-slider input::-moz-range-thumb{width:34px;height:36px;border:0;border-radius:0;background:var(--paper);box-shadow:inset 0 0 0 3px var(--k),inset 0 6px 0 #fff,inset 0 -7px 0 #ccd4e0}
+.wk-slider:has(:focus-visible){outline:3px solid var(--gold);outline-offset:5px}.wk-slider input:focus-visible{outline:0}
+.wk :is(button):focus-visible{outline-color:var(--gold)}
+
+/* ---- Parts for the keyboard: a frame with the name appears over the part that has the focus. Fingers go through to the scene ---- */
+.wk-parts{position:absolute;inset:0;z-index:2;pointer-events:none}
+.wk-part{position:absolute;left:0;top:0;padding:0;border:0;background:none;pointer-events:none;opacity:0}
+.wk-part:focus-visible{opacity:1;outline:4px solid var(--gold);outline-offset:0;box-shadow:0 0 0 7px var(--k)}
+.wk-part span{position:absolute;left:50%;bottom:calc(100% + 10px);translate:-50% 0;padding:4px 10px 5px;background:var(--k);color:#ffeb90;font-weight:900;font-size:.95rem;white-space:nowrap}
+.wk-flip{position:absolute;z-index:3;left:0;top:0;display:grid;place-items:center;width:48px;height:48px;margin:-24px 0 0 -24px;padding:0 0 2px;pointer-events:auto}
+
+/* ---- Waiting, no 3D ---- */
+.wk-wait{position:absolute;inset:0;z-index:5;display:grid;place-content:center;justify-items:center;gap:16px;padding:24px;background:#8d8c82;text-align:center;transition:opacity .35s}
+.wk[data-state=ready] .wk-wait{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s .35s}
+.wk[data-state=lost] .wk-wait{background:#8d8c82d9}
+.wk-wait p{max-width:30em;margin:0;padding:12px 18px 14px;background:var(--paper);box-shadow:var(--pix);font-size:1.1rem;font-weight:850;line-height:1.4}
+.wk-wait p strong{display:block;font-size:1.3rem}
+.wk:not([data-state=ready]) :is(.wk-plate,.wk-panel,.wk-tools,.wk-parts){visibility:hidden}
+.wk-stats{position:absolute;z-index:6;left:8px;top:50%;padding:6px 9px;background:#000b;color:#9fdc55;font:700 12px/1.45 ui-monospace,monospace;white-space:pre;pointer-events:none}
+
+/* tablets standing, small windows */
+@media(max-width:900px){
+  .wk-modes .kf-key{flex-direction:column;gap:4px;min-height:66px;font-size:.95rem;padding-inline:4px}
+  .wk-power{min-width:150px;min-height:66px;padding-inline:14px}
+}
+/* phones standing */
+@media(max-width:619px){
+  .wk-plate{top:16px;left:11px;width:calc(100% - 82px)}
+  .wk-journal-open{top:16px;right:11px;width:48px;flex-direction:column;gap:1px;padding:0 0 3px;font-size:.8rem;line-height:1}.wk-journal-open svg{width:20px;height:20px}
+  .wk-about{padding:7px 12px 9px}.wk-about h2{font-size:1.08rem;margin:0}.wk-about p,.wk-note p{font-size:.94rem;line-height:1.28}.wk-note{padding:7px 12px 8px}
+  .wk-acts{margin-top:7px}.wk-plate .kf-key{padding-inline:9px;font-size:.86rem;gap:6px}.wk-about.is-open .wk-what{display:none}.wk-about .wk-how{margin:0;padding:0;box-shadow:none}
+  /* a low card: the picture of the button is enough beside the words of the other one, and on the table, where the parts need the room */
+  .wk-acts{flex-wrap:nowrap}
+  .wk-acts:has(#wk-try:not([hidden])) #wk-how,.wk:is([data-mode=off],[data-mode=build]) #wk-how{justify-content:center;flex:none;width:48px;padding:0 0 3px}
+  .wk-acts:has(#wk-try:not([hidden])) #wk-how span,.wk:is([data-mode=off],[data-mode=build]) #wk-how span{display:none}
+  .wk:is([data-mode=off],[data-mode=build]) :is(.wk-about:not([hidden])){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:start}
+  .wk:is([data-mode=off],[data-mode=build]) .wk-acts{grid-column:2;grid-row:1/3;margin:2px 2px 1px}
+  .wk:is([data-mode=off],[data-mode=build]) .wk-how{grid-column:1/-1}
+  .wk:is([data-mode=off],[data-mode=build]) #wk-try[data-what=flip]{display:none}
+  .wk-hint{grid-row:2;grid-column:1/3;justify-self:end;margin:0 0 0 60px;padding-inline:10px 12px;font-size:.95rem}
+  .wk-panel{width:calc(100% - 22px);bottom:max(11px,env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr) auto auto;gap:12px}
+  .wk-modes{grid-row:3;grid-column:1/-1;gap:8px}
+  .wk-modes .kf-key{min-height:58px;font-size:.78rem;letter-spacing:-.02em;padding:3px 1px 5px}
+  .wk-modes svg{width:22px;height:22px}
+  .wk-power{grid-row:2;grid-column:3;min-height:50px;min-width:156px;font-size:1.05rem}
+  .wk-slider{grid-row:2;grid-column:1/3;width:100%;margin-bottom:1px}
+  .wk-tools{top:auto;right:auto;left:11px;bottom:calc(max(11px,env(safe-area-inset-bottom)) + 71px);}
+  .wk-tools .is-zoom{display:none}
+  .wk[data-mode=spread] .wk-tools{display:none}
+}
+@media(max-width:400px){.wk-hint{gap:6px;padding:3px 9px 7px 7px;font-size:.84rem}.wk-hint svg{width:19px;height:19px}.wk[data-mode=build] .wk-power{min-width:0;padding-inline:12px;gap:7px;font-size:.98rem}.wk[data-loose=true] .wk-modes{gap:7px}.wk[data-loose=true] .wk-modes .kf-key{font-size:.7rem}}
+@media(max-width:699px){.wk-finds{grid-template-columns:1fr;gap:12px;padding:15px}.wk-find{min-height:84px}.wk-journal-head{gap:10px;padding:8px 10px 9px 14px}.wk-journal-head h2{font-size:1.15rem}.wk-journal-head .kf-key span{display:none}.wk-journal-head .kf-key{padding:0 12px 4px}}
+/* phones lying: the controls have a column at the right, the words one at the left */
+@media(max-height:480px) and (min-width:560px){
+  .wk-journal-head{padding:6px 12px 7px 16px}.wk-journal-head h2{font-size:1.2rem}.wk-finds{padding:14px 16px}.wk-find{min-height:80px;padding-block:9px 10px}.wk-find p{font-size:.94rem;line-height:1.25}
+  .wk-plate{top:11px;left:max(11px,env(safe-area-inset-left));width:206px}
+  .wk-plate{max-height:calc(100% - 22px);overflow:auto;pointer-events:auto}
+  .wk-about{padding:5px 9px 7px}.wk-about h2{font-size:.98rem;margin:0}.wk-about p,.wk-note p{font-size:.82rem;line-height:1.2}.wk-note{padding:5px 9px 6px}
+  .wk-acts{gap:7px;margin:5px 2px 1px}.wk-plate .kf-key{padding:0 7px 4px;font-size:.78rem;gap:5px}.wk-plate .kf-key svg{width:16px;height:16px}.wk-about.is-open .wk-what{display:none}.wk-about .wk-how{margin:0;padding:0;box-shadow:none}
+  .wk[data-mode=build] .wk-plate{max-height:calc(100% - 80px)}
+  .wk:is([data-mode=build],[data-mode=off]) .wk-tools{display:none}
+  .wk-hint{position:fixed;left:max(14px,env(safe-area-inset-left));bottom:14px;min-height:48px;padding:2px 10px 5px 8px;font-size:.84rem;gap:6px}.wk-hint svg{width:20px;height:20px}
+  /* three columns: the modes and the journal, under them the switch */
+  .wk-panel{left:auto;right:max(11px,env(safe-area-inset-right));bottom:11px;translate:none;width:240px;grid-template-columns:1fr;gap:9px}
+  .wk-modes{grid-row:1;grid-column:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+  .wk-modes .kf-key,.wk[data-loose=true] .wk-modes .kf-key{flex-direction:column;gap:2px;min-height:48px;padding:1px 0 4px;font-size:.74rem;letter-spacing:-.03em}
+  .wk-modes svg{width:20px;height:20px}
+  .wk-power{grid-row:2;grid-column:1;min-height:48px;min-width:0;font-size:1rem;padding:2px 10px 5px}
+  .wk-journal-open{top:auto;right:max(11px,env(safe-area-inset-right));bottom:68px;width:157px;padding:0 0 3px}
+  .wk[data-loose=true] .wk-journal-open{width:74px;flex-direction:column;gap:2px;font-size:.74rem;line-height:1}.wk[data-loose=true] .wk-journal-open svg{width:20px;height:20px}
+  .wk-slider{position:fixed;left:calc(max(11px,env(safe-area-inset-left)) + 278px);right:calc(max(11px,env(safe-area-inset-right)) + 252px);bottom:11px;width:auto}
+  .wk-tools{top:auto;right:auto;bottom:11px;left:calc(max(11px,env(safe-area-inset-left)) + 218px)}
+  .wk-tools .is-zoom{display:none}
+}
+@media(prefers-reduced-motion:reduce){.wk .wk-wait,.wk[data-state=ready] .wk-wait{transition:none}.wk-gap:before{animation:none}}

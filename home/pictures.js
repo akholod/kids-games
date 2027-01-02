@@ -625,6 +625,87 @@ export const PICTURES = {
       g.ellipse(x + 11, y + 28, 2, 2, 'g1').ellipse(x + 37, y + 28, 2, 2, 'g1');
     },
   },
+  workshop: {
+    short: { uk: 'Ciencias · ліхтарик', es: 'Ciencias · la linterna' },
+    middle: [31, 16],
+    draw(g, x, y) {
+      // a dim workshop wall, the bench
+      g.rect(x, y, 48, 27, 't0');
+      g.dither(x, y, 48, 6, 'g0', 8);
+      for (let i = 3; i < 48; i += 5) for (let j = 3; j < 25; j += 5) g.dot(x + i, y + j, 'g0');
+      g.rect(x, y + 27, 48, 9, 'n2')
+        .row(x, y + 27, 48, 'n4')
+        .row(x, y + 28, 48, 'n3')
+        .row(x, y + 33, 48, 'n1');
+      // the light
+      g.poly(
+        [
+          [x + 32, y + 9],
+          [x + 48, y + 1],
+          [x + 48, y + 29],
+          [x + 32, y + 21],
+        ],
+        'y1',
+      );
+      g.poly(
+        [
+          [x + 32, y + 11],
+          [x + 48, y + 5],
+          [x + 48, y + 25],
+          [x + 32, y + 19],
+        ],
+        'y2',
+      );
+      g.poly(
+        [
+          [x + 32, y + 13],
+          [x + 48, y + 10],
+          [x + 48, y + 20],
+          [x + 32, y + 17],
+        ],
+        'w',
+      );
+      // the torch: button, tail, grip, head, steel ring
+      g.rect(x + 1, y + 13, 2, 5, 'o1');
+      g.box(x + 2, y + 10, 6, 11, 'k1', 'k0').row(x + 3, y + 12, 4, 's1');
+      g.box(x + 7, y + 11, 15, 9, 'k1', 'k0').row(x + 8, y + 13, 13, 's2');
+      for (let i = 9; i < 21; i += 2)
+        g.dot(x + i, y + 12, 'k2')
+          .dot(x + i, y + 15, 'k2')
+          .dot(x + i + 1, y + 16, 'k2')
+          .dot(x + i, y + 17, 'k2');
+      g.poly(
+        [
+          [x + 21, y + 11],
+          [x + 25, y + 7],
+          [x + 29, y + 7],
+          [x + 29, y + 23],
+          [x + 25, y + 23],
+          [x + 21, y + 19],
+        ],
+        'k1',
+        'k0',
+      );
+      g.col(x + 24, y + 9, 13, 'k0')
+        .row(x + 25, y + 10, 4, 's2')
+        .row(x + 23, y + 12, 2, 's1');
+      g.box(x + 29, y + 6, 4, 19, 's2', 'k0')
+        .rect(x + 30, y + 8, 2, 4, 'w')
+        .rect(x + 30, y + 20, 2, 3, 's1');
+      // what lies on the bench: a battery and the brass part
+      g.box(x + 6, y + 27, 15, 7, 'k2', 'k0')
+        .rect(x + 16, y + 28, 4, 5, 'o1')
+        .rect(x + 21, y + 29, 2, 3, 's3');
+      g.row(x + 7, y + 29, 9, 's1')
+        .dot(x + 18, y + 30, 'w')
+        .row(x + 17, y + 30, 3, 'w')
+        .col(x + 18, y + 29, 3, 'w');
+      g.box(x + 27, y + 27, 8, 7, 'y1', 'k0')
+        .col(x + 29, y + 28, 5, 'n3')
+        .col(x + 31, y + 28, 5, 'n3')
+        .row(x + 28, y + 28, 6, 'y2');
+    },
+  },
   'coach-simon': {
     short: { uk: 'Запам’ятай і повтори', es: 'Recuerda y repite' },
     middle: [24, 17],

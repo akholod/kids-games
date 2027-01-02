@@ -10,9 +10,13 @@ import { fileURLToPath } from 'node:url';
 const THREE = '0.188.0';
 const ESBUILD = '0.25.12';
 
-const CORE = `BufferAttribute BufferGeometry Color DataTexture DirectionalLight DynamicDrawUsage HemisphereLight InstancedBufferAttribute
-  InstancedMesh LinearFilter Matrix4 Mesh MeshBasicMaterial MeshLambertMaterial PCFShadowMap PerspectiveCamera Quaternion RGBAFormat Scene
-  ShaderMaterial ShapeUtils Vector2 Vector3 WebGLRenderer`.split(/\s+/);
+const CORE = `ACESFilmicToneMapping AdditiveBlending AgXToneMapping BackSide BoxGeometry BufferAttribute BufferGeometry CanvasTexture
+  ClampToEdgeWrapping Color CustomBlending DataTexture DirectionalLight DoubleSide DynamicDrawUsage ExtrudeGeometry FrontSide Group
+  HalfFloatType HemisphereLight InstancedBufferAttribute InstancedMesh LinearFilter LinearMipmapLinearFilter Matrix4 Mesh
+  MeshBasicMaterial MeshLambertMaterial MeshPhysicalMaterial MeshStandardMaterial NeutralToneMapping NoBlending OneFactor
+  OneMinusSrcAlphaFactor OrthographicCamera PCFShadowMap PMREMGenerator Path PerspectiveCamera PlaneGeometry PointLight Points
+  Quaternion RGBAFormat Raycaster RepeatWrapping SRGBColorSpace Scene ShaderMaterial Shape ShapeUtils SphereGeometry UnsignedByteType
+  Vector2 Vector3 Vector4 WebGLRenderTarget WebGLRenderer`.split(/\s+/);
 /** @type {Record<string, string[]>} from three/addons, e.g. { 'controls/OrbitControls.js': ['OrbitControls'] } */
 const ADDONS = {};
 
